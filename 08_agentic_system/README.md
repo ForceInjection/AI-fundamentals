@@ -28,6 +28,7 @@
 - [支持多轮对话指代消解的 ChatBot 系统：架构设计与实现详解](./agent_design/deep-dives/04_coreference-resolution-dialogue-system.md) - 探讨高级对话状态管理、上下文理解以及多轮交互中的指代消解技术。
 - [12-Factor Agents - 构建可靠 LLM 应用的原则](./concepts/12-factor-agents-intro.md) - 借鉴云原生应用设计理念，提出构建高可靠、可扩展 LLM 应用的 12 要素原则。
 - [七张图看懂 Jev：Agent 的每一步都需要大模型吗](./concepts/jev-seven-charts.md) - 手绘图解 TypeSafe 的决策模型 Jev（System One Models）：三种接口零幻觉、判断与生成的分工、confidence ≠ 准确率、三档置信度门禁与成本账；数字对照官方 docs 与 Browser Use 实测记录。
+- [递归自我改进：从 60 年的思想实验到 Gemini 4 的研发战略](./concepts/recursive-self-improvement.md) - RSI 概念谱系与三级工程台阶：Gödel machine 证明不可行、AlphaEvolve 反哺训练基础设施（kernel +23%、调度回收 0.7%）、DGM 自改（SWE-bench 20.0%→50.0%）、2026 年三家实验室把 RSI 升级为研发战略；附 METR 时间线、三条边界（无权重级自改/范式跃迁未见/评测即靶子）、开源复现 OpenEvolve 与带折扣清单的总评。全部数字经一手来源核对，Gemini 4 案例出处为 DeepMind 官方播客。
 - [TradingAgents-CN 多智能体设计与交互分析](./agent_design/deep-dives/05_trading-agents-cn.md) - 探讨大模型技术如何创造商业价值，以及交易领域的智能体设计与交互分析。
 - [All Agentic Architectures 深入详解](./agent_design/deep-dives/02_all-agentic-architectures-deep-dive.md) - 系统梳理 17 种可运行的 LangChain + LangGraph 智能体架构（Reflection、ReAct、Planning、Blackboard、Ensemble、Tree of Thoughts、Graph World-Model、Metacognitive 等），覆盖从单 Agent 到多 Agent、从记忆推理到安全可靠的完整设计谱系。
 - [DeepSeek 把整个 App 开放成了 API：全家桶应用 API 深拆](./agent_design/deep-dives/07_deepseek-app-api-deep-dive.md) - 基于官方文档与开源 Demo 源码（chat-demo v0.1.1）拆解 2026-11-13 发布的全家桶应用 API：三协议服务端工具与内容块协议、深度思考搜索的 20 步工具循环、signature 多轮记忆边界、被托管参数清单、工具计费口径（按查询词条数计费、被拦截网页照常计费），以及纯前端 Demo 如何直连官方 API 复刻 App 体验。含作者独立测量（默认开思考、safety_tokens 字段、计费双字段实证）与三张手绘机制图。

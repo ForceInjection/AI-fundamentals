@@ -645,6 +645,7 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 **认知与基础理论**：
 
 - [世界模型简介](08_agentic_system/concepts/world-model-introduction.md) - 解析智能体理解世界的内部引擎
+- [递归自我改进：从 60 年的思想实验到 Gemini 4 的研发战略](08_agentic_system/concepts/recursive-self-improvement.md) - RSI 的三级工程台阶（AlphaEvolve 反哺训练基础设施、DGM 自改、2026 年实验室研发战略）、METR 时间线、三条边界、开源复现 OpenEvolve 与带折扣清单的总评，数字经一手来源核对
 
 ### 10.2 核心工程组件与基础设施
 
