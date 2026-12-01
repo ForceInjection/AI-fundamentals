@@ -171,7 +171,7 @@ nvidia-smi nvlink --error-counters       # 错误计数
 ### 4.4 PCIe 链路
 
 ```bash
-nvidia-smi -q -d PCIE
+nvidia-smi --query-gpu=index,pcie.link.gen.current,pcie.link.gen.max,pcie.link.width.current,pcie.link.width.max --format=csv
 ```
 
 确保 `Current Link Width` = `Max Link Width`（通常都是 x16）。如果 Gen4 卡运行在 Gen3 或 x16 掉到 x8：检查主板 BIOS 设置、PCIe 扩展器、Riser 卡。
