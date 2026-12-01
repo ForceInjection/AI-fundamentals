@@ -8,7 +8,7 @@ AI Fundamentals 课程资源库汇集了人工智能领域的系统性课程、�
 
 - **[AI 编程入门](ai_coding/README.md)**：包含 AI 辅助编程的基础概念与实战演示课件。
 - **[多智能体系统](multi_agent_system/multi_agent_training/README.md)**：深入讲解多智能体架构设计、LangGraph 框架应用及企业级落地实践。
-- **[Trae 编程实战](trae/README.md)**：围绕 Trae 智能 IDE 展开的从基础到高级的全流程实战开发教程。
+- **[Vibe Coding 编程实战](vibe-coding/README.md)**：面向 AI Native IDE（Cursor / Trae / Copilot / Claude Code）的从基础到高级的全流程实战开发课程。
 - **[KV Cache 八讲](kv_cache_course/README.md)**：从 token 账本、page/slot 到 nano-vllm / vLLM / SGLang 源码，再到 GLM-5.3-Flash 与 DeepSeek-V4.1-Flash 的容量分析。
 - **[vLLM 十讲](vllm_course/README.md)**：从 nano-vllm 到生产推理引擎——按主题对照引擎架构、调度、KV 管理、注意力后端、CUDA Graph、并行、投机解码、量化、KV 分载与生产运维的演进与现状。
 - **[哈佛 CS2680 Modern AI Systems](university_courses/harvard-cs2680/README.md)**：哈佛 SEAS 2026 秋季课程课件存档，从 Agent 循环讲到 LLM serving 与底层 GPU 硬件。
@@ -34,7 +34,7 @@ AI 编程基础培训通过实战演示与交互式课件，指导开发者如�
 
 ### 2.3 Trae 编程实战
 
-Trae 智能编程实战教程采用循序渐进的五阶结构，系统讲解从环境配置、代码开发到微服务运维的全流程 AI 辅助开发方案。详见 [trae/README.md](trae/README.md)。
+Vibe Coding 编程实战课程采用循序渐进的五阶结构，系统讲解从环境配置、代码开发到微服务运维的全流程 AI 辅助开发方案，概念跨工具通用，实操以 Trae 为示例。详见 [vibe-coding/README.md](vibe-coding/README.md)。
 
 - **基础入门**：Trae 简介、环境配置与基础交互模式。
 - **场景实战**：现代前端开发、高性能后端 API、数据库设计与安全权限管理。

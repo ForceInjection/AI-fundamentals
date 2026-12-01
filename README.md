@@ -788,7 +788,7 @@ ZOMI 酱主导的高分开源 AI 基础设施架构体系，从底层 AI 芯片�
 
 系统掌握 AI 辅助开发工作流，从 IDE 环境配置与交互模式，进阶至 Web 开发、数据库设计与 DevOps 微服务架构等复杂场景的实战演练。
 
-- [Trae 编程实战教程](10_ai_related_course/trae/README.md) - 从基础入门到高级应用的完整 Trae 编程学习路径。
+- [Vibe Coding 编程实战教程](10_ai_related_course/vibe-coding/README.md) - 面向 AI Native IDE（Cursor / Trae / Copilot / Claude Code）的通用 Vibe Coding 学习路径，实操以 Trae 为示例。
 
 **课程结构：**
 
