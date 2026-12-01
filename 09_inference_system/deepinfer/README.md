@@ -4,7 +4,8 @@ DeepSeek V4.1-Flash 的生产推理引擎，2026-10-20 开源（Apache-2.0）。
 
 ## 文章
 
-- **[155 万亿 tokens/天背后的引擎：DeepInfer 源码拆解](deepinfer-source-deep-dive.md)** — 按代码路径拆 ZOS 异步流水线、DSpark 变长验证、YOCO/SWA 截断与 Wide-EP；同时标出开源边界：引擎核心在仓库里，3FS KV 存储、Entrypoint 前缀匹配、请求级 LB 不在。
+- **[155 万亿 tokens/天背后的引擎：DeepInfer 源码拆解](deepinfer-source-deep-dive.md)** — 按代码路径拆 ZOS 异步流水线、DSpark 变长验证、YOCO/SWA 截断与 Wide-EP；同时标出开源边界：引擎核心在仓库里，3FS KV 存储、Entrypoint 前缀匹配、请求级 LB 不在。基线 `774ce24`（2026-10-20）。
+- **[118 元一卡一小时：DeepInfer 昇腾生产代码拆解（二）](deepinfer-source-deep-dive-v2.md)** — 六周演进（社区 SM120 移植、昇腾代码落地：vendor 双版本、tilelang_ops/asc/、Mega Gate/Mega-MHC、UDMA 拓扑）；关键机制按 `7008148` 重写并附行号对照；分平台账本（950DT $17.6 vs SM100 $47.5）与口径演变。
 
 ## 相关
 

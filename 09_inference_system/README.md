@@ -77,7 +77,8 @@
 
 ### 2.3 DeepInfer
 
-- **[155 万亿 tokens/天背后的引擎：DeepInfer 源码拆解](deepinfer/deepinfer-source-deep-dive.md)** — DeepSeek V4.1-Flash 生产推理引擎的源码级拆解：ZOS 异步流水线、DSpark 变长验证、YOCO/SWA 截断、Wide-EP 与 EPLB；附开源边界与缺口清单。
+- **[155 万亿 tokens/天背后的引擎：DeepInfer 源码拆解](deepinfer/deepinfer-source-deep-dive.md)** — DeepSeek V4.1-Flash 生产推理引擎的源码级拆解：ZOS 异步流水线、DSpark 变长验证、YOCO/SWA 截断、Wide-EP 与 EPLB；附开源边界与缺口清单。基线 `774ce24`（2026-10-20）。
+- **[118 元一卡一小时：DeepInfer 昇腾生产代码拆解（二）](deepinfer/deepinfer-source-deep-dive-v2.md)** — 六周演进（社区 SM120 移植、昇腾代码落地）与关键机制重写（含 v1→v2 行号对照），分平台账本：950DT $17.6 vs SM100 $47.5（闲时每卡时收入）。
 
 ---
 
