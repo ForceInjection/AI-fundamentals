@@ -2,7 +2,7 @@
 
 > 本文提供一个最简 NCCL 验证程序，无需多卡、无需 Docker、无需 InfiniBand，在单张 GPU 上即可验证 NCCL 安装和基本功能。
 >
-> as-of 2026-11-05：验证环境为 libnccl2 v2.29.3（Ubuntu apt 安装）+ A100-SXM4-80GB 单卡，宿主驱动版本文中未记录；命令与输出格式随 NCCL/CUDA 版本变化不大，版本号以实际安装为准。
+> as-of 2026-11-05：验证环境为 libnccl2 v2.29.3（Ubuntu apt 安装）+ Ampere 世代 80GB SXM 单卡，宿主驱动版本文中未记录；命令与输出格式随 NCCL/CUDA 版本变化不大，版本号以实际安装为准。
 
 ---
 
@@ -115,12 +115,12 @@ nvcc -I/usr/include \
 /tmp/nccl_hello
 ```
 
-**单卡预期输出（以 A100 为例）：**
+**单卡预期输出（以 Ampere 机型为例）：**
 
 ```text
 NCCL version: 2.29.3
 CUDA devices: 1
-  [0] NVIDIA A100-SXM4-80GB (8.0, 108 SMs, 79 GB)
+  [0] NVIDIA Ampere-SXM-80GB (8.0, 108 SMs, 79 GB)
 NCCL comm init: SUCCESS (single rank)
   Rank: 0 / 1
 NCCL verification complete.

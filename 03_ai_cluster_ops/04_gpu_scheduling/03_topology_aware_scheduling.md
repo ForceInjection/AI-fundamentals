@@ -105,7 +105,7 @@ Gang Scheduling（§02）解决了「跨节点 GPU 数量足够」的问题，�
 
 ## 四、实测案例：NVLink 和 PCIe 到底差多少
 
-以下数据来自同一台 8×H100 NVSwitch 服务器（详见 [NCCL 通信路径逐层压测](../03_nccl/06_nccl_path_benchmark.md)）：
+以下数据来自同一台 8 卡 NVSwitch Hopper 服务器（详见 [NCCL 通信路径逐层压测](../03_nccl/06_nccl_path_benchmark.md)）：
 
 | 通信路径                                 | 512MB all_reduce bus_bw | 调度含义                         |
 | ---------------------------------------- | ----------------------- | -------------------------------- |

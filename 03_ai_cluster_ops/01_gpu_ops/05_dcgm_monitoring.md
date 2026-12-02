@@ -1,6 +1,6 @@
 # DCGM 监控实操
 
-> 基于 A100-SXM4-80GB (8 GPU) + DCGM v3.3.9 实测（数据采集于 2026-11 之前）。DCGM (Data Center GPU Manager) 是 NVIDIA 官方推荐的 GPU 集群监控方案，它提供了 `nvidia-smi` 不具备的能力：SM Active 等 profiling 指标、显存带宽利用率、长时间趋势采集、以及与 Prometheus/Grafana 的原生集成。本文覆盖 `dcgmi` 命令行的诊断、监控、健康检查三大功能。
+> 基于 Ampere 世代 80GB SXM（8 GPU）+ DCGM v3.3.9 实测（数据采集于 2026-11 之前）。DCGM (Data Center GPU Manager) 是 NVIDIA 官方推荐的 GPU 集群监控方案，它提供了 `nvidia-smi` 不具备的能力：SM Active 等 profiling 指标、显存带宽利用率、长时间趋势采集、以及与 Prometheus/Grafana 的原生集成。本文覆盖 `dcgmi` 命令行的诊断、监控、健康检查三大功能。
 
 ---
 
@@ -8,14 +8,14 @@
 
 `nvidia-smi` 的 `GPU-Util` 只告诉你"某段时间有 kernel 在跑"——1 个线程在跑也是 100%，全部 SM 满载也是 100%，无法区分。DCGM 在 `nvidia-smi` 的指标之上，补充了**真正反映硬件利用率的指标**：
 
-| 指标            | nvidia-smi          | DCGM                             | 说明                                   |
-| --------------- | ------------------- | -------------------------------- | -------------------------------------- |
-| GPU 利用率      | GPU-Util (误导性)   | **SM Active** / **SM Occupancy** | DCGM 区分"有 kernel 在跑"和"SM 被用满" |
-| 显存带宽利用率  | ❌ 无               | **DRAM Active** / **PCIe TX/RX** | 判断是否是 memory bound                |
-| 功耗            | `power.draw`        | **Power Usage**                  | 两者都有，DCGM 可做趋势                |
-| NVLink 状态     | `nvidia-smi nvlink` | **NVLink 链路 Up/Down**          | DCGM 输出更紧凑，适合脚本解析          |
-| 历史数据        | ❌ 无               | DCGM 只负责输出指标，时间序列存储在 Prometheus 侧 | 回溯分析的关键       |
-| Prometheus 集成 | ❌ 无               | ✅ 原生 exporter                 | 集群级监控的基础                       |
+| 指标            | nvidia-smi          | DCGM                                              | 说明                                   |
+| --------------- | ------------------- | ------------------------------------------------- | -------------------------------------- |
+| GPU 利用率      | GPU-Util (误导性)   | **SM Active** / **SM Occupancy**                  | DCGM 区分"有 kernel 在跑"和"SM 被用满" |
+| 显存带宽利用率  | ❌ 无               | **DRAM Active** / **PCIe TX/RX**                  | 判断是否是 memory bound                |
+| 功耗            | `power.draw`        | **Power Usage**                                   | 两者都有，DCGM 可做趋势                |
+| NVLink 状态     | `nvidia-smi nvlink` | **NVLink 链路 Up/Down**                           | DCGM 输出更紧凑，适合脚本解析          |
+| 历史数据        | ❌ 无               | DCGM 只负责输出指标，时间序列存储在 Prometheus 侧 | 回溯分析的关键                         |
+| Prometheus 集成 | ❌ 无               | ✅ 原生 exporter                                  | 集群级监控的基础                       |
 
 > 前置阅读：[GPU 利用率是一个误导性指标](02_gpu_utilization_myth.md)
 
@@ -34,6 +34,8 @@ dcgmi --version
 # dcgmi  version: 3.3.9
 ```
 
+> **前置说明**：`dcgmi` 的大多数子命令（discovery / group / dmon / nvlink / diag 等）依赖主机端的 `nv-hostengine` 守护进程。裸机 apt 安装后它不会自动启动，未启动时这些命令会失败（实测报 `rc=235` 一类的 hostengine 连接错误）；先启动再操作：`sudo nv-hostengine -d`，停止用 `sudo nv-hostengine -t`。容器与 GPU Operator 部署已内置 hostengine，通常无需手动起。
+
 ### 2.2 GPU 发现
 
 ```bash
@@ -45,7 +47,7 @@ dcgmi discovery -l
 +--------+--------------------------------------------+
 | GPU ID | Device Information                         |
 +--------+--------------------------------------------+
-| 0      | Name: NVIDIA A100-SXM4-80GB                |
+| 0      | Name: NVIDIA Ampere 80GB SXM               |
 |        | PCI Bus ID: 00000000:07:00.0               |
 +--------+--------------------------------------------+
 ... (8 GPUs listed)
@@ -83,17 +85,17 @@ dcgmi group -l
 
 下表按 DCGM v3.3.9 的 `dcgm_fields.h` 核对。注意：203 是 `DCGM_FI_DEV_GPU_UTIL`，与 nvidia-smi 的 GPU-Util 同口径（采样周期内有 kernel 执行的时间占比）；真正反映 SM 活跃度的是 profiling 指标 1002。
 
-| Field ID | 短名  | 含义                                                                        | 什么时候用                                 |
-| -------- | ----- | --------------------------------------------------------------------------- | ------------------------------------------ |
-| **203**  | GPUTL | `DCGM_FI_DEV_GPU_UTIL`：有 kernel 执行的时间占比，即被 [GPU 忙不忙怎么判断](09_gpu_busy_check.md) 批评的 GPU-Util 口径 | 与 nvidia-smi GPU-Util 对齐                |
-| **204**  | MCUTL | `DCGM_FI_DEV_MEM_COPY_UTIL`：显存拷贝/带宽利用率                            | > 80% 且 SMACT 低 → memory bound           |
-| **1001** | GRACT | `DCGM_FI_PROF_GR_ENGINE_ACTIVE`：图形引擎活跃周期占比（比例）               | kernel 执行占比的比例形式                  |
-| **1002** | SMACT | `DCGM_FI_PROF_SM_ACTIVE`：SM 上至少一个 warp 活跃的周期占比                 | 判断 SM 真实活跃度，替代 GPU-Util          |
-| **1003** | SMOCC | `DCGM_FI_PROF_SM_OCCUPANCY`：SM 占用率（活跃 warp 驻留比例）                | 区分"SM 活跃"与"SM 驻留深度"               |
-| **1005** | DRAMA | `DCGM_FI_PROF_DRAM_ACTIVE`：DRAM 活跃周期占比                               | 显存带宽瓶颈定位                           |
-| **1010** | PCIRX | `DCGM_FI_PROF_PCIE_RX_BYTES`：PCIe 接收吞吐                                 | 跨机通信数据量                             |
-| **150**  | TMPTR | GPU 温度 (°C)                                                               | 散热健康                                   |
-| **155**  | PWR   | GPU 功耗 (W)                                                                | 能效评估                                   |
+| Field ID | 短名  | 含义                                                                                                                   | 什么时候用                        |
+| -------- | ----- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| **203**  | GPUTL | `DCGM_FI_DEV_GPU_UTIL`：有 kernel 执行的时间占比，即被 [GPU 忙不忙怎么判断](09_gpu_busy_check.md) 批评的 GPU-Util 口径 | 与 nvidia-smi GPU-Util 对齐       |
+| **204**  | MCUTL | `DCGM_FI_DEV_MEM_COPY_UTIL`：显存拷贝/带宽利用率                                                                       | > 80% 且 SMACT 低 → memory bound  |
+| **1001** | GRACT | `DCGM_FI_PROF_GR_ENGINE_ACTIVE`：图形引擎活跃周期占比（比例）                                                          | kernel 执行占比的比例形式         |
+| **1002** | SMACT | `DCGM_FI_PROF_SM_ACTIVE`：SM 上至少一个 warp 活跃的周期占比                                                            | 判断 SM 真实活跃度，替代 GPU-Util |
+| **1003** | SMOCC | `DCGM_FI_PROF_SM_OCCUPANCY`：SM 占用率（活跃 warp 驻留比例）                                                           | 区分"SM 活跃"与"SM 驻留深度"      |
+| **1005** | DRAMA | `DCGM_FI_PROF_DRAM_ACTIVE`：DRAM 活跃周期占比                                                                          | 显存带宽瓶颈定位                  |
+| **1010** | PCIRX | `DCGM_FI_PROF_PCIE_RX_BYTES`：PCIe 接收吞吐                                                                            | 跨机通信数据量                    |
+| **150**  | TMPTR | GPU 温度 (°C)                                                                                                          | 散热健康                          |
+| **155**  | PWR   | GPU 功耗 (W)                                                                                                           | 能效评估                          |
 
 ### 3.2 基础监控示例
 

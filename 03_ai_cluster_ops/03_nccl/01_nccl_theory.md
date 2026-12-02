@@ -10,14 +10,14 @@ AllReduce 是分布式训练中最核心的集合通信原语——将 N 个 GPU
 
 NCCL 根据数据量和 GPU 数量自动选择算法：
 
-| 数据量       | 算法               | 延迟特征              | A100 8-GPU 实测 bus_bw  |
-| ------------ | ------------------ | --------------------- | ----------------------- |
-| < 32 KB      | Tree               | O(log₂N) 步，延迟最优 | ~5 GB/s                 |
-| 32 KB - 2 MB | Double Binary Tree | 平衡延迟和带宽        | ~50-150 GB/s            |
-| > 2 MB       | Ring               | O(N) 步但带宽高       | **225 GB/s** (NVSwitch) |
-| 大消息       | NVLS               | NVSwitch Gen3 组播在网归约，单遍完成 | —（A100 无 Gen3 Switch，不启用；NVSwitch Gen3 + NCCL 2.17+，即 Hopper 世代起的大消息首选） |
+| 数据量       | 算法               | 延迟特征                             | Ampere 机型 8-GPU 实测 bus_bw                                                                    |
+| ------------ | ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| < 32 KB      | Tree               | O(log₂N) 步，延迟最优                | ~5 GB/s                                                                                          |
+| 32 KB - 2 MB | Double Binary Tree | 平衡延迟和带宽                       | ~50-150 GB/s                                                                                     |
+| > 2 MB       | Ring               | O(N) 步但带宽高                      | **225 GB/s** (NVSwitch)                                                                          |
+| 大消息       | NVLS               | NVSwitch Gen3 组播在网归约，单遍完成 | —（Ampere 世代无 Gen3 Switch，不启用；NVSwitch Gen3 + NCCL 2.17+，即 Hopper 世代起的大消息首选） |
 
-> 注：< 32 KB / 32 KB-2 MB / > 2 MB 三档阈值为 NCCL 2.29.x + A100 8-GPU 环境的实测经验值，不是官方数字。NCCL 按拓扑与消息大小自动选择，版本间会调整。
+> 注：< 32 KB / 32 KB-2 MB / > 2 MB 三档阈值为 NCCL 2.29.x + Ampere 机型 8-GPU 环境的实测经验值，不是官方数字。NCCL 按拓扑与消息大小自动选择，版本间会调整。
 
 ### 1.1 Ring AllReduce
 
@@ -34,9 +34,9 @@ GPU 构成二叉树（或经 NVSwitch），归约沿树向上、广播沿树向�
 
 - 8 GPU：3 步完成（vs Ring 的 14 步）
 - 延迟远低于 Ring，尤其适合小数据
-- NVSwitch 硬件做归约（SHARP）：数据在流经 Switch 时被截获归约，仅返回最终结果。注意代际：SHARP/NVLS 需要 NVSwitch Gen3（Hopper 世代起），A100 的 Gen2 Switch 不支持
+- NVSwitch 硬件做归约（SHARP）：数据在流经 Switch 时被截获归约，仅返回最终结果。注意代际：SHARP/NVLS 需要 NVSwitch Gen3（Hopper 世代起），Ampere 世代的 Gen2 Switch 不支持
 
-A100 + NVSwitch 环境下，NCCL 在 > 2 MB 时仍选 Ring，因为 Ring 在 NVSwitch 全连接下也能高效运作。实测 7 GPU bus_bw 达 225 GB/s，与 P2P 单向 239 GB/s 仅差 6%。详见 [NCCL 基准测试方法论](04_nccl_benchmark.md)。
+Ampere 机型 + NVSwitch 环境下，NCCL 在 > 2 MB 时仍选 Ring，因为 Ring 在 NVSwitch 全连接下也能高效运作。实测 7 GPU bus_bw 达 225 GB/s，与 P2P 单向 239 GB/s 仅差 6%。详见 [NCCL 基准测试方法论](04_nccl_benchmark.md)。
 
 ### 1.3 与 AllGather / ReduceScatter 的关系
 
@@ -87,7 +87,7 @@ GPUDirect P2P 是 CUDA 层的 API（`cudaDeviceEnablePeerAccess`），NVLink 是
 - **无 NVLink 时**：走 PCIe P2P（~32 GB/s Gen4），需在同一 PCIe 根总线段下
 - **跨 NUMA node**：P2P 不可用，回退到 CPU 中转
 
-> 实测数据：A100 NVLink P2P 单向 239 GB/s，PCIe H2D 约 28 GB/s，差距 8.5 倍。详见 [GPU P2P 带宽实测](../../02_gpu_programming/04_profiling/08_p2p_bandwidth.md)。
+> 实测数据：Ampere 机型 NVLink P2P 单向 239 GB/s，PCIe H2D 约 28 GB/s，差距 8.5 倍。详见 [GPU P2P 带宽实测](../../02_gpu_programming/04_profiling/08_p2p_bandwidth.md)。
 
 ---
 
@@ -101,12 +101,12 @@ NCCL 启动时通过 NVML 与 `/sys` 读取总线与 NVLink 拓扑，`nvidia-smi
 NVLink (NV12) > PCIe P2P (PIX) > PCIe via CPU (NODE) > 跨 socket (SYS)
 ```
 
-| 拓扑标识 | 含义                                | NCCL 路径      | 带宽 (A100)   |
-| -------- | ----------------------------------- | -------------- | ------------- |
-| **NV12** | NVLink 3.0, 12 links 全通           | NVLink 直连    | 600 GB/s 双向 |
-| **PIX**  | 同一 PCIe switch 下                 | PCIe P2P       | ~32 GB/s      |
-| **NODE** | 同一 NUMA node, 经 PCIe Host Bridge | CPU 中转       | ~28 GB/s      |
-| **SYS**  | 跨 NUMA node, 经 QPI/UPI            | CPU 中转 + SMP | 更低          |
+| 拓扑标识 | 含义                                | NCCL 路径      | 带宽 (Ampere 机型) |
+| -------- | ----------------------------------- | -------------- | ------------------ |
+| **NV12** | NVLink 3.0, 12 links 全通           | NVLink 直连    | 600 GB/s 双向      |
+| **PIX**  | 同一 PCIe switch 下                 | PCIe P2P       | ~32 GB/s           |
+| **NODE** | 同一 NUMA node, 经 PCIe Host Bridge | CPU 中转       | ~28 GB/s           |
+| **SYS**  | 跨 NUMA node, 经 QPI/UPI            | CPU 中转 + SMP | 更低               |
 
 ### 3.2 多节点检测
 
@@ -136,9 +136,9 @@ T_ring = 2(P-1) × α + 2(P-1)/P × message_size × β
 T_tree = 2log₂(P) × α + 2 × message_size × β
 ```
 
-**决策边界**：当 `message_size < α/β × log₂(P)/(P-1)` 时 Tree 更快（延迟主导），否则 Ring 更快（带宽主导）。A100 上实测拐点约在 2 MB。
+**决策边界**：当 `message_size < α/β × log₂(P)/(P-1)` 时 Tree 更快（延迟主导），否则 Ring 更快（带宽主导）。Ampere 机型上实测拐点约在 2 MB。
 
-### 4.2 A100 实测验证
+### 4.2 Ampere 机型实测验证
 
 从 [NCCL 基准测试](04_nccl_benchmark.md) 的 7 GPU 数据：
 
@@ -163,11 +163,11 @@ T_tree = 2log₂(P) × α + 2 × message_size × β
 
 ### 5.1 三层瓶颈分类
 
-| 瓶颈类型 | 指标特征                                | 排查工具                         | 优化方向                |
-| -------- | --------------------------------------- | -------------------------------- | ----------------------- |
-| 计算瓶颈 | GPU SM Active > 80%，通信 < 10% 总时间  | `ncu --set basic`                | 优化 kernel，增大 batch |
+| 瓶颈类型 | 指标特征                                | 排查工具                          | 优化方向                |
+| -------- | --------------------------------------- | --------------------------------- | ----------------------- |
+| 计算瓶颈 | GPU SM Active > 80%，通信 < 10% 总时间  | `ncu --set basic`                 | 优化 kernel，增大 batch |
 | 通信瓶颈 | 通信 > 30% 总时间，网络带宽利用率 > 80% | `nsys profile`, `all_reduce_perf` | 换更快网络，减少通信量  |
-| 内存瓶颈 | HBM 带宽利用率 > 85%，频繁分配/释放     | `dcgmi dmon -e 204`, `ncu`       | 内存池，梯度累计        |
+| 内存瓶颈 | HBM 带宽利用率 > 85%，频繁分配/释放     | `dcgmi dmon -e 204`, `ncu`        | 内存池，梯度累计        |
 
 ### 5.2 排查流程
 
@@ -210,7 +210,7 @@ T_tree = 2log₂(P) × α + 2 × message_size × β
 
 关键旋钮（详见 [NCCL 基准测试](04_nccl_benchmark.md)）：
 
-| 变量                 | 作用          | A100 建议值            |
+| 变量                 | 作用          | Ampere 机型建议值      |
 | -------------------- | ------------- | ---------------------- |
 | `NCCL_P2P_LEVEL`     | 强制 P2P 路径 | `NVL` (优先 NVLink)    |
 | `NCCL_IB_DISABLE`    | 禁用 IB       | `1` (纯单机 NVLink 时) |
@@ -232,7 +232,7 @@ NCCL 为每个通信操作管理三级缓冲：
 | Receive Buffer      | GPU VRAM | 接收数据的目标 | 用户提供，NCCL 直接写入        |
 | Intermediate Buffer | GPU VRAM | 归约中间结果   | NCCL 内部分配，双缓冲/环形缓冲 |
 
-A100 的 HBM2e (5120-bit, 2039 GB/s) 为 NCCL 提供了充足的内部缓冲带宽。详见 [HBM 显存技术演进](../../01_hardware_architecture/performance/01_hbm_evolution.md) | [GPU 内存层次结构](../../01_hardware_architecture/nvidia/understand_gpu_architecture/02_gpu_memory.md)。
+Ampere 世代的 HBM2e (5120-bit, 2039 GB/s) 为 NCCL 提供了充足的内部缓冲带宽。详见 [HBM 显存技术演进](../../01_hardware_architecture/performance/01_hbm_evolution.md) | [GPU 内存层次结构](../../01_hardware_architecture/nvidia/understand_gpu_architecture/02_gpu_memory.md)。
 
 ### 7.2 AllReduce 执行流水线
 
@@ -248,7 +248,7 @@ NCCL 将 AllReduce 拆分为异步流水线：
 
 ### 7.3 缓存与一致性
 
-- 统一 L1/Shared Memory（A100 为 192 KB/SM）和 L2 (A100 40 MB) 被 NCCL 用于缓冲小块数据
+- 统一 L1/Shared Memory（Ampere 世代为 192 KB/SM）和 L2 (40 MB) 被 NCCL 用于缓冲小块数据
 - GPU 使用弱一致性模型，NCCL 在需要时通过 `__threadfence_system()` 确保跨 GPU 可见性
 - GPUDirect RDMA 涉及 PCIe 的 DMA 一致性，需 BAR1 映射正确配置
 

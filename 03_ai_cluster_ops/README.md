@@ -37,6 +37,7 @@
 运维视角看 IB，主要关心三件事：
 
 - **理论基础**：[IB 网络架构与协议](02_infiniband/01_ib_network_theory.md)：理解 RDMA、Verbs、SubnetManager 等核心概念，才能看懂诊断信息。
+- **以太网路线**：[以太网 AI 网络：UEC 1.1、Spectrum-X 与 Scale-up](02_infiniband/02_ethernet_ai_networks.md)：IB 之外的另两条路线（NVIDIA 闭源成套 / UEC+SUE 开放标准，UEC 1.1 于 2026-10 发布），附 RoCE 数据中心 PFC/ECN 运维要点。
 - **健康检查**：链路状态、端口错误计数、子网管理器状态，这些是排查通信异常时的第一手线索。
 - **性能监控**：实时带宽、丢包、拥塞指标能够反映集合通信是否被网络拖慢。
 
@@ -52,9 +53,9 @@ NCCL 是几乎所有主流训练框架（PyTorch DDP、Megatron、DeepSpeed、vL
 
 - **理论入门**：[NCCL 技术理论](03_nccl/01_nccl_theory.md) | [NCCL 单卡验证](03_nccl/02_nccl_helloworld.md)：先理解原理，再动手跑通。
 - **使用教程**：[NCCL 测试验证工具说明](03_nccl/03_nccl_tutorial.md)：单节点 → 容器化 → 多节点完整流程。
-- **基准测试**：[NCCL 基准测试方法论](03_nccl/04_nccl_benchmark.md)：`all_reduce_perf` 编译运行，A100 实测数据。
+- **基准测试**：[NCCL 基准测试方法论](03_nccl/04_nccl_benchmark.md)：`all_reduce_perf` 编译运行，Ampere 机型实测数据。
 - **调试工具**：[NCCL Debug 输出解读](03_nccl/05_nccl_debug_output.md)：`NCCL_DEBUG=INFO` 完整输出的逐行拆解与异常速查。
-- **通信路径压测**：[NCCL 通信路径逐层压测](03_nccl/06_nccl_path_benchmark.md)：H100 实测：NVLink (316 GB/s) → P2P Disable (24 GB/s)，跨 NUMA 无衰减验证。
+- **通信路径压测**：[NCCL 通信路径逐层压测](03_nccl/06_nccl_path_benchmark.md)：Hopper 机型实测：NVLink (316 GB/s) → P2P Disable (24 GB/s)，跨 NUMA 无衰减验证。
 
 当你看到训练吞吐「突然掉了一截」却找不到代码原因时，十有八九要去 NCCL 这一层找答案。
 
@@ -68,6 +69,7 @@ NCCL 是几乎所有主流训练框架（PyTorch DDP、Megatron、DeepSpeed、vL
 - **Gang Scheduling**：[All-or-Nothing 调度](04_gpu_scheduling/02_gang_scheduling_for_training.md)：Volcano Coscheduling vs K8s SchedulingGates。
 - **拓扑感知**：[NVLink / NUMA / 跨节点](04_gpu_scheduling/03_topology_aware_scheduling.md)：三层拓扑感知，NVIDIA 方案已换代（KAI-Scheduler + Topograph）。
 - **GPU 共享**：[MIG、MPS、Time-slicing](04_gpu_scheduling/04_gpu_sharing_scheduling.md)：三种共享方式在 K8s 中的资源表达。
+- **机架级域**：[NVL72 时代](04_gpu_scheduling/05_nvl72_rack_scale.md)：NVLink 域从 8 卡到 72 卡，管理面与调度假设的重构（公开资料口径）。
 
 GPU 池化与共享的引擎侧实现（MIG/MPS/HAMi 设备插件）见 [04_cloud_native_ai_platform](../04_cloud_native_ai_platform/README.md) 的 gpu_manager 专题。
 
@@ -86,3 +88,4 @@ GPU 调度之上还有一层更物理的问题：**这些集群所在的数据�
 GPUDirect RDMA 修通了数据面之后，瓶颈挪到了控制面：每发一次 RDMA，都要 CPU 代理线程填描述符、踢门铃、盯完成。这一节拆这条十年的演进线，以及它在 MoE 融合 kernel 里的落点。
 
 - **深拆正文**：[GPUDirect Async 深拆](06_gpudirect_async/01_gpudirect-async-deep-dive.md)：窄义（2016 门铃半卸载）与广义（GPU 发起通信家族）的正名、GDA → IBGDA → GDAKI 三代演进、NCCL 2.28 GIN 的双后端设计与论文数字（arXiv 2511.15076 口径），以及 mKernel 的持久内核三路重叠与「GPU 决策、CPU 代理执行」控制路径（`db74982` 源码逐行核对）；控制路径三条路线对比收束全文。
+- **存储数据面**：[GPUDirect Storage 与 cuFile](06_gpudirect_async/02_gpudirect-storage-cufile.md)：NVMe 直达显存的三条路径与兼容模式陷阱，`gdscheck` 实测案例（装了 GDS 但跑在兼容模式），2026 年 cuFile 开源后的生态变化。

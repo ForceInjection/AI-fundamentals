@@ -1,8 +1,8 @@
 # NCCL Debug 输出实战解读
 
-> 基于 A100-SXM4-80GB (3 GPU, NVLink NV12) + NCCL 2.29.3 实测。`NCCL_DEBUG=INFO` 是排查分布式通信问题的"第一手线索"，但默认输出近 100 行，大部分是噪音。本文逐段拆解初始化阶段的关键信息，标注哪些行正常、哪些行是危险信号、哪些字眼出现就意味着问题。
+> 基于 Ampere 世代 80GB SXM（3 GPU, NVLink NV12）+ NCCL 2.29.3 实测。`NCCL_DEBUG=INFO` 是排查分布式通信问题的"第一手线索"，但默认输出近 100 行，大部分是噪音。本文逐段拆解初始化阶段的关键信息，标注哪些行正常、哪些行是危险信号、哪些字眼出现就意味着问题。
 >
-> as-of 2026-11-05：日志样例采集自 NCCL 2.29.3（libnccl2，容器外 apt 安装）+ A100-SXM4-80GB 单机 3 卡环境，宿主驱动版本文中未记录；日志行格式以 NCCL 源码为准，跨版本可能变化。
+> as-of 2026-11-05：日志样例采集自 NCCL 2.29.3（libnccl2，容器外 apt 安装）+ Ampere 世代 80GB SXM 单机 3 卡环境，宿主驱动版本文中未记录；日志行格式以 NCCL 源码为准，跨版本可能变化。
 
 ---
 
@@ -24,9 +24,9 @@ NCCL_DEBUG=INFO ./build/all_reduce_perf -b 1M -e 1M -g 3
 
 ---
 
-## 2. 完整输出示例（A100 3 GPU, NVLink）
+## 2. 完整输出示例（Ampere 机型 3 GPU, NVLink）
 
-以下是在 A100 服务器上对 3 张空闲 GPU 运行 AllReduce 的完整 `NCCL_DEBUG=INFO` 输出，关键行已加注释。
+以下是在 Ampere 服务器上对 3 张空闲 GPU 运行 AllReduce 的完整 `NCCL_DEBUG=INFO` 输出，关键行已加注释。
 
 ### 2.1 版本与环境
 
@@ -66,11 +66,11 @@ gpu-node:2674380:2674388 [0] NCCL INFO NET/IB : Using [RO]; OOB eth0:10.0.0.1<0>
 gpu-node:2674380:2674388 [0] NCCL INFO Failed to initialize NET plugin IB
 ```
 
-| 行                                   | 解读                                                                                                             |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `NET/Plugin: Could not find`         | 未安装自定义网络插件。单节点无需                                                                                  |
-| `NET/IB : No device found`           | 未检测到 InfiniBand 设备。本机无 IB 硬件                                                                          |
-| `Failed to initialize NET plugin IB` | IB 初始化失败。因为无硬件，**预期的正常行为**                                                                     |
+| 行                                   | 解读                                                                                                                                                                                                            |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NET/Plugin: Could not find`         | 未安装自定义网络插件。单节点无需                                                                                                                                                                                |
+| `NET/IB : No device found`           | 未检测到 InfiniBand 设备。本机无 IB 硬件                                                                                                                                                                        |
+| `Failed to initialize NET plugin IB` | IB 初始化失败。因为无硬件，**预期的正常行为**                                                                                                                                                                   |
 | `Using [RO]; OOB eth0:...`           | IB 插件初始化随设备列表打印的一行。`[RO]` 是 Relaxed Ordering（宽松序）标记，与「Ring Order」无关；`OOB` 后面是带外引导用的本地接口和地址。方括号设备列表为空（无 `[0]mlx5_0:1/IB` 这类条目）印证本机无 IB 设备 |
 
 > **关键区分**：`[RO]` 出现在 `No device found` 之后并不矛盾——两者都出自 IB 插件初始化阶段（net_ib/init.cc）：前者先报设备数，后者打印宽松序能力与 OOB 接口。有 IB 硬件的多节点环境则应看到 `NET/IB : Using [RO] [0]mlx5_0:1/IB ...` + 具体 HCA 设备名。如果硬件存在但这里显示 `No device found`，检查 `ibv_devinfo` 和 `NCCL_IB_HCA` 环境变量。
@@ -79,18 +79,18 @@ gpu-node:2674380:2674388 [0] NCCL INFO Failed to initialize NET plugin IB
 
 ```text
 # Using devices
-#  Rank  0 Group  0 Pid 2674380 on    gpu-node device  0 [0000:4c:00] NVIDIA A100-SXM4-80GB
-#  Rank  1 Group  0 Pid 2674380 on    gpu-node device  1 [0000:84:00] NVIDIA A100-SXM4-80GB
-#  Rank  2 Group  0 Pid 2674380 on    gpu-node device  2 [0000:8a:00] NVIDIA A100-SXM4-80GB
+#  Rank  0 Group  0 Pid 2674380 on    gpu-node device  0 [0000:4c:00] NVIDIA Ampere-SXM-80GB
+#  Rank  1 Group  0 Pid 2674380 on    gpu-node device  1 [0000:84:00] NVIDIA Ampere-SXM-80GB
+#  Rank  2 Group  0 Pid 2674380 on    gpu-node device  2 [0000:8a:00] NVIDIA Ampere-SXM-80GB
 ```
 
 **三列关键信息**：
 
-| 字段                    | 示例                      | 含义                                             |
-| ----------------------- | ------------------------- | ------------------------------------------------ |
-| `device`                | `0, 1, 2`                 | CUDA device ID（受 `CUDA_VISIBLE_DEVICES` 影响） |
-| `[0000:XX:00]`          | `4c:00`, `84:00`, `8a:00` | GPU 的 PCIe BDF (Bus:Device.Function)            |
-| `NVIDIA A100-SXM4-80GB` | —                         | GPU 型号确认                                     |
+| 字段                     | 示例                      | 含义                                             |
+| ------------------------ | ------------------------- | ------------------------------------------------ |
+| `device`                 | `0, 1, 2`                 | CUDA device ID（受 `CUDA_VISIBLE_DEVICES` 影响） |
+| `[0000:XX:00]`           | `4c:00`, `84:00`, `8a:00` | GPU 的 PCIe BDF (Bus:Device.Function)            |
+| `NVIDIA Ampere-SXM-80GB` | —                         | GPU 型号确认（样例已脱敏）                       |
 
 > **诊断用途**：物理 GPU 3 的 PCIe BDF 是 `0000:4C:00`，GPU 4 是 `0000:84:00`。可以用 `nvidia-smi -q` 交叉验证：如果 NCCL 报告某个 rank 使用了预期之外的 GPU，问题出在 `CUDA_VISIBLE_DEVICES` 或容器 GPU 分配。
 
@@ -105,12 +105,12 @@ gpu-node:2674380:2674380 [0] NCCL INFO Connected all trees
 ```
 
 | 行                                             | 解读                                                                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------ |
-| `Channel XX/0 : 0[0] -> 1[1] via P2P/NVLink/X` | 每个通信通道的物理路径。这里的 `via P2P/NVLink/0` 确认数据走 NVLink 而非 PCIe  |
-| `Connected all rings`                          | Ring 拓扑构建完成，所有 GPU 已加入通信环                                       |
-| `Connected all trees`                          | Tree 拓扑构建完成，用于小数据量的 Tree 算法                                    |
+| ---------------------------------------------- | ----------------------------------------------------------------------------- |
+| `Channel XX/0 : 0[0] -> 1[1] via P2P/NVLink/X` | 每个通信通道的物理路径。这里的 `via P2P/NVLink/0` 确认数据走 NVLink 而非 PCIe |
+| `Connected all rings`                          | Ring 拓扑构建完成，所有 GPU 已加入通信环                                      |
+| `Connected all trees`                          | Tree 拓扑构建完成，用于小数据量的 Tree 算法                                   |
 
-> **NVLS 行只在 Hopper 世代出现**：`NVLS multicast support is available on dev 0 (NVLS_NCHANNELS 16)`（源码 nvls.cc，NCCL 2.17+）。它依赖 CUDA 组播（`CU_DEVICE_ATTRIBUTE_MULTICAST_SUPPORTED`），即 NVSwitch Gen3——A100（NVSwitch Gen2）的日志里不会有这一行。看到 `not available` 也不一定是故障：无 NVSwitch Gen3、CUDA 12.1 以下或 `NCCL_NVLS_ENABLE=0` 都会关闭 NVLS。
+> **NVLS 行只在 Hopper 世代出现**：`NVLS multicast support is available on dev 0 (NVLS_NCHANNELS 16)`（源码 nvls.cc，NCCL 2.17+）。它依赖 CUDA 组播（`CU_DEVICE_ATTRIBUTE_MULTICAST_SUPPORTED`），即 NVSwitch Gen3——Ampere 世代（NVSwitch Gen2）的日志里不会有这一行。看到 `not available` 也不一定是故障：无 NVSwitch Gen3、CUDA 12.1 以下或 `NCCL_NVLS_ENABLE=0` 都会关闭 NVLS。
 
 > ⚠️ **危险信号对照**：如果看到 `via P2P/PCIe` 或 `via NET` 而非 `via P2P/NVLink`，GPU 间走了慢速路径。此时检查 `nvidia-smi nvlink --status`。
 

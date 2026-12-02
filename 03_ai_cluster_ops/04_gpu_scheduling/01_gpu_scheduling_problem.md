@@ -14,7 +14,7 @@ K8s 默认调度器做的是「装箱」：把每个 Pod 放到一个满足资�
 
 为什么？看剩余的卡落在哪。GPU 0/2/4/6 被占满后，剩下的是 GPU 1/3/5/7。如果这 4 张卡跨了 NVLink 域或 NUMA 边界（分散在不同 PCIe switch 下、不同 NUMA node 上），TP=4 训练的 NCCL 通信就要在 PCIe 和 NUMA 之间来回跳跃，带宽会从 NVLink 的数百 GB/s 掉到 PCIe 的几十 GB/s（PCIe Gen4 x16 单向约 32 GB/s、Gen5 单向约 64 GB/s，跨 socket 再叠加 UPI 一跳约 28 GB/s，均为数量级估计）；如果它们仍在同一个 NVLink 域内，训练就不受影响。默认调度器分辨不出这两种情况。
 
-**真实案例：一台 8×H100 的 NVSwitch 全互联拓扑**（`nvidia-smi topo -m` 实测）：
+**真实案例：一台 8 卡 Hopper 机型（NVSwitch 全互联）的拓扑**（`nvidia-smi topo -m` 实测）：
 
 ```text
         GPU0    GPU1    GPU2    GPU3    GPU4    GPU5    GPU6    GPU7
@@ -26,7 +26,7 @@ GPU1    NV18     X      NV18    NV18    NV18    NV18    NV18    NV18
 所有 GPU 共享一个 NVSwitch 域，任意 pair 都有完整的 450 GB/s 单向带宽。现在假设 4 个单 GPU 推理 Pod 分别占用了 GPU 0、2、4、6：
 
 ```text
-节点 A (8×H100, NVSwitch 全互联)
+节点 A (8 卡 Hopper 机型, NVSwitch 全互联)
 ┌─┬─┬─┬─┬─┬─┬─┬─┐
 │■│ │■│ │■│ │■│ │  ← 4 个推理 Pod 各占一张 GPU
 └─┴─┴─┴─┴─┴─┴─┴─┘
@@ -36,7 +36,7 @@ GPU1    NV18     X      NV18    NV18    NV18    NV18    NV18    NV18
 NVLink 实测带宽: 任意 pair ~316 GB/s (all_reduce bus_bw)
 ```
 
-此时提交一个 TP=4 的训练作业，请求 4 张 GPU。K8s 默认调度器看到 `Allocatable: 4, Requested: 4 → OK`，调度成功。NVLink 实测也正常：这台 H100 的 8 张 GPU 全部在同一个 NVSwitch 域内，GPU 1/3/5/7 之间同样是 NVLink 全速互联，训练不受影响。
+此时提交一个 TP=4 的训练作业，请求 4 张 GPU。K8s 默认调度器看到 `Allocatable: 4, Requested: 4 → OK`，调度成功。NVLink 实测也正常：这台 Hopper 机器的 8 张 GPU 全部在同一个 NVSwitch 域内，GPU 1/3/5/7 之间同样是 NVLink 全速互联，训练不受影响。
 
 但如果把同样的场景放到一台 **无 NVSwitch、按 4 张一组 NVLink bridge 分组的 A100 服务器**（常见的 8 卡 A100 机型）上：
 

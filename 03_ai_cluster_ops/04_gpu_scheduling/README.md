@@ -6,12 +6,13 @@ K8s 默认调度器把 GPU 当成标量资源（`nvidia.com/gpu: 1`），对于�
 
 ## 文档
 
-| #   | 文档                                                  | 内容                                                                |
-| --- | ----------------------------------------------------- | ------------------------------------------------------------------- |
-| 01  | [GPU 调度问题总览](01_gpu_scheduling_problem.md)      | 碎片化、拓扑不感知、Gang Scheduling 三个盲区的分析                  |
-| 02  | [Gang Scheduling](02_gang_scheduling_for_training.md) | Volcano Coscheduling vs K8s SchedulingGates，All-or-Nothing 调度    |
-| 03  | [拓扑感知调度](03_topology_aware_scheduling.md)       | NVLink/NUMA/跨节点三层拓扑感知；NVIDIA 方案演进（topology-aware scheduler 已下线 → KAI-Scheduler/Topograph）    |
-| 04  | [GPU 共享调度](04_gpu_sharing_scheduling.md)          | MIG（硬切分）、MPS（计算共享）、Time-slicing（时分）在 K8s 中的表达 |
+| #   | 文档                                                  | 内容                                                                                                         |
+| --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 01  | [GPU 调度问题总览](01_gpu_scheduling_problem.md)      | 碎片化、拓扑不感知、Gang Scheduling 三个盲区的分析                                                           |
+| 02  | [Gang Scheduling](02_gang_scheduling_for_training.md) | Volcano Coscheduling vs K8s SchedulingGates，All-or-Nothing 调度                                             |
+| 03  | [拓扑感知调度](03_topology_aware_scheduling.md)       | NVLink/NUMA/跨节点三层拓扑感知；NVIDIA 方案演进（topology-aware scheduler 已下线 → KAI-Scheduler/Topograph） |
+| 04  | [GPU 共享调度](04_gpu_sharing_scheduling.md)          | MIG（硬切分）、MPS（计算共享）、Time-slicing（时分）在 K8s 中的表达                                          |
+| 05  | [NVL72 时代](05_nvl72_rack_scale.md)                  | NVLink 域从 8 卡到 72 卡：管理面两代形态、公开故障模式清单、调度假设重构（公开资料口径，未实测）             |
 
 ## 相关资源
 

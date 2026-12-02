@@ -17,7 +17,7 @@ CUDA 提供了两套查询接口，侧重不同：
 
 Runtime API 返回一个 `cudaDeviceProp` 结构体，几十个字段一次性填好。Driver API 按需逐项查询，更灵活但更繁琐。两者的信息源相同（驱动层），不存在精度差异。
 
-NVIDIA 官方示例中，`deviceQuery` 用 Runtime API，`deviceQueryDrv` 用 Driver API。源码在 [cuda-samples](https://github.com/NVIDIA/cuda-samples) 的 `Samples/1_Utilities/` 下。
+NVIDIA 官方示例中，`deviceQuery` 用 Runtime API，`deviceQueryDrv` 用 Driver API。源码在 [cuda-samples](https://github.com/NVIDIA/cuda-samples) 的 `cpp/1_Utilities/` 下（2025 年仓库重构后从 `Samples/` 上移一级，旧路径已 404）。
 
 ---
 
@@ -139,7 +139,7 @@ nvcc -o device_query_drv device_query_drv.cu -lcuda
 
 ## 六、相关资源
 
-- [cuda-samples/deviceQuery](https://github.com/NVIDIA/cuda-samples/tree/master/Samples/1_Utilities/deviceQuery)：Runtime API 完整示例
-- [cuda-samples/deviceQueryDrv](https://github.com/NVIDIA/cuda-samples/tree/master/Samples/1_Utilities/deviceQueryDrv)：Driver API 完整示例
+- [cuda-samples/deviceQuery](https://github.com/NVIDIA/cuda-samples/tree/master/cpp/1_Utilities/deviceQuery)：Runtime API 完整示例
+- [cuda-samples/deviceQueryDrv](https://github.com/NVIDIA/cuda-samples/tree/master/cpp/1_Utilities/deviceQueryDrv)：Driver API 完整示例
 - [CUDA Runtime API 文档 - cudaGetDeviceProperties](https://docs.nvidia.com/cuda/cuda-runtime-api/structcudaDeviceProp.html)
 - [CUDA Driver API 文档 - cuDeviceGetAttribute](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__DEVICE.html)

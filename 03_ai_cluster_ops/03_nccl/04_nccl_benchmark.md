@@ -2,7 +2,7 @@
 
 > NCCL 决定了多卡训练的通信效率。当吞吐"莫名掉一截"却找不到代码原因时，十有八九在 NCCL 这一层。本文覆盖从编译 `all_reduce_perf`、跑出真实带宽、到与拓扑对照诊断的全流程。
 >
-> as-of 2026-11-05：实测环境为 libnccl2 v2.29.3 + 8×A100-SXM4-80GB（NVSwitch Gen2，宿主驱动版本文中未记录）；NCCL 算法选择与带宽数字随版本、机型变化，引用前请按当前版本复核。
+> as-of 2026-11-05：实测环境为 libnccl2 v2.29.3 + 8 卡 Ampere 世代 80GB SXM（NVSwitch Gen2，宿主驱动版本文中未记录）；NCCL 算法选择与带宽数字随版本、机型变化，引用前请按当前版本复核。
 
 ---
 
@@ -10,12 +10,12 @@
 
 NCCL 自带的 `nccl-tests` 提供标准化的集合通信性能测试：
 
-| 测试                     | 测量对象           | 对应训练场景     |
-| ------------------------ | ------------------ | ---------------- |
-| `all_reduce_perf`        | AllReduce 带宽     | 数据并行梯度同步 |
-| `all_gather_perf`        | AllGather 带宽     | ZeRO 参数收集    |
-| `reduce_scatter_perf`    | ReduceScatter 带宽 | ZeRO 梯度分发    |
-| `broadcast_perf`         | Broadcast 带宽     | 模型参数广播     |
+| 测试                  | 测量对象           | 对应训练场景     |
+| --------------------- | ------------------ | ---------------- |
+| `all_reduce_perf`     | AllReduce 带宽     | 数据并行梯度同步 |
+| `all_gather_perf`     | AllGather 带宽     | ZeRO 参数收集    |
+| `reduce_scatter_perf` | ReduceScatter 带宽 | ZeRO 梯度分发    |
+| `broadcast_perf`      | Broadcast 带宽     | 模型参数广播     |
 
 每个测试在不同数据量（1B → 8 GB）和 GPU 数量（2 → 8）下各跑一轮，输出带宽 vs 数据量的完整曲线。
 
@@ -61,22 +61,22 @@ CUDA_VISIBLE_DEVICES=0,3 ./build/all_reduce_perf -b 64M -e 1G -g 2
 
 ### 3.2 期望带宽
 
-A100 NVLink 3.0 (NV12) 的单向 P2P 带宽为 239 GB/s（实测，参见 [P2P 带宽实测](../../02_gpu_programming/04_profiling/08_p2p_bandwidth.md)）。A100 上大消息走 Ring，busbw 上限就是 NVLink 单向带宽；算法带宽（algbw）按 Ring 的流量系数 `2(N-1)/N` 折算：
+Ampere 机型 NVLink 3.0 (NV12) 的单向 P2P 带宽为 239 GB/s（实测，参见 [P2P 带宽实测](../../02_gpu_programming/04_profiling/08_p2p_bandwidth.md)）。Ampere 机型上大消息走 Ring，busbw 上限就是 NVLink 单向带宽；算法带宽（algbw）按 Ring 的流量系数 `2(N-1)/N` 折算：
 
-| AllReduce 算法 | A100 (NVSwitch Gen2) 期望值                                 | 瓶颈           |
-| -------------- | ------------------------------------------------------------ | -------------- |
+| AllReduce 算法 | Ampere 机型 (NVSwitch Gen2) 期望值                            | 瓶颈            |
+| -------------- | ------------------------------------------------------------- | --------------- |
 | Ring           | busbw 上限 ≈ 239 GB/s；8 GPU algbw ≈ 239 × (8-1)/8 ≈ 209 GB/s | NVLink 单向带宽 |
-| Tree           | 仅小消息回退使用；大消息 busbw 不会高于 Ring                 | 同上           |
+| Tree           | 仅小消息回退使用；大消息 busbw 不会高于 Ring                  | 同上            |
 
-> A100 的 NVSwitch 是 Gen2：没有 SHARP 在网归约，也没有 NVLS。NVLS 需要 NVSwitch Gen3 加 NCCL 2.17+（Hopper 世代起）。所以 A100 上超过 ~2 MB 的消息 NCCL 仍选 Ring（与 [NCCL 技术理论](01_nccl_theory.md) §1.2 一致）。实测 225 GB/s 约为 239 GB/s 上限的 94%，正是 Ring 的典型特征；「Tree 大消息接近 600 GB/s per GPU」是不可达的理论口径，不要拿它当期望值。
+> Ampere 世代的 NVSwitch 是 Gen2：没有 SHARP 在网归约，也没有 NVLS。NVLS 需要 NVSwitch Gen3 加 NCCL 2.17+（Hopper 世代起）。所以 Ampere 机型上超过 ~2 MB 的消息 NCCL 仍选 Ring（与 [NCCL 技术理论](01_nccl_theory.md) §1.2 一致）。实测 225 GB/s 约为 239 GB/s 上限的 94%，正是 Ring 的典型特征；「Tree 大消息接近 600 GB/s per GPU」是不可达的理论口径，不要拿它当期望值。
 
-### 3.3 A100 实测数据
+### 3.3 Ampere 机型实测数据
 
-在 8 × A100-SXM4-80GB (NVSwitch Gen2) 上编译运行 nccl-tests，得到 2/4/7 GPU 的真实 AllReduce 带宽（`alg_bw` = 算法带宽 per GPU, `bus_bw` = 等效总线带宽）：
+在 8 卡 Ampere 世代 80GB SXM（NVSwitch Gen2）上编译运行 nccl-tests，得到 2/4/7 GPU 的真实 AllReduce 带宽（`alg_bw` = 算法带宽 per GPU, `bus_bw` = 等效总线带宽）：
 
-| GPU 数               | 1 GB bus_bw  | 256 MB bus_bw | 观测                                                      |
-| -------------------- | ------------ | ------------- | --------------------------------------------------------- |
-| **2** (GPU 0,3 NV12) | **197 GB/s** | 189 GB/s      | 接近 P2P 单向实测 (239 GB/s)，损耗来自 AllReduce 协议开销 |
+| GPU 数               | 1 GB bus_bw  | 256 MB bus_bw | 观测                                                       |
+| -------------------- | ------------ | ------------- | ---------------------------------------------------------- |
+| **2** (GPU 0,3 NV12) | **197 GB/s** | 189 GB/s      | 接近 P2P 单向实测 (239 GB/s)，损耗来自 AllReduce 协议开销  |
 | **4** (GPU 0-3 NV12) | **220 GB/s** | 213 GB/s      | Ring 的每跳经 NVSwitch 全互联转发，带宽不被组内 GPU 数摊薄 |
 | **7** (GPU 0-6 NV12) | **225 GB/s** | 206 GB/s      | GPU 数增加但总线带宽不降：每 GPU 的 NVLink 带宽是独享的    |
 
@@ -106,7 +106,7 @@ A100 NVLink 3.0 (NV12) 的单向 P2P 带宽为 239 GB/s（实测，参见 [P2P �
 拿到 `all_reduce_perf` 的带宽曲线后，对照 GPU 拓扑可以快速定位问题：
 
 ```text
-理想的带宽曲线（8 × A100 NVSwitch 环境，busbw 口径，大消息走 Ring）：
+理想的带宽曲线（8 卡 Ampere NVSwitch 环境，busbw 口径，大消息走 Ring）：
           ▲
   225 ─── ┤                              ┌ Ring 饱和（单向带宽的 94%）
           ┤                         ╱╱╱
@@ -120,13 +120,13 @@ A100 NVLink 3.0 (NV12) 的单向 P2P 带宽为 239 GB/s（实测，参见 [P2P �
 
 **如果带宽远低于期望，可能的根因**：
 
-| 现象                     | 可能原因                    | 排查命令                                                                                |
-| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------- |
-| < 10 GB/s on any size    | 走了 PCIe 而非 NVLink       | `nvidia-smi topo -m` 检查连接类型                                                       |
-| 某个 GPU 拖慢全组        | 该 GPU NVLink 故障          | `nvidia-smi nvlink --status -i <ID>`                                                    |
-| < 100 GB/s on large data | 部分 GPU 对退化走 PCIe（NVLink 部分链路故障；A100 上 >2 MB 正常应走 Ring + NVLink） | `nvidia-smi topo -m` 逐对检查连接类型                                                   |
-| 波动剧烈                 | 其他进程抢占 GPU            | `nvidia-smi` 检查 `compute processes`                                                   |
-| 小数据量 (< 1M) 带宽极低 | launch latency 主导（正常） | 参照 [Kernel Launch 开销](../../02_gpu_programming/02_cuda/08_kernel_launch_latency.md) |
+| 现象                     | 可能原因                                                                                  | 排查命令                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| < 10 GB/s on any size    | 走了 PCIe 而非 NVLink                                                                     | `nvidia-smi topo -m` 检查连接类型                                                       |
+| 某个 GPU 拖慢全组        | 该 GPU NVLink 故障                                                                        | `nvidia-smi nvlink --status -i <ID>`                                                    |
+| < 100 GB/s on large data | 部分 GPU 对退化走 PCIe（NVLink 部分链路故障；Ampere 机型上 >2 MB 正常应走 Ring + NVLink） | `nvidia-smi topo -m` 逐对检查连接类型                                                   |
+| 波动剧烈                 | 其他进程抢占 GPU                                                                          | `nvidia-smi` 检查 `compute processes`                                                   |
+| 小数据量 (< 1M) 带宽极低 | launch latency 主导（正常）                                                               | 参照 [Kernel Launch 开销](../../02_gpu_programming/02_cuda/08_kernel_launch_latency.md) |
 
 ---
 

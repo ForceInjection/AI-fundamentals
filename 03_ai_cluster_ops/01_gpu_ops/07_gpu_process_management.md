@@ -1,6 +1,6 @@
 # GPU 进程与资源管理
 
-> 基于 8 × A100-SXM4-80GB (NVSwitch Gen2) 生产环境实测。GPU 是共享资源——多用户、多任务同时提交时，如何确保正确的人在正确的卡上运行，如何隔离显存、如何避免 OOM、如何排查残留进程。本文从 Compute Mode 到 NUMA 亲和性完整覆盖。
+> 基于 8 卡 Ampere 世代 80GB SXM（NVSwitch Gen2）生产环境实测。GPU 是共享资源——多用户、多任务同时提交时，如何确保正确的人在正确的卡上运行，如何隔离显存、如何避免 OOM、如何排查残留进程。本文从 Compute Mode 到 NUMA 亲和性完整覆盖。
 
 ---
 
@@ -15,9 +15,9 @@ nvidia-smi --query-gpu=index,name,compute_mode --format=csv
 当前环境输出（全部 Default）：
 
 ```text
-0, NVIDIA A100-SXM4-80GB, Default
-3, NVIDIA A100-SXM4-80GB, Default
-7, NVIDIA A100-SXM4-80GB, Default
+0, NVIDIA Ampere 80GB SXM, Default
+3, NVIDIA Ampere 80GB SXM, Default
+7, NVIDIA Ampere 80GB SXM, Default
 ```
 
 | Mode                  | 含义                                                  | 适用场景                     |
@@ -81,11 +81,11 @@ nvidia-smi --query-compute-apps=pid,process_name,used_memory,gpu_name --format=c
 
 ```text
 pid, process_name, used_gpu_memory [MiB], gpu_name
-2159821, sglang::scheduler_TP1, 9752 MiB, NVIDIA A100-SXM4-80GB
-2160317, sglang::scheduler_TP0, 9752 MiB, NVIDIA A100-SXM4-80GB
-2332308, VLLM::EngineCore, 75172 MiB, NVIDIA A100-SXM4-80GB
-1105912, ada_be, 4770 MiB, NVIDIA A100-SXM4-80GB
-2095211, VLLM::EngineCore, 75260 MiB, NVIDIA A100-SXM4-80GB
+2159821, sglang::scheduler_TP1, 9752 MiB, NVIDIA Ampere 80GB SXM
+2160317, sglang::scheduler_TP0, 9752 MiB, NVIDIA Ampere 80GB SXM
+2332308, VLLM::EngineCore, 75172 MiB, NVIDIA Ampere 80GB SXM
+1105912, ada_be, 4770 MiB, NVIDIA Ampere 80GB SXM
+2095211, VLLM::EngineCore, 75260 MiB, NVIDIA Ampere 80GB SXM
 ```
 
 - sglang 占用 GPU 0/1 各 ~9.5 GB — TP=2 推理
@@ -188,10 +188,10 @@ numactl --cpunodebind=0 --membind=0 CUDA_VISIBLE_DEVICES=3 python train.py
 
 **为什么重要**：
 
-| 场景                                          | H2D 路径            | NUMA 距离 | 影响                   |
-| --------------------------------------------- | ------------------- | --------- | ---------------------- |
-| GPU 3 (node 0)，CPU 线程在 node 1 或被调度到远端 | 跨 socket 经 UPI    | 32        | 延迟显著增加，带宽下降 |
-| GPU 3 (node 0)，CPU 线程绑定到 node 0         | 本地访问            | 10        | 最优                   |
+| 场景                                             | H2D 路径         | NUMA 距离 | 影响                   |
+| ------------------------------------------------ | ---------------- | --------- | ---------------------- |
+| GPU 3 (node 0)，CPU 线程在 node 1 或被调度到远端 | 跨 socket 经 UPI | 32        | 延迟显著增加，带宽下降 |
+| GPU 3 (node 0)，CPU 线程绑定到 node 0            | 本地访问         | 10        | 最优                   |
 
 ```bash
 # 查看 NUMA 距离
@@ -253,12 +253,12 @@ torch.cuda.empty_cache()        # 再释放 CUDA 侧缓存
 
 ## 7. 常见问题与排查
 
-| 问题                   | 现象                                      | 排查                                             | 解决                                                     |
-| ---------------------- | ----------------------------------------- | ------------------------------------------------ | -------------------------------------------------------- |
-| 显存泄漏               | `nvidia-smi` 显示显存占用但无进程         | `fuser -v /dev/nvidia*` 找僵尸 PID               | `kill -9 <PID>` 或重启 persistenced                      |
-| 多用户冲突             | 两个训练任务 OOM                          | `nvidia-smi --query-compute-apps` 看是否同一 GPU | 设置 EXCLUSIVE_PROCESS 或用 `CUDA_VISIBLE_DEVICES`       |
-| 跨 NUMA 延迟高         | H2D 带宽远低于预期 (~15 GB/s vs ~28 GB/s) | `numactl --hardware` 看 GPU 和 CPU 的 NUMA 归属  | `taskset` 绑定 CPU 到对应 NUMA node                      |
-| CUDA out of memory     | 训练中途 OOM                              | `nvidia-smi` 看剩余显存                          | 减小 batch size / 启用 gradient checkpointing            |
+| 问题                   | 现象                                      | 排查                                             | 解决                                                                 |
+| ---------------------- | ----------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- |
+| 显存泄漏               | `nvidia-smi` 显示显存占用但无进程         | `fuser -v /dev/nvidia*` 找僵尸 PID               | `kill -9 <PID>` 或重启 persistenced                                  |
+| 多用户冲突             | 两个训练任务 OOM                          | `nvidia-smi --query-compute-apps` 看是否同一 GPU | 设置 EXCLUSIVE_PROCESS 或用 `CUDA_VISIBLE_DEVICES`                   |
+| 跨 NUMA 延迟高         | H2D 带宽远低于预期 (~15 GB/s vs ~28 GB/s) | `numactl --hardware` 看 GPU 和 CPU 的 NUMA 归属  | `taskset` 绑定 CPU 到对应 NUMA node                                  |
+| CUDA out of memory     | 训练中途 OOM                              | `nvidia-smi` 看剩余显存                          | 减小 batch size / 启用 gradient checkpointing                        |
 | GPU 3 (130 MiB) 不是 0 | CUDA context 未完全释放                   | `nvidia-smi` 无活跃进程但 `memory.used > 0`      | 等待自动回收；未释放则 `nvidia-smi -i <ID> -r`（需无应用占用）或重启 |
 
 ---

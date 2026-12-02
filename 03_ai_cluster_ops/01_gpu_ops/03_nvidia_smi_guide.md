@@ -27,18 +27,18 @@ nvidia-smi -L                       # 仅型号 + UUID
 +-----------------------------------------+----------------------+----------------------+
 ```
 
-| 列                     | 含义                             | 关注点                                      |
-| ---------------------- | -------------------------------- | ------------------------------------------- |
-| `Fan`                  | 风扇转速百分比，`N/A` = 被动散热 | —                                           |
-| `Temp`                 | GPU 核心温度 (°C)                | T4 < 75°C，H100 < 70°C（满载时）            |
-| `Perf`                 | P0-P12 性能状态，P0 = 最高频率   | 如果一直是 P8，GPU 没有计算负载             |
-| `Pwr:Usage/Cap`        | 当前功耗 / 功耗上限 (W)          | Usage 远小于 Cap = 没跑满                   |
-| `Memory-Usage`         | 已用 / 总显存                    | OOM 前兆：`Used` 接近 `Total`               |
+| 列                     | 含义                              | 关注点                                      |
+| ---------------------- | --------------------------------- | ------------------------------------------- |
+| `Fan`                  | 风扇转速百分比，`N/A` = 被动散热  | —                                           |
+| `Temp`                 | GPU 核心温度 (°C)                 | T4 < 75°C，Hopper 机型 < 70°C（满载时）     |
+| `Perf`                 | P0-P12 性能状态，P0 = 最高频率    | 如果一直是 P8，GPU 没有计算负载             |
+| `Pwr:Usage/Cap`        | 当前功耗 / 功耗上限 (W)           | Usage 远小于 Cap = 没跑满                   |
+| `Memory-Usage`         | 已用 / 总显存                     | OOM 前兆：`Used` 接近 `Total`               |
 | `GPU-Util`             | GPU 利用率（kernel 执行时间占比） | ≠ 算力利用率，详见下文「常见误区」          |
-| `Compute M.`           | 计算模式                         | `Default` = 多进程共享，`E. Process` = 独占 |
-| `MIG M.`               | MIG 模式                         | A100/H100 支持 GPU 切分，`N/A` = 不支持     |
-| `Volatile Uncorr. ECC` | 本次运行中未纠正的 ECC 错误      | > 0 立即关注                                |
-| `Persistence-M`        | 持久化模式                       | `On` 可避免 GPU 空闲时驱动卸载              |
+| `Compute M.`           | 计算模式                          | `Default` = 多进程共享，`E. Process` = 独占 |
+| `MIG M.`               | MIG 模式                          | A100/H100 支持 GPU 切分，`N/A` = 不支持     |
+| `Volatile Uncorr. ECC` | 本次运行中未纠正的 ECC 错误       | > 0 立即关注                                |
+| `Persistence-M`        | 持久化模式                        | `On` 可避免 GPU 空闲时驱动卸载              |
 
 **常见误区**：`GPU-Util` 只表示采样周期内有 Kernel 在跑，1 个 SM 在跑显示 100%，全部 SM 都在跑也显示 100%。注意 nvidia-smi 里没有单独的「SM 利用率」查询：`GPU-Util`、`--query-gpu=utilization.gpu`、`dmon` 的 `sm` 列同源于 NVML `nvmlDeviceGetUtilizationRates`，口径都是 kernel 执行时间占比。判断 GPU 是否真的被用满，用 §三 的 util + 显存利用率 + 功耗三件套，要量化 SM 占用则用 DCGM 的 SMACT (1002)。详见 [GPU 利用率是一个误导性指标](02_gpu_utilization_myth.md) 和 [GPU 忙不忙怎么判断](09_gpu_busy_check.md)。
 
@@ -62,12 +62,12 @@ nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,nohead
 
 列含义：
 
-| 列        | 含义                                 |
-| --------- | ------------------------------------ |
-| `type`    | `C` = 计算，`G` = 图形               |
+| 列        | 含义                                                    |
+| --------- | ------------------------------------------------------- |
+| `type`    | `C` = 计算，`G` = 图形                                  |
 | `sm`      | 该进程的 kernel 执行时间占比（口径同 GPU-Util，进程级） |
-| `mem`     | 该进程的显存带宽利用率               |
-| `enc/dec` | 编码/解码引擎利用率                  |
+| `mem`     | 该进程的显存带宽利用率                                  |
+| `enc/dec` | 编码/解码引擎利用率                                     |
 
 **脚本化示例**（查找显存占用 TOP 3）：
 
@@ -88,14 +88,14 @@ nvidia-smi dmon -s mucp -d 2        # 显存用量 + 利用率四列 + 时钟 + 
 
 `-s` 选项控制显示哪些列（按 nvidia-smi 手册）：
 
-| -s 选项 | 列含义                                                  |
-| ------- | ------------------------------------------------------- |
-| `m`     | 显存用量：fb（framebuffer）+ bar1                       |
+| -s 选项 | 列含义                                                      |
+| ------- | ----------------------------------------------------------- |
+| `m`     | 显存用量：fb（framebuffer）+ bar1                           |
 | `u`     | 利用率四列：sm / mem / enc / dec（sm、mem 口径同 GPU-Util） |
-| `c`     | SM 时钟 + 显存时钟 (MHz)                                |
-| `p`     | 功耗 + 温度                                             |
-| `v`     | power/thermal violations（限频事件计数）                |
-| `t`     | PCIe 吞吐 (MB/s)；dmon 没有 NVLink 吞吐列               |
+| `c`     | SM 时钟 + 显存时钟 (MHz)                                    |
+| `p`     | 功耗 + 温度                                                 |
+| `v`     | power/thermal violations（限频事件计数）                    |
+| `t`     | PCIe 吞吐 (MB/s)；dmon 没有 NVLink 吞吐列                   |
 
 常用组合：`-s mucp`（显存用量 + 利用率四列 + 时钟 + 功耗温度），一行看 GPU 负载全景。
 
@@ -116,11 +116,11 @@ nvidia-smi --query-gpu=clocks.current.sm,clocks.current.memory --format=csv,nohe
 
 判读靠三件套：`utilization.gpu`（kernel 活跃）+ `utilization.memory`（显存带宽）+ 功耗。注意 `utilization.gpu` 高只说明 kernel 执行时间占比高，不能单独推出计算饱和。
 
-| 现象                                              | 含义             | 方向                                                       |
-| ------------------------------------------------- | ---------------- | ---------------------------------------------------------- |
-| util.gpu < 20%，util.memory > 80%                 | Memory-bound 信号 | 检查是否未用 pinned memory 或 batch 太小                   |
-| util.gpu > 80%，util.memory < 30%，功耗接近 power limit | 在真算，疑似计算重负载 | 确认饱和用 DCGM SMACT (1002)；想更快就换更强的 GPU        |
-| util.gpu 低，`Perf` 始终是 P8，功耗贴近空闲值     | GPU 无计算负载   | 进程可能卡在 CPU 端                                       |
+| 现象                                                    | 含义                   | 方向                                               |
+| ------------------------------------------------------- | ---------------------- | -------------------------------------------------- |
+| util.gpu < 20%，util.memory > 80%                       | Memory-bound 信号      | 检查是否未用 pinned memory 或 batch 太小           |
+| util.gpu > 80%，util.memory < 30%，功耗接近 power limit | 在真算，疑似计算重负载 | 确认饱和用 DCGM SMACT (1002)；想更快就换更强的 GPU |
+| util.gpu 低，`Perf` 始终是 P8，功耗贴近空闲值           | GPU 无计算负载         | 进程可能卡在 CPU 端                                |
 
 ---
 
@@ -134,7 +134,7 @@ nvidia-smi -q -d TEMPERATURE,POWER
 
 关键字段：`GPU Current Temp`、`GPU Slowdown Temp`（撞此温度后 GPU 自动降频）、`Power Limit`、`Power Draw`。
 
-正常范围：H100 满载 ~65-72°C、T4 ~70-78°C。功耗应显著低于 `Power Limit`：如果 `Power Draw` 一直等于 `Power Limit`，GPU 在功耗墙上被限制，换更强的散热或降低功耗配置。
+正常范围：Hopper 机型满载 ~65-72°C、T4 ~70-78°C。功耗应显著低于 `Power Limit`：如果 `Power Draw` 一直等于 `Power Limit`，GPU 在功耗墙上被限制，换更强的散热或降低功耗配置。
 
 ### 4.2 ECC 错误
 
@@ -188,14 +188,14 @@ nvidia-smi -i 0 --gpu-reset                      # 重置 GPU：需 root，目�
 
 常见 XID 错误速查（含义按 NVIDIA Xid Errors 目录，Release 620，as-of 2026-11）：
 
-| XID | 官方含义                                                            | 处理                                              |
-| --- | ------------------------------------------------------------------- | ------------------------------------------------- |
-| 31  | GPU memory page fault（MMU 报告的页面错误，多为应用非法地址访问）   | 单次出现多为应用层问题，复现则排查应用            |
-| 43  | GPU stopped processing（应用触发软件故障，GPU 仍健康）              | 多为应用错误；复现时定位应用，不是硬件问题        |
-| 45  | Preemptive cleanup, due to previous errors（此前错误的连带清理）    | 伴随其他 XID 时先处理根因；单独出现重启进程/GPU   |
-| 48  | Double Bit ECC Error（双比特 ECC 错误）                             | Ampere+ 走 row remapping；持续出现评估更换        |
+| XID | 官方含义                                                                           | 处理                                                              |
+| --- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 31  | GPU memory page fault（MMU 报告的页面错误，多为应用非法地址访问）                  | 单次出现多为应用层问题，复现则排查应用                            |
+| 43  | GPU stopped processing（应用触发软件故障，GPU 仍健康）                             | 多为应用错误；复现时定位应用，不是硬件问题                        |
+| 45  | Preemptive cleanup, due to previous errors（此前错误的连带清理）                   | 伴随其他 XID 时先处理根因；单独出现重启进程/GPU                   |
+| 48  | Double Bit ECC Error（双比特 ECC 错误）                                            | Ampere+ 走 row remapping；持续出现评估更换                        |
 | 79  | GPU has fallen off the bus（驱动经 PCIe 访问 GPU 失败，多指向 PCIe 链路/硬件故障） | 官方建议整机重启；复现时检查 PCIe 插槽、供电、Riser，跑 DCGM diag |
-| 119 | GSP RPC Timeout（GSP 固件响应超时）                                 | 记录日志并观察；高频复现先更新驱动，仍复现报支持  |
+| 119 | GSP RPC Timeout（GSP 固件响应超时）                                                | 记录日志并观察；高频复现先更新驱动，仍复现报支持                  |
 
 ---
 
@@ -286,7 +286,53 @@ nvidia-smi --query-gpu=index,utilization.gpu,memory.used,temperature.gpu \
 
 ---
 
-## 十、相关资源
+## 十、R580 驱动的新查询面
+
+> 实测口径：8 卡 NVSwitch Hopper GPU 服务器 + 驱动 580.95.05（R580 分支），2026-12-02 实测。老驱动（≤550 分支）行为不同，引用时注意。
+
+R580 上的 `nvidia-smi` 多了一批新查询面，四类：
+
+### 10.1 Fabric 状态——NVSwitch 机型的 fabric 就绪判定
+
+```bash
+nvidia-smi --query-gpu=index,fabric.state --format=csv
+# index, fabric.state
+# 0, Completed     ← 8 张卡全部 Completed 才算 fabric 就绪
+```
+
+`Completed` = fabric manager（`nvidia-fabricmanager` 服务）已完成 NVLink 网络初始化；见 `Pending` / `Offline` 时先查该服务。注意 R580 只有 `fabric.state` 一个字段，`fabric.health` 不是合法字段名。
+
+### 10.2 降频原因：`clocks_throttle_reasons` 改名 `clocks_event_reasons`
+
+R580 起 query 字段用新名（双命名并存，旧名仍可解析）：
+
+```bash
+nvidia-smi --query-gpu=clocks_event_reasons.hw_slowdown,clocks_event_reasons.sw_power_cap --format=csv
+# Not Active / Not Active
+```
+
+`hw_slowdown=Active` 且温度不高 → 硬件级限频，转 ECC / 链路排查（§4.2）；`sw_power_cap=Active` 且满载温度正常 → 功耗墙，属正常。
+
+### 10.3 显存行重映射与恢复建议
+
+```bash
+nvidia-smi --query-gpu=remapped_rows.pending,remapped_rows.uncorrectable,gpu_recovery_action --format=csv
+# No, 0, None     ← 健康态
+```
+
+`remapped_rows.pending=Yes` 需要一次 GPU reset 才能完成行重映射（配合 §五的重置流程）；`gpu_recovery_action` 非 `None` 时按其提示处理。细节与阈值判读见 [GPU 集群健康检查](06_gpu_health_check.md#33-ecc-错误与-retired-pages)。
+
+### 10.4 机密计算（CC）查询子命令
+
+支持 Confidential Computing 的机型上，R580 提供子命令：
+
+```bash
+nvidia-smi conf-compute -gc   # CPU 侧 CC 能力
+nvidia-smi conf-compute -gg   # GPU 侧能力与当前模式
+nvidia-smi conf-compute -d    # DevTools 模式
+```
+
+## 十一、相关资源
 
 - [GPU 利用率是一个误导性指标](02_gpu_utilization_myth.md)：读完再回头看 `GPU-Util` 这列
 - [GPU 忙不忙怎么判断](09_gpu_busy_check.md)：util + 功耗温度排假忙，DCGM SMACT 看真实 SM 占用

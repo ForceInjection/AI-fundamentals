@@ -1,6 +1,6 @@
 # GPU 集群健康检查
 
-> 基于 A100-SXM4-80GB (8 GPU) 现场数据（采集于 2026-11 之前，驱动 535.183.01 + DCGM v3.3.9）。将日常运维中零散的检查项整合为系统化的健康检查流程：从温度/功耗的快速扫一眼，到 NVLink 链路、ECC 错误、MIG 状态等深入诊断。GPU 7（NVLink 故障 + MIG Enabled）作为贯穿全文的真实异常案例。
+> 基于 Ampere 世代 80GB SXM（8 GPU）现场数据（采集于 2026-11 之前，驱动 535.183.01 + DCGM v3.3.9）。将日常运维中零散的检查项整合为系统化的健康检查流程：从温度/功耗的快速扫一眼，到 NVLink 链路、ECC 错误、MIG 状态等深入诊断。GPU 7（NVLink 故障 + MIG Enabled）作为贯穿全文的真实异常案例。
 
 ---
 
@@ -34,19 +34,19 @@ nvidia-smi --query-gpu=index,name,temperature.gpu,power.draw,power.limit --forma
 本节点输出：
 
 ```text
-0, NVIDIA A100-SXM4-80GB, 28, 63.28 W, 400 W
-1, NVIDIA A100-SXM4-80GB, 27, 62.80 W, 400 W
+0, NVIDIA Ampere 80GB SXM, 28, 63.28 W, 400 W
+1, NVIDIA Ampere 80GB SXM, 27, 62.80 W, 400 W
 ...
-7, NVIDIA A100-SXM4-80GB, 26, 48.75 W, 400 W
+7, NVIDIA Ampere 80GB SXM, 26, 48.75 W, 400 W
 ```
 
 **判断标准**：
 
-| 指标     | 正常范围        | 预警                    | 危险               |
-| -------- | --------------- | ----------------------- | ------------------ |
-| 空闲温度 | 25-40°C         | > 60°C（散热不足）      | > 80°C（触发降频） |
-| 空闲功耗 | 45-70W (A100)   | > 100W（有残留进程）    | —                  |
-| 满载功耗 | 250-400W (A100) | < 250W（降频/功率限制） | —                  |
+| 指标     | 正常范围          | 预警                    | 危险               |
+| -------- | ----------------- | ----------------------- | ------------------ |
+| 空闲温度 | 25-40°C           | > 60°C（散热不足）      | > 80°C（触发降频） |
+| 空闲功耗 | 45-70W (Ampere)   | > 100W（有残留进程）    | —                  |
+| 满载功耗 | 250-400W (Ampere) | < 250W（降频/功率限制） | —                  |
 
 > 本节点全部 8 GPU 温度在 25-29°C，功耗 48-64W——空闲状态健康。
 
@@ -96,11 +96,11 @@ gpuId 0-6: U U U U U U U U U U U U   ← 12 links, all Up
 gpuId 7:   _ _ _ _ _ _ _ _ _ _ _ _   ← 0 links, all Not Supported
 ```
 
-**判断**：gpuId 0-6 的 12 条 link 全部 `U`（Up），速率 25 GB/s → NVLink 3.0 健康。gpuId 7 全部 `_` → 物理层故障。
+**判断**：gpuId 0-6 的 12 条 link 全部 `U`（Up），速率 25 GB/s → NVLink 3.0 健康。gpuId 7 全部 `_` → 物理层故障。参照值按代际取：NVLink 3.0 机型 25 GB/s/link；NVLink 4.0 机型 `nvidia-smi nvlink -s` 实报 **26.562 GB/s**/link（8 卡 NVSwitch Hopper 服务器实测，NV18 × 18 条，R580 驱动）。别拿 NVLink 3.0 的 25 去判 NVLink 4.0 机型。
 
 ### 3.3 ECC 错误与 Retired Pages
 
-ECC 是数据中心 GPU 的标配——A100 上默认启用，覆盖 HBM 显存和内部 SRAM。
+ECC 是数据中心 GPU 的标配——该代机型上默认启用，覆盖 HBM 显存和内部 SRAM。
 
 #### ECC 模式确认
 
@@ -162,7 +162,7 @@ nvidia-smi -i <ID> -q | grep -A20 'Retired'
 
 ```text
 Retired Pages
-    Single Bit ECC            : N/A    ← A100 上此字段不再使用
+    Single Bit ECC            : N/A    ← 该代机型上此字段不再使用
     Double Bit ECC            : N/A
     Pending Page Blacklist    : N/A
 Remapped Rows
@@ -201,7 +201,7 @@ nvidia-smi --query-gpu=index,mig.mode.current --format=csv
 nvidia-smi --query-gpu=index,pcie.link.gen.current,pcie.link.width.current --format=csv
 ```
 
-A100 期望：`4, 16`（PCIe Gen 4 x16）。如果看到 `1, 16` → ASPM 空闲降级，正常。如果 max 也低 → 插槽问题。
+该代机型期望：`4, 16`（PCIe Gen 4 x16）。如果看到 `1, 16` → ASPM 空闲降级，正常。如果 max 也低 → 插槽问题。
 
 ---
 
@@ -236,7 +236,7 @@ git clone https://github.com/NVIDIA/nccl-tests.git && cd nccl-tests && make MPI=
 CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6 ./build/all_reduce_perf -b 1G -e 8G -g 7
 ```
 
-期望值参考：[NCCL 通信路径逐层压测](../03_nccl/06_nccl_path_benchmark.md) — H100 NVLink ~316 GB/s, P2P Disable ~24 GB/s。
+期望值参考：[NCCL 通信路径逐层压测](../03_nccl/06_nccl_path_benchmark.md) — Hopper 机型 NVLink ~316 GB/s, P2P Disable ~24 GB/s。
 
 ---
 

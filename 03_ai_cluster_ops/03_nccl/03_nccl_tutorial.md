@@ -91,7 +91,7 @@ NCCL 自动检测（`--network auto`，默认）在大多数场景下是最优�
 ./nccl_container_manager.sh --gpus all --size 100M --time 60
 
 # 3. 对照期望带宽
-# NVLink (NVSwitch): H100 ~316 GB/s、A100 ~225 GB/s @512MB（均为实测，见 04/06 篇；>250 GB/s 是 H100 口径的阈值，A100 卡见 225）
+# NVLink (NVSwitch): Hopper 机型 ~316 GB/s、Ampere 机型 ~225 GB/s @512MB（均为实测，见 04/06 篇；>250 GB/s 是 Hopper 口径的阈值，Ampere 机型见 225）
 # PCIe P2P: ~24 GB/s @ 512MB
 # CPU fallback: < 10 GB/s
 ```
@@ -126,7 +126,7 @@ CUDA_VISIBLE_DEVICES=0,4 torchrun --nproc_per_node=2 nccl_python_template.py
 出现问题 → NCCL_DEBUG=INFO 重跑 → 查 [Debug 输出解读](05_nccl_debug_output.md) §3 速查表
          → 确认 Channel XX via 是 P2P/NVLink 还是 P2P/PCIe
          → 对照 [通信路径压测](06_nccl_path_benchmark.md) 的期望带宽
-         → 对照 [基准测试](04_nccl_benchmark.md) 的 A100/H100 实测数据
+         → 对照 [基准测试](04_nccl_benchmark.md) 的 Ampere/Hopper 机型实测数据
 ```
 
 ---

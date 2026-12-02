@@ -23,6 +23,7 @@ IB 的几个核心特性是配套的：RDMA 把数据传输路径上的 CPU 和�
 要看懂 IB 的监控信息和诊断输出，需要先向下一层走一步，理解 RDMA、Verbs、Subnet Manager 这些核心概念是怎么回事。
 
 - [IB 网络理论与实践](01_ib_network_theory.md) - InfiniBand 网络技术的理论基础和实践应用
+- [以太网 AI 网络：UEC 1.1、Spectrum-X 与 Scale-up 的三条路线](02_ethernet_ai_networks.md) - IB 之外的另一半世界：UEC 1.1（2026-10）增量、Spectrum-XGS scale-across、SUE，以及 RoCE 数据中心的 PFC/ECN 运维要点
 
 ### 3.2 健康检查工具
 

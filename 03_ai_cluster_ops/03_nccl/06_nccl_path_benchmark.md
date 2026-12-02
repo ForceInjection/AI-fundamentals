@@ -2,15 +2,15 @@
 
 多 GPU 通信的性能天花板由物理拓扑决定：NVLink、PCIe P2P、IB、TCP 依次递减。但理论带宽是一回事，实际能跑到多少、禁用某条路径后衰减多少、不同 GPU pair 之间有没有差异，只有压测才能回答。
 
-本文在一台 8×H100 服务器上用 NCCL all_reduce 逐层验证：NVLink（同 NUMA / 跨 NUMA）→ PCIe P2P 降级 → 禁用 P2P fallback。每层固定张量从 1MB 到 512MB，记录 bus bandwidth。最后给出一张速查表：从最快到最慢的完整通信层级，带实测值和理论对照。
+本文在一台 8 卡 Hopper 世代 80GB HBM3 GPU 服务器上用 NCCL all_reduce 逐层验证：NVLink（同 NUMA / 跨 NUMA）→ PCIe P2P 降级 → 禁用 P2P fallback。每层固定张量从 1MB 到 512MB，记录 bus bandwidth。最后给出一张速查表：从最快到最慢的完整通信层级，带实测值和理论对照。
 
-> as-of 2026-11-05：实测环境 8×NVIDIA H100 80GB HBM3 + CUDA 12.8 + 容器镜像 lmsysorg/sglang:v0.5.13.post1（NCCL 版本随镜像），宿主驱动版本文中未记录；带宽数字随 NCCL/驱动版本与机型变化，引用前复核。
+> as-of 2026-11-05：实测环境 8 卡 Hopper 世代 80GB HBM3 GPU + CUDA 12.8 + 容器镜像 lmsysorg/sglang:v0.5.13.post1（NCCL 版本随镜像），宿主驱动版本文中未记录；带宽数字随 NCCL/驱动版本与机型变化，引用前复核。
 
 ---
 
 ## 一、拓扑摸底
 
-`nvidia-smi topo -m` 输出决定了后续所有测试的分组依据。这台 H100 的关键信息：
+`nvidia-smi topo -m` 输出决定了后续所有测试的分组依据。这台 Hopper 机型服务器的关键信息：
 
 ```text
         GPU0    GPU1    GPU2    GPU3    GPU4    GPU5    GPU6    GPU7
@@ -43,7 +43,7 @@ GPU 和 NIC 之间存在亲和性：GPU0 与 NIC0 走 PIX（同一 PCIe switch�
 
 | 项目   | 值                                                                                           |
 | ------ | -------------------------------------------------------------------------------------------- |
-| GPU    | 8× NVIDIA H100 80GB HBM3                                                                     |
+| GPU    | 8× Hopper 世代 80GB HBM3 GPU                                                                 |
 | NVLink | 18× NVLink 4.0 × 25 GB/s = 450 GB/s 单向                                                     |
 | CUDA   | 12.8                                                                                         |
 | 容器   | PyTorch + NCCL (lmsysorg/sglang:v0.5.13.post1)                                               |
@@ -169,6 +169,6 @@ NVLink 在 8MB 时已达 170 GB/s（54% 峰值），256MB 时达 295 GB/s（93% 
 ## 六、相关资源
 
 - [NCCL 技术理论深度解析](01_nccl_theory.md) — AllReduce 算法、Ring/Tree 拓扑选择、RDMA 机制。
-- [NCCL 基准测试方法论](04_nccl_benchmark.md) — `all_reduce_perf` 编译、运行，A100 实测。
+- [NCCL 基准测试方法论](04_nccl_benchmark.md) — `all_reduce_perf` 编译、运行，Ampere 机型实测。
 - [GPU 拓扑检测工具](gpu_topology_detector.sh) — 自动化 GPU 拓扑分析与通信路径规划。
 - [GPUDirect RDMA 跨节点验证](../../01_hardware_architecture/gpudirect/04_gpudirect_rdma_verification.md) — 跨节点 IB HDR 的端到端验证。
