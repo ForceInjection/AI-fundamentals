@@ -116,7 +116,7 @@ EP 不行。**EP 需要并发请求驱动多个 rank 同时工作。**原因非�
 | -------- | -------------------------------- | --------------------------------------------------- |
 | 概念     | 每个实例有完整模型副本，独立服务 | EP 组内划分的并行维度，rank 间共享专家切分          |
 | 通信     | 无需通信                         | 有元数据通信（调度、负载均衡）                      |
-| 适用模型 | Dense 和 MoE 均可                | **仅 MoE**（vLLM 引擎内 DP 与 EP 绑定，Dense 模型不适用） |
+| 适用模型 | Dense 和 MoE 均可                | 以 MoE+EP 联用为主；Dense 也支持（DP 复制或 DP 内 TP 切分，HEAD 无「DP 必须 MoE」的校验），生产 Dense 常用多实例 DP |
 | 实现方式 | 启动多个 vLLM 实例 + 外部 LB     | `--data-parallel-size N --enable-expert-parallel`   |
 
 本文后续讨论的"DP"均指 vLLM 引擎内 DP——它在 EP 语境下与 `--data-parallel-size` 含义一致。传统多实例 DP 不在 EP 讨论范围内。
@@ -128,20 +128,20 @@ vLLM 中 EP 组的大小由源码 `parallel_state.py` 的初始化逻辑决定�
 ```text
 vLLM EP 组的 rank 编排（`parallel_state.py` 模型并行组初始化逻辑）
 
-WORLD_SIZE = PP_SIZE × TP_SIZE × DP_SIZE × CP_SIZE
-  （WORLD_SIZE 为本次推理作业的总 GPU 数，
-   PP 为流水线并行、TP 为张量并行、DP 为数据并行、CP 为 Prefill Context Parallel）
+world_size = TP_SIZE × PP_SIZE × PCP_SIZE   （vLLM 的 world_size 不含 DP 与 EP！）
+本次作业总 GPU 数 = world_size × DP_SIZE（world_size_across_dp）
+  （PCP = Prefill Context Parallel，旧文常记作 CP；PP 不参与 EP 组）
 
-EP 组大小 = DP_SIZE × TP_SIZE × CP_SIZE
+EP 组大小 = DP_SIZE × PCP_SIZE × TP_SIZE
 
-简化情况（CP=1, PP=1）：
-  EP 组大小 = DP_SIZE × TP_SIZE = WORLD_SIZE
-  → 所有 rank 在同一个 EP 组内，专家切分跨全部 WORLD_SIZE
+简化情况（PCP=1, PP=1）：
+  EP 组大小 = DP_SIZE × TP_SIZE = 总 GPU 数
+  → 所有 rank 在同一个 EP 组内，专家切分跨全部 GPU
 ```
 
 `vllm/config/parallel.py` 中 `data_parallel_size` 字段的注释明确了这一设计意图：_"MoE layers will be sharded according to the product of the tensor, prefill-context, and data parallel sizes."_
 
-实际的 EP rank 数 = `TP_SIZE × DP_SIZE`（当 CP=1、PP=1 时就等于 WORLD_SIZE）。每张 GPU 持有的专家数 = 总路由专家数 ÷ (TP_SIZE × DP_SIZE)。TP 也在专家维度上生效——如果用 TP=4、DP=1，每卡持有 256/4 = 64 个专家；如果用 TP=1、DP=8，每卡持有 256/8 = 32 个专家。DP 提供了比 TP 更粗粒度的专家切分，且避免了每层 All-Reduce 的开销。
+实际的 EP 组大小 = `DP_SIZE × PCP_SIZE × TP_SIZE`（部署文档的 `EP_SIZE` = TP×DP 自动算出，PP 不参与 EP 组）。每张 GPU 持有的专家数 = 总路由专家数 ÷ EP 组大小。TP 也在专家维度上生效——如果用 TP=4、DP=1，每卡持有 256/4 = 64 个专家；如果用 TP=1、DP=8，每卡持有 256/8 = 32 个专家。DP 提供了比 TP 更粗粒度的专家切分，且避免了每层 All-Reduce 的开销。
 
 SGLang 的 EP 关系略有不同：`ep_size × moe_dp_size = tp_size`（校验在 `server_args.py:6577-6584`，基线 f7101b0ae6；新版本移至 parallel 校验逻辑）。SGLang 将 TP 视为总并行度，从中分出 EP 和 DP 两个子维度。这与 vLLM 的「EP = TP × DP」在数学上等价，但概念上 SGLang 将 EP 和 DP 作为 TP 的子划分。
 
@@ -170,7 +170,7 @@ token 被 dispatch 到远程 GPU 后，仅执行专家 FFN 计算。计算完成
 
 1. **EP 不影响 KV Cache 的分布**。KV Cache 的切分仍由 DP 决定——每个 DP rank 持有自己服务的请求的完整 KV Cache。
 2. **Attention 计算也在原 GPU 完成**。MLA 的 QKV 计算和 attention scoring 都发生在原始 GPU，不需要跨 EP rank 搬运 K/V。
-3. **vLLM 中 EP 组内的 DP rank 各自独立管理 KV Cache**：每个 DP rank 持有自己服务的请求的完整 KV Cache，EP rank 之间的专家计算不涉及 KV Cache 的搬运或共享。源码中 `KVCacheGroupSpec`（`v1/kv_cache_interface.py:905`）用于管理混合注意力架构下不同层组的 KV Cache 规格（如 MHA + MLA 层混合），与 EP 的 rank 分组无关。
+3. **vLLM 中 EP 组内的 DP rank 各自独立管理 KV Cache**：每个 DP rank 持有自己服务的请求的完整 KV Cache，EP rank 之间的专家计算不涉及 KV Cache 的搬运或共享。源码中 `KVCacheGroup`（`v1/kv_cache_interface.py:682`，旧名 `KVCacheGroupSpec` 已更名）用于描述不同层组的 KV Cache 规格（如 MHA + MLA 层混合），与 EP 的 rank 分组无关。
 
 这个设计很巧妙：EP 借助了「attention 的计算量和 KV Cache 的大小都远小于专家 FFN 的权重」这个事实。如果 attention 本身也需要跨 GPU 切分（如超长上下文下的 SP），那才需要额外的策略——EP 和 SP 可以叠加使用，但它们在 KV Cache 的管理上是独立的。
 
@@ -233,7 +233,7 @@ DeepEP 提供两种运行时模式：
 | 计算-通信重叠     | 部分                                       | 最大化                                 |
 | vLLM 配置         | `--all2all-backend deepep_high_throughput` | `--all2all-backend deepep_low_latency` |
 
-在 vLLM 中，通过 `--all2all-backend` 参数切换（`parallel.py:185-195` 定义了全部可用后端：`deepep_high_throughput`、`deepep_low_latency`、`mori_high_throughput`、`mori_low_latency`、`nixl_ep`、`flashinfer_nvlink_two_sided` 等）。也可以通过环境变量 `VLLM_ALL2ALL_BACKEND` 设置：
+在 vLLM 中，通过 `--all2all-backend` 参数切换（`parallel.py:53-70` 的 `All2AllBackend` 列出全部可选值：`deepep_high_throughput`、`deepep_low_latency`、`deepep_v2`、`mori_high_throughput`、`mori_low_latency`、`moonep`、`nixl_ep`、`flashinfer_nvlink_two_sided`、`flashinfer_nvlink_one_sided` 等；`naive`/`pplx` 已在运行时告警回退）。也可以通过环境变量 `VLLM_ALL2ALL_BACKEND` 设置：
 
 ```bash
 # 使用 DeepEP 低延迟模式（推荐用于 decode-heavy 场景）
@@ -330,7 +330,7 @@ EP 不是万能药。它的适用边界非常清晰：
 
 一个反直觉的结论：EP 的价值不在于「让推理更快」，而在于「让 MoE 模型能在多卡上跑」。如果只有 1 张 A100 但 Qwen2.5-72B（Dense 模型）装不下——用 TP（或量化）。如果有 8 张 H100 跑 DeepSeek-V3（MoE 模型）——首选 EP。两者的应用场景完全不同。
 
-> **Dense 模型需要多副本怎么办？** vLLM 的 `--data-parallel-size` 仅用于 MoE + EP 场景（§3.1 中已区分两种 DP）。Dense 模型（LLaMA/Qwen）的多副本部署推荐多实例 DP：启动多个独立的 vLLM 实例，由外部负载均衡器分发请求。各实例之间无通信，不使用 `--data-parallel-*` 参数。
+> **Dense 模型需要多副本怎么办？** vLLM 的引擎内 DP 以 MoE + EP 联用为主（§3.1 中已区分两种 DP）；Dense 模型技术上同样支持引擎内 DP（DP 复制或 DP 内 TP 切分），但生产的 Dense 多副本部署更常用多实例 DP：启动多个独立的 vLLM 实例，由外部负载均衡器分发请求，各实例之间无通信。
 
 ### 7.2 EP vs TP 在 MoE 场景下的决策框架
 
@@ -354,14 +354,17 @@ MoE 模型部署中最常见的困惑：「我用 TP 也能切权重，为什么
 
 ### 7.3 典型配置速查
 
+> 载体说明：DeepSeek-V3 FP8 权重约 671 GB，8×H100（640 GB 总显存）连权重都装不下——
+> 场景 1/2/4 的单机 8 卡载体是 141 GB 的 H200；场景 3 的 32 卡权重分摊后每卡约 30 GB，H100 可行。
+
 ```bash
-# 场景 1：单节点 8×H100，DeepSeek-V3（推荐配置）
+# 场景 1：单节点 8×H200，DeepSeek-V3（推荐配置）
 # TP=1, EP=8, 每卡 32 专家
 vllm serve deepseek-ai/DeepSeek-V3 \
   --data-parallel-size 8 \
   --enable-expert-parallel
 
-# 场景 2：单节点 8×H100，DeepSeek-V3，低延迟优化
+# 场景 2：单节点 8×H200，DeepSeek-V3，低延迟优化
 # TP=1, EP=8, 每卡 32 专家, DeepEP 低延迟 All-to-All
 vllm serve deepseek-ai/DeepSeek-V3 \
   --data-parallel-size 8 \
@@ -376,7 +379,7 @@ vllm serve deepseek-ai/DeepSeek-V3 \
   --data-parallel-size 8 \
   --enable-expert-parallel
 
-# 场景 4：单节点 8×H100，DeepSeek-V3，开启冗余专家
+# 场景 4：单节点 8×H200，DeepSeek-V3，开启冗余专家
 vllm serve deepseek-ai/DeepSeek-V3 \
   --data-parallel-size 8 \
   --enable-expert-parallel \

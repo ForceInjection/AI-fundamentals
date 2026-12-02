@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>并行部署形态交互图 · TP 到 EP/PCP/DCP（第 6 讲）</title>
+<style>
+  :root {
+    --ink: #1f2430; --sub: #5a6272; --line: #d9dee8; --bg: #f7f8fb;
+    --attn: #3D6DB5; --expert: #B5651D; --kv: #2E8B57; --pcp: #7A4FB5;
+    --warn: #D9483B; --node: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px 22px 40px; background: var(--bg); color: var(--ink);
+         font: 15px/1.65 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .meta { color: var(--sub); font-size: 13px; margin-bottom: 14px; }
+  .meta code { background: #eef1f6; padding: 1px 5px; border-radius: 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+              background: #fff; border: 1px solid var(--line); border-radius: 10px;
+              padding: 10px 14px; margin-bottom: 14px; }
+  .controls .grp { display: flex; gap: 6px; align-items: center; }
+  .controls .lbl { color: var(--sub); font-size: 13px; margin-right: 2px; }
+  button { border: 1px solid var(--line); background: #fff; color: var(--ink);
+           padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  button:hover { border-color: var(--attn); }
+  button.on { background: var(--attn); border-color: var(--attn); color: #fff; }
+  button.official.on { background: #2E7D32; border-color: #2E7D32; }
+  .tag { font-size: 12px; padding: 1px 7px; border-radius: 8px; margin-left: 6px; }
+  .tag.off { background: #e6f0ff; color: #2b5cab; }
+  .tag.blog { background: #f3e9ff; color: #6b3fa0; }
+  main { display: flex; flex-direction: column; gap: 16px; }
+  #canvasWrap { background: #fff; border: 1px solid var(--line); border-radius: 10px;
+                padding: 12px; position: relative; overflow: auto; }
+  #stage { position: relative; min-height: 480px; }
+  #arrows { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .gpu { position: absolute; border: 1.6px solid var(--ink); border-radius: 10px;
+         background: var(--node); cursor: pointer; overflow: hidden; }
+  .gpu:hover { border-color: var(--attn); box-shadow: 0 2px 8px rgba(61,109,181,.18); }
+  .gpu.selected { outline: 3px solid var(--warn); }
+  .gpu .hd { font-size: 12.5px; font-weight: 700; padding: 4px 8px; background: #eef1f6;
+             border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+  .gpu .hd .r { color: var(--sub); font-weight: 400; }
+  .seg { padding: 6px 8px; font-size: 12px; border-bottom: 1px dashed var(--line); }
+  .seg:last-child { border-bottom: none; }
+  .seg .t { font-weight: 700; margin-bottom: 2px; }
+  .seg.attn .t { color: var(--attn); } .seg.exp .t { color: var(--expert); }
+  .seg.kv .t { color: var(--kv); } .seg.pcp .t { color: var(--pcp); }
+  .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  .chip { font-size: 10.5px; background: #f6e8d8; border: 1px solid #e0c9a6;
+          border-radius: 4px; padding: 0 4px; color: #7a4a12; }
+  .chip.slice { background: #e9eef7; border-color: #c9d6ea; color: #2b5cab; }
+  .kvblocks { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; }
+  .kb { width: 14px; height: 10px; border-radius: 2px; background: #cfe6d8; }
+  .nodebox { position: absolute; border: 2px dashed #9aa3b5; border-radius: 14px; pointer-events: none; }
+  .nodelabel { position: absolute; font-size: 12.5px; font-weight: 700; color: #4a5265;
+               background: #eef1f6; border: 1px solid var(--line); border-radius: 6px;
+               padding: 2px 10px; white-space: nowrap; pointer-events: none; }
+  #side { display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 12px; align-items: start; }
+  @media (max-width: 900px) { #side { grid-template-columns: 1fr; } }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .panel h3 { margin: 0 0 8px; font-size: 15px; }
+  .panel h4 { margin: 10px 0 4px; font-size: 13.5px; color: var(--sub); }
+  .panel p, .panel li { font-size: 13.5px; }
+  .panel ul { margin: 4px 0; padding-left: 18px; }
+  .cmd { background: #1f2430; color: #dfe6f2; font: 12.5px/1.6 "JetBrains Mono", ui-monospace, monospace;
+         padding: 9px 11px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+  .formula { background: #f2f4f9; border-left: 3px solid var(--attn); padding: 6px 10px;
+             font-size: 13px; margin: 6px 0; border-radius: 0 6px 6px 0; }
+  .warnbox { background: #fdf3f2; border-left: 3px solid var(--warn); padding: 6px 10px;
+             font-size: 13px; margin: 6px 0; border-radius: 0 6px 6px 0; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--sub);
+            margin-bottom: 8px; }
+  .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+                margin-right: 5px; vertical-align: -1px; }
+  .stripwrap { margin-top: 12px; background: #fff; border: 1px solid var(--line);
+               border-radius: 10px; padding: 12px 14px; }
+  .striprow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .striprow .lbl2 { width: 178px; font-size: 12.5px; color: var(--sub); text-align: right; }
+  .cells { display: flex; gap: 2px; flex: 1; }
+  .cell { flex: 1; height: 20px; border-radius: 3px; font-size: 10px; color: #fff;
+          display: flex; align-items: center; justify-content: center; }
+  .cell.dim { opacity: .18; }
+  .cell.on { outline: 2.5px solid #1f2430; outline-offset: -1px; font-weight: 700; }
+  .footnote { color: var(--sub); font-size: 12.5px; margin-top: 14px; }
+  .footnote a { color: #2b5cab; }
+  .formula-link { border: 1.5px dashed var(--attn); color: var(--attn); background: #f2f4f9; }
+  .formula-link:hover { background: #e8edf7; }
+  .modal-mask { position: fixed; inset: 0; background: rgba(31,36,48,.45); display: none;
+                align-items: flex-start; justify-content: center; z-index: 50; padding: 8vh 16px; }
+  .modal-mask.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; max-width: 640px; width: 100%;
+           max-height: 80vh; overflow: auto; padding: 16px 18px 14px;
+           box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+  .modal-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .modal-hd h3 { margin: 0; font-size: 16px; }
+  .modal-hd button { border: none; background: none; font-size: 22px; line-height: 1;
+                     cursor: pointer; color: var(--sub); padding: 2px 6px; }
+  .modal-hd button:hover { color: var(--ink); }
+</style>
+</head>
+<body>
+<h1>并行部署形态交互图：从 TP 到 EP / PCP / DCP</h1>
+<div class="meta">
+  第 6 讲配套 · 基线：nano-vllm <code>b9dd55a</code>；vLLM <code>2f5d8a2b1</code>（v0.34.1rc0-84，2026-11-25 核对）；
+  PCP/DCP 与 P/D 双机形态依据 <a href="https://vllm.ai/blog/2026-10-23-glm53-part2-pcp-dcp-hisparse" target="_blank">vLLM 博客（GLM-5.3 on 16×H200，2026-10-23，厂商口径）</a>。
+  点击任意 GPU 卡片查看该卡清单；专家数与放置为教学示意（EPLB 可加冗余专家）。
+</div>
+
+<div class="controls">
+  <div class="grp"><span class="lbl">部署</span>
+    <button id="d1" onclick="setDeploy(1)">单机 8 卡</button>
+    <button id="d2" onclick="setDeploy(2)">双机 16 卡</button>
+  </div>
+  <div class="grp"><span class="lbl">方案</span><span id="schemeBtns" class="grp"></span></div>
+  <div class="grp"><span class="lbl">视图</span>
+    <button id="v-w" onclick="setView('w')">权重</button>
+    <button id="v-k" onclick="setView('k')">KV Cache</button>
+    <button id="v-b" class="on" onclick="setView('b')">全部</button>
+  </div>
+  <div class="grp" style="margin-left:auto">
+    <button class="formula-link" onclick="toggleFormula(true)">三个容易记错的公式</button>
+  </div>
+</div>
+
+<main>
+  <div>
+    <div id="canvasWrap">
+      <div class="legend">
+        <span><span class="sw" style="background:var(--attn)"></span>attention / 稠密权重</span>
+        <span><span class="sw" style="background:var(--expert)"></span>MoE 专家权重</span>
+        <span><span class="sw" style="background:var(--kv)"></span>KV Cache</span>
+        <span><span class="sw" style="background:var(--warn)"></span>跨机通信</span>
+      </div>
+      <div id="stage"><svg id="arrows"></svg></div>
+    </div>
+    <div id="stripArea"></div>
+  </div>
+  <div id="side">
+    <div class="panel" id="p-scheme"></div>
+    <div class="panel" id="p-detail"><h3>卡片清单</h3><p>点击上方画布中的 GPU 卡片，这里显示它与其他卡的异同：哪些是复制来的，哪些只有这张卡有。</p></div>
+  </div>
+</main>
+
+<div class="footnote">
+  配置命令出处：单机与 Wide-EP 配方见 vLLM <code>expert_parallel_deployment.md</code>（讲义环节 5）；
+  PCP/DCP 与 P/D 双机 flags 见 vLLM 博客 2026-10-23（性能数字为厂商口径）。本页为教学示意：
+  专家数、放置与 KV 块数经过简化；EPLB 冗余、PCP 的 ring / partial-Q 两种策略等细节见讲义与博客原文。
+</div>
+
+<div class="modal-mask" id="formulaModal" onclick="if(event.target===this)toggleFormula(false)">
+  <div class="modal">
+    <div class="modal-hd"><h3>三个容易记错的公式</h3><button onclick="toggleFormula(false)" title="关闭">×</button></div>
+    <div class="formula">world_size = TP × PP × PCP：<b>不含 DP 与 EP</b>，DP 用 world_size_across_dp 单独表达</div>
+    <div class="formula">EP 组大小 ≡ DP × PCP × TP（不是独立配置项；EP 开关只决定专家层用 EP 还是 TP）</div>
+    <div class="formula">EP_SIZE = TP × DP（部署文档自动计算，不用手填）</div>
+    <div class="warnbox">反直觉：纯 TP-EP（无 DP）不产生 all2all。单机 TP=8 开 EP 时 token 本来就在 TP 组冗余，输出靠 TP allreduce 汇总；all2all 现象要在 DP&gt;1 的部署里看。</div>
+    <p style="font-size:12.5px;color:var(--sub)">注：world_size=TP×PP×PCP 见 <code>parallel.py:1182-1186</code>；EP 组注释见 <code>parallel_state.py:2200-2207</code>；纯 TP-EP 无 all2all 见 <code>fused_moe/config.py:1088</code>。</p>
+  </div>
+</div>
+
+<script>
+function toggleFormula(open) {
+  document.getElementById('formulaModal').classList.toggle('open', open);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleFormula(false); });
+</script>
+
+<script>
+"use strict";
+const W = 164, CARD_GAP = 4, NODPAD = 22, LABEL_GAP = 30, NODE_VGAP = 52;
+let deploy = 1, scheme = null, view = 'b', sel = -1;
+
+// ---------- 方案定义 ----------
+const SCHEMES = {
+  tp8: {
+    deploy: 1, name: 'TP8 · 张量并行基线', official: false,
+    cmd: 'vllm serve <model> --tensor-parallel-size 8',
+    gpus: 8, nodes: 1,
+    weights: 'attention 与稠密层按 TP 列切 / 行切，每卡持 1/8。EP 关闭时 MoE 专家层也走 TP：每只专家被切成 1/8，8 张卡各持全部 32 只专家的 1/8 切片。',
+    kv: 'KV 按 attention head 切，每卡持自己那份 head 的 KV。DeepSeek/GLM 的 MLA 只有 1 个 latent head（H=1），TP 切不动它，latent KV 在 8 卡间全量复制（好在 MLA 的 KV 本身小）。',
+    comm: '每层两次集合通信：列切输出 all-gather、行切输出 all-reduce，全部发生在 NVLink 域内。反直觉：此时即使开 EP，token 已在 TP 组冗余，不产生 all2all。',
+    pros: ['稠密模型与推理的通用基线','实现最简单，通信都在单机 NVLink'],
+    cons: ['MoE 权重被切碎，每卡塞满全部专家的 1/8 切片','MLA 的 latent KV 复制 8 份，省不出显存','单机装不下更大模型时无解'],
+    card: (g, v) => {
+      const segs = [];
+      if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn / 稠密权重</div>列切 + 行切，各持 1/8</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（TP 切片）</div>32 只 × 各 1/8${chips([0, 8, 16, 24].map(i => `E${(g + i) % 32} ⅛`), 'slice')}…</div>`);
+      if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（head 切）</div>自己 heads 的 KV${kvBlocks(8)}<span style="color:var(--sub)">MLA(H=1)：latent KV 全卡复制</span></div>`);
+      return segs.join('');
+    },
+    same: g => '8 张卡完全同构：都持全部 32 只专家的 1/8 切片、各自 heads 的 KV，每层同样 all-gather + all-reduce。',
+    uniq: g => '与其他卡只有切片编号错开的差别。TP 切分没有「整只」概念：没有任何一块完整权重落在这张卡上，也正因此纯 TP8 开 EP 不产生 all2all——token 在 8 张卡上本来就冗余。',
+    arrows: [['ring', 0, 8, 'all-gather + all-reduce ×2/层（NVLink 域内）']],
+  },
+
+  dp8ep8: {
+    deploy: 1, name: 'DP8 + EP8 · DeepSeek 单机官方形态', official: true,
+    cmd: 'vllm serve <model> \\\n  --tensor-parallel-size 1 --data-parallel-size 8 \\\n  --enable-expert-parallel',
+    gpus: 8, nodes: 1,
+    weights: 'attention 层 DP 复制：每卡持完整 attention 权重（TP=1），8 张卡是 8 个独立 DP 副本。专家层走 EP：每只专家整只放在一张卡上（无张量切分），round-robin 放置 32 只 → 每卡 4 只；EPLB 可再加冗余专家做负载均衡。',
+    kv: 'DP 的红利：每 DP 副本独立 KV cache、独立 batch，每张卡只装自己那批请求的全量 KV。KV 不跨卡、不切分。',
+    comm: 'attention 无通信（各 rank 独立前向，每隔 dp_sync_interval（默认 16 步）做一次 gloo CPU allreduce，空闲 rank 跑 dummy run 填充）；MoE 层在 EP 组（= DP×PCP×TP = 8）上做 all2all dispatch / combine，在单机 NVLink 域内。DP&gt;1 才有 all2all，纯 TP-EP 没有。',
+    pros: ['attention 权重复制换来自由的独立 KV（KV 不切碎）','专家整只放置，无切片碎片','单机 NVLink 域内 all2all，延迟低'],
+    cons: ['attention 权重复制 8 份，吃显存','跨 DP 前向要对齐（空闲 rank 跑 dummy run）'],
+    card: (g, v) => {
+      const segs = [];
+      if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn 权重（DP 复制）</div>完整权重 ×8 副本之一</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（整只）</div>round-robin 4 只/卡${chips([0, 8, 16, 24].map(i => `E${g + i}`))}</div>`);
+      if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（独立）</div>本卡 batch 的全量 KV，不跨卡${kvBlocks(12)}</div>`);
+      return segs.join('');
+    },
+    same: g => 'attention 权重是 8 份完整复制之一；KV cache 结构同构（各自装自己副本的 batch）。',
+    uniq: g => `整只专家 E${g}、E${g+8}、E${g+16}、E${g+24} 全局只有这一份——其余 7 张卡路由到这四只专家的 token，都要经 all2all 送到这张卡算。本副本 batch 的 KV 也只存在这里。`,
+    arrows: [['a2a', 0, 8, 'all2all dispatch / combine（MoE 层，NVLink 域内）']],
+  },
+
+  pcp8: {
+    deploy: 1, name: 'PCP8 · 长上下文 prefill（GLM-5.3）', official: false, blog: true,
+    cmd: '# prefill 引擎侧（与 DCP/EP 组合见双机页）\n--prefill-context-parallel-size 8 \\\n--enable-expert-parallel',
+    gpus: 8, nodes: 1,
+    weights: 'attention 权重每卡整份复制：每张卡都要算自己那 1/8 prompt 的 query，且用全部 64 个 head。MoE 专家仍走 EP8 整只放置。',
+    kv: '关键代价：每层做完后新 KV 被 all-gather，每张卡最终持有全量 KV（复制）。这正是 PCP 要与 DCP 组合的原因：复制的 KV，而不是计算，限制了上下文长度。indexer 不再复制，每卡只对自己那 1/8 token 建索引，二次方代价切到 1/8。',
+    comm: '每层一次 KV all-gather，成本随上下文增长（博客实测：配 DCP8 后每步 +6% @64K 上下文，+15% @248K，这是把 KV 池扩大 8 倍的价格）。',
+    pros: ['长 prompt 的 prefill 提速：sparse MLA 算术强度 26 → 191 FLOPs/Byte（厂商口径）','indexer 二次方成本 ÷8：TP8 下 32K token 就反超 sparse MLA，PCP8 推迟到 256K'],
+    cons: ['attention 权重全卡复制','KV 全卡复制（每层 all-gather），需与 DCP 组合'],
+    card: (g, v) => {
+      const segs = [];
+      if (v !== 'k') segs.push(`<div class="seg pcp"><div class="t">Attn 权重（复制）</div>整份；queries = prompt 的 1/8（V 形），全 64 heads</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（EP8 整只）</div>${chips([0, 8, 16, 24].map(i => `E${g + i}`))}</div>`);
+      if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（每层 all-gather → 复制）</div>每卡持全量上下文 KV${kvBlocks(14)}<span style="color:var(--warn)">复制！→ 用 DCP 切</span></div>`);
+      return segs.join('');
+    },
+    same: g => 'attention 权重整份复制；每层 all-gather 后 KV 也全量复制（要靠 DCP 切）；专家 EP8 每卡整只。',
+    uniq: g => `prompt 第 ${g} 块与第 ${15-g} 块的 query 只在这张卡上算（V 形配对、全 64 heads，头尾搭配让负载与任何卡相同）；indexer 只对自己这 1/8 token 建索引——TP8 下 indexer 每卡重复算全量，这里不用。`,
+    arrows: [['ring', 0, 8, '每层 KV all-gather（成本随上下文涨）']],
+  },
+
+  tp8pp2: {
+    deploy: 2, name: 'TP8 × PP2 · 双机稠密基线', official: false,
+    cmd: 'vllm serve <model> \\\n  --tensor-parallel-size 8 --pipeline-parallel-size 2 \\\n  --nnodes 2   # world_size = TP×PP = 16',
+    gpus: 16, nodes: 2,
+    weights: '层切成两半：node 0 持前一半层，node 1 持后一半（PP）；每台机器内 8 卡再按 TP 列切 / 行切。EP 关闭时专家层同样按 TP 1/8 切片，随层落在所在节点。',
+    kv: '每卡持自己 heads、自己那半层的 KV：node 0 的卡持前半层的 KV，node 1 的卡持后半层的 KV，两者不重叠。',
+    comm: '节点内：每层 all-gather + all-reduce（NVLink 域内）；节点间：PP 边界处激活做一次 point-to-point 传递（微批流水，不是每层都跨机）。',
+    pros: ['稠密大模型跨双机的经典解法','跨机通信只有 PP 边界的激活传递'],
+    cons: ['MoE 下每卡仍是全部专家的 1/8 切片','两台机器都必须有 NVLink 域（TP8 不跨机）','PP 流水有空泡'],
+    card: (g, v) => {
+      const node = g < 8 ? 0 : 1;
+      const segs = [];
+      if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn / 稠密权重</div>${node === 0 ? '前' : '后'}一半层 × 各 1/8（TP）</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（TP 切片）</div>本节点各层 32 × ⅛${chips(['层 L ⅛', '层 L+1 ⅛', '层 L+2 ⅛'], 'slice')}</div>`);
+      if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（head 切 + 层段）</div>${node === 0 ? '前半层' : '后半层'} × 自己 heads${kvBlocks(8)}</div>`);
+      return segs.join('');
+    },
+    same: g => '与同节点另外 7 张卡 TP 同构：各持本节点各层的 1/8 切片与自己 heads 的 KV；每层同样 all-gather + all-reduce。',
+    uniq: g => `本节点持有的${g < 8 ? '前' : '后'}一半层（连同其中专家的 1/8 切片）只存在于 node ${g < 8 ? 0 : 1}——对端机器没有这些层的任何分片。跨机流量只有 PP 边界的激活传递。`,
+    arrows: [['ring', 0, 8, '节点内 allreduce（每层 ×2，NVLink）'],
+           ['link', 7, 8, 'PP 边界激活 point-to-point（跨机）']],
+  },
+
+  dp16ep16: {
+    deploy: 2, name: 'DP16 + EP16 · Wide-EP（DeepSeek 双机官方）', official: true,
+    cmd: '# Node 0\nvllm serve <model> \\\n  --all2all-backend deepep_low_latency \\\n  --data-parallel-size 16 --data-parallel-size-local 8 \\\n  --api-server-count=8\n\n# Node 1（追加）\n  --data-parallel-start-rank 8 --headless\n\n# 多节点 prefill 换 deepep_high_throughput',
+    gpus: 16, nodes: 2,
+    weights: 'attention 层 DP 复制 ×16（TP=1，每卡一份完整 attention 权重）；专家层 EP16：每只专家整只放在 16 张卡之一（round-robin 2 只/卡），跨两台机器展开。EP_SIZE = TP×DP = 16 自动算出，不用手填。',
+    kv: '与单机 DP 形态同构：每 DP 副本独立 KV cache、独立 batch，每卡只装自己请求的全量 KV。KV 不跨机，跨机的只有专家 token。',
+    comm: 'MoE 层 all2all dispatch / combine 跨节点：decode 用 deepep_low_latency（低延迟逐 token），多节点 prefill 换 deepep_high_throughput（吞吐批量）。PD 分离形态（prefill 用 HT、decode 用 LL、KV transfer）在第 9 讲展开。',
+    pros: ['专家池扩大到 16 卡，MoE 容量翻倍','KV 不跨机，attention 完全独立','官方博客口径：DeepSeek @ 2.2k tok/s/H200 with Wide-EP（厂商口径）'],
+    cons: ['attention 权重复制 16 份','跨节点 all2all 走机间网络，延迟与带宽敏感','EPLB 需要跨机重平衡'],
+    card: (g, v) => {
+      const node = g < 8 ? 0 : 1;
+      const segs = [];
+      if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn 权重（DP 复制）</div>完整权重 ×16 副本之一（node ${node}）</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（整只）</div>2 只/卡${chips([0, 16].map(i => `E${g + i}`))}</div>`);
+      if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（独立）</div>本副本 batch 的全量 KV${kvBlocks(10)}</div>`);
+      return segs.join('');
+    },
+    same: g => 'attention 权重是 16 份完整复制之一；KV 同构（本副本 batch 的全量 KV，不跨机）。',
+    uniq: g => `整只专家 E${g}、E${g+16} 在全 16 张卡中只有这一份（node ${g < 8 ? 0 : 1}）——另一台机器路由到这两只专家的 token，要走跨节点 all2all 过来。本副本 KV 也只存在这张卡。`,
+    arrows: [['a2a', 0, 16, 'all2all dispatch / combine（跨节点，deepep_ll / ht）']],
+  },
+
+  pd1616: {
+    deploy: 2, name: 'PCP8×DCP8 ⊕ DP8 · GLM-5.3 P/D 双机', official: false, blog: true,
+    cmd: '# Prefill 节点（PCP8 × DCP8 × EP8）\nvllm serve <model> \\\n  --prefill-context-parallel-size 8 \\\n  --decode-context-parallel-size 8 \\\n  --dcp-comm-backend ag_rs \\\n  --enable-expert-parallel \\\n  --attention-config \'{"sparse_mla_force_mqa":true}\'\n\n# Decode 节点：8 DP rank + EP8 + Hybrid HiSparse\n#（48 GiB host pool + 16 GiB offload / rank）；MTP3；NIXL 迁 KV',
+    gpus: 16, nodes: 2,
+    weights: '两节点角色不同。<b>prefill 节点</b>（PCP8×DCP8×EP8）：attention 权重每卡整份（PCP 用全 64 heads），专家 EP8 整只。<b>decode 节点</b>（DP8×EP8）：每 rank 一份完整 attention 权重副本，配 Hybrid HiSparse（KV 大头放 host 内存）。',
+    kv: '两节点 KV 策略不同。<b>prefill 节点 DCP 按 token 轮转切 KV</b>：每卡只存 1/8 token（1M 上下文 53.4 GiB → 6.7 GiB/卡），每层 all-gather 临时全量来算自己的 query，用完释放。<b>decode 节点每 rank 独立 KV + host 池</b>：并发上限由 host 内存而不是 HBM 决定。注：vLLM 通用 DCP 也可按 head 交错切 KV（上限 = tp_size / kv-head 数）；GLM-5.3 的 MLA 只有 1 个 latent head，按 head 切无从切起，走按 token 轮转。',
+    comm: '节点内：prefill 每层 KV all-gather（DCP 的代价，博客实测 +6% @64K → +15% @248K）。节点间：NIXL 把 prefill 算好的 KV 迁到 decode rank（要重排布局：token 轮转 → 整 KV），prefix 复用同时走 CPU offload。',
+    pros: ['博客口径下 1M 上下文唯一跑通的测试配置','同吞吐下交互速度是 DP8 的 1.7–3.2×，TTFT 中位 1.5–5.2s → 0.8–0.9s（厂商口径）','c64 时 HiSparse decode 到 8,340 logical tok/s/GPU @ 29.6 tps/用户'],
+    cons: ['DCP8 每层 all-gather 有 overhead（随上下文涨）','部署复杂度最高：PCP+DCP+EP+PD+HiSparse 组合','数字为厂商口径（AgentX，MTP3 固定接受长度 2.99）'],
+    card: (g, v) => {
+      const segs = [];
+      if (g < 8) {
+        if (v !== 'k') segs.push(`<div class="seg pcp"><div class="t">Attn 权重（复制）· PCP ${g}</div>queries = 第 ${g} + 第 ${15-g} 块（V 形），全 64 heads</div>`);
+        if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（EP8）</div>${chips([0, 8, 16, 24].map(i => `E${g + i}`))}</div>`);
+        if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（DCP 按 token 轮转 ÷8）</div>存第 ${g}, ${g+8}, ${g+16} … 个 token 的 KV${kvBlocks(6)}<span style="color:var(--sub)">每层 all-gather 临时全量</span></div>`);
+      } else {
+        const r = g - 8;
+        if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn 权重（DP 复制）· rank ${r}</div>完整副本</div>`);
+        if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（EP8）</div>${chips([0, 8, 16, 24].map(i => `E${r + i}`))}</div>`);
+        if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（独立 + HiSparse host 池）</div>HBM 热 KV${kvBlocks(5)}<span style="color:var(--sub)">大头在 host：48 GiB 池 + 16 GiB offload</span></div>`);
+      }
+      return segs.join('');
+    },
+    same: g => g < 8
+      ? 'prefill 节点（PCP8×DCP8×EP8）：attention 权重整份复制；专家 EP8 每卡整只；每层 all-gather 拿到临时全量 KV，用完释放。'
+      : 'decode 节点（DP8×EP8）：attention 权重是 8 份复制之一；专家 EP8 与 prefill 节点同构放置。',
+    uniq: g => g < 8
+      ? `第 ${g} + 第 ${15-g} 块的 query 只在这张卡算（V 形）；持久 KV 中第 ${g}, ${g+8}, ${g+16} … 个 token 的份额只存这张卡（DCP 轮转 ÷8）——这 1/8 是它独有的持久份额，算 query 时临时借全量。`
+      : `DP rank ${g-8} 的 batch 与它的热 KV 只存在这张卡；prefill 算好的 KV 经 NIXL 迁来时按路由落到本 rank（token 轮转布局重排成整 KV）；host 侧 48 GiB 池 + 16 GiB offload 是本 rank 的配额。`,
+    arrows: [['nixl', 7, 8, 'NIXL：prefill KV → decode rank（跨节点，重排布局）'],
+           ['ring', 0, 8, 'prefill 节点内每层 KV all-gather（DCP 代价）']],
+  },
+};
+
+const DEPLOYS = { 1: ['tp8', 'dp8ep8', 'pcp8'], 2: ['tp8pp2', 'dp16ep16', 'pd1616'] };
+
+// ---------- 小部件 ----------
+function chips(list, cls) {
+  return `<div class="chips">${list.map(x => `<span class="chip ${cls || ''}">${x}</span>`).join('')}</div>`;
+}
+function kvBlocks(n) {
+  let s = '<div class="kvblocks">';
+  for (let i = 0; i < n; i++) s += '<div class="kb"></div>';
+  return s + '</div>';
+}
+
+// ---------- 渲染 ----------
+function setDeploy(d) {
+  deploy = d;
+  document.getElementById('d1').classList.toggle('on', d === 1);
+  document.getElementById('d2').classList.toggle('on', d === 2);
+  renderSchemeBtns();
+  setScheme(DEPLOYS[d][0]);
+}
+function renderSchemeBtns() {
+  const box = document.getElementById('schemeBtns');
+  box.innerHTML = '';
+  DEPLOYS[deploy].forEach(id => {
+    const s = SCHEMES[id];
+    const b = document.createElement('button');
+    b.id = 's-' + id;
+    b.className = s.official ? 'official' : '';
+    b.innerHTML = s.name.split(' · ')[0] +
+      (s.official ? '<span class="tag off">官方配方</span>' : (s.blog ? '<span class="tag blog">博客形态</span>' : ''));
+    b.title = s.name;
+    b.onclick = () => setScheme(id);
+    box.appendChild(b);
+  });
+}
+function setScheme(id) {
+  scheme = id;
+  DEPLOYS[deploy].forEach(x => document.getElementById('s-' + x).classList.toggle('on', x === id));
+  render();
+}
+function setView(v) {
+  view = v;
+  ['w', 'k', 'b'].forEach(x => document.getElementById('v-' + x).classList.toggle('on', x === v));
+  render();
+}
+
+function render() {
+  const s = SCHEMES[scheme];
+  const stage = document.getElementById('stage');
+  const perRow = 8;
+  const MARGIN_L = 8;
+  const stageW = MARGIN_L + perRow * W + (perRow - 1) * CARD_GAP + 16;
+
+  // 第一遍：先放卡片（临时 top=0），量出实际高度
+  let cardsHtml = '';
+  for (let g = 0; g < s.gpus; g++) {
+    const x = MARGIN_L + (g % perRow) * (W + CARD_GAP);
+    cardsHtml += `<div class="gpu" id="gpu-${g}" style="left:${x}px;top:0;width:${W}px" onclick="pick(${g})">
+      <div class="hd"><span>GPU ${g}</span><span class="r">${s.nodes === 2 ? 'node ' + Math.floor(g / 8) : 'rank ' + g}</span></div>
+      ${s.card(g, view)}</div>`;
+  }
+  stage.innerHTML = `<svg id="arrows"></svg>` + cardsHtml;
+
+  const geo = [];
+  let maxCardH = 0;
+  for (let g = 0; g < s.gpus; g++) {
+    const el = document.getElementById('gpu-' + g);
+    geo[g] = { x: el.offsetLeft, h: el.offsetHeight };
+    maxCardH = Math.max(maxCardH, geo[g].h);
+  }
+
+  // 第二遍：按量得高度排节点框与卡片
+  const nodeRect = [];
+  let yCursor = 4;
+  for (let n = 0; n < s.nodes; n++) {
+    const labelY = yCursor;
+    const boxTop = labelY + LABEL_GAP;
+    const boxH = maxCardH + NODPAD * 2;
+    nodeRect.push({ labelY, top: boxTop, h: boxH });
+    for (let i = 0; i < 8 && n * 8 + i < s.gpus; i++) {
+      const g = n * 8 + i;
+      geo[g].y = boxTop + NODPAD;
+      document.getElementById('gpu-' + g).style.top = geo[g].y + 'px';
+    }
+    yCursor = boxTop + boxH + NODE_VGAP;
+  }
+  const lastBottom = nodeRect[nodeRect.length - 1].top + nodeRect[nodeRect.length - 1].h;
+  const stageH = lastBottom + 46;
+
+  let deco = '';
+  const label = n => s.nodes === 1
+    ? `单机 · ${s.gpus} 卡（一个 NVLink / scale-up 域）`
+    : (scheme === 'pd1616'
+        ? (n === 0 ? 'Node 0 · prefill：PCP8 × DCP8 × EP8' : 'Node 1 · decode：DP8 × EP8 + Hybrid HiSparse')
+        : `Node ${n} · 8 卡（NVLink 域）`);
+  for (let n = 0; n < s.nodes; n++) {
+    const rowCards = Math.min(perRow, s.gpus - n * perRow);
+    const boxW = MARGIN_L + (rowCards - 1) * (W + CARD_GAP) + W + 14 - 2; // 卡片右缘再留 14px
+    deco += `<div class="nodebox" style="left:2px;top:${nodeRect[n].top}px;width:${boxW}px;height:${nodeRect[n].h}px"></div>`;
+    deco += `<div class="nodelabel" style="left:14px;top:${nodeRect[n].labelY}px">${label(n)}</div>`;
+  }
+  stage.insertAdjacentHTML('beforeend', deco);
+  stage.style.height = stageH + 'px';
+
+  drawArrows(s, geo, stageW, stageH);
+  renderStrips(s);
+  renderSide(s);
+  if (sel >= 0 && document.getElementById('gpu-' + sel)) {
+    document.getElementById('gpu-' + sel).classList.add('selected');
+    renderSide(s, sel);
+  }
+}
+function pick(g) { sel = g; render(); }
+
+function renderSide(s, g) {
+  document.getElementById('p-scheme').innerHTML = `
+    <h3>${s.name}</h3>
+    <h4>部署命令（出处见页脚）</h4><div class="cmd">${s.cmd}</div>
+    <h4>权重怎么切</h4><p>${s.weights}</p>
+    <h4>KV Cache 怎么切</h4><p>${s.kv}</p>
+    <h4>通信是什么</h4><p>${s.comm}</p>
+    <h4>代价与收益</h4><ul>${s.pros.map(x => `<li>${x}</li>`).join('')}${s.cons.map(x => `<li style="color:#8a4a42">${x}</li>`).join('')}</ul>`;
+  if (g !== undefined) {
+    document.getElementById('p-detail').innerHTML =
+      `<h3>GPU ${g}：相同与独有</h3>
+       <h4>与其他卡相同</h4><p>${s.same(g)}</p>
+       <h4>只有这张卡有</h4><p>${s.uniq(g)}</p>`;
+  }
+}
+
+function drawArrows(s, geo, stageW, stageH) {
+  const svg = document.getElementById('arrows');
+  svg.setAttribute('width', stageW);
+  svg.setAttribute('height', stageH);
+  svg.setAttribute('viewBox', `0 0 ${stageW} ${stageH}`);
+  svg.style.width = stageW + 'px';
+  svg.style.height = stageH + 'px';
+  const cx = g => geo[g].x + W / 2;
+  const bot = g => geo[g].y + geo[g].h;
+  const top = g => geo[g].y;
+  let out = '';
+  (s.arrows || []).forEach(([kind, a, b, text]) => {
+    let d, tx, ty, color = '#3D6DB5', dash = '', sw = 2.4;
+    if (kind === 'link' || kind === 'nixl') {
+      color = '#D9483B'; dash = 'stroke-dasharray="7 5"';
+      if (kind === 'nixl') sw = 3;
+      d = `M ${cx(a)} ${bot(a)} C ${cx(a)} ${bot(a) + 42}, ${cx(b)} ${top(b) - 42}, ${cx(b)} ${top(b) - 6}`;
+      tx = (cx(a) + cx(b)) / 2; ty = (bot(a) + top(b)) / 2;
+    } else {
+      // 组内弧线（[a, b) 排他边界）：从首卡底部压到组框下方，示意集合通信总线
+      const first = a, last = b - 1;
+      const yBase = Math.max(...geo.slice(a, b).map(p => p.y + p.h));
+      const ctrl = yBase + 26;
+      d = `M ${cx(first)} ${bot(first)} Q ${(cx(first) + cx(last)) / 2} ${ctrl}, ${cx(last)} ${yBase}`;
+      tx = (cx(first) + cx(last)) / 2; ty = ctrl + 16;
+    }
+    const involved = sel >= 0 &&
+      (kind === 'link' || kind === 'nixl' ? (a === sel || b === sel) : (sel >= a && sel < b));
+    const op = sel >= 0 ? (involved ? 0.95 : 0.15) : 0.75;
+    out += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${sw}" ${dash} opacity="${op}"/>
+      <text x="${tx}" y="${ty}" font-size="12" fill="${color}" fill-opacity="${op}" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${text}</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function renderStrips(s) {
+  const area = document.getElementById('stripArea');
+  if (scheme !== 'pcp8' && scheme !== 'pd1616') { area.innerHTML = ''; return; }
+  // PCP/DCP 对比条：16 个 prompt 块；上行 = query 归属（V 形配对），下行 = KV 存储（DCP 轮转）
+  const q = [], k = [];
+  const colors = ['#3D6DB5','#2E8B57','#B5651D','#7A4FB5','#D9483B','#1288A8','#C2791B','#5B6E32'];
+  for (let i = 0; i < 16; i++) {
+    const owner = i < 8 ? i : 15 - i; // V 形：块 i 在前半（i<8）归 GPU i，在后半归 GPU 15-i
+    const qOn = sel >= 0 && owner === sel, kOn = sel >= 0 && i % 8 === sel;
+    q.push(`<div class="cell ${qOn ? 'on' : (sel >= 0 ? 'dim' : '')}" style="background:${colors[owner]}" title="chunk ${i} → GPU ${owner}">${owner}</div>`);
+    k.push(`<div class="cell ${kOn ? 'on' : (sel >= 0 ? 'dim' : '')}" style="background:${colors[i % 8]}" title="token ${i} 的 KV → GPU ${i % 8}">${i % 8}</div>`);
+  }
+  area.innerHTML = `<div class="stripwrap">
+    <h3 style="margin:0 0 6px;font-size:15px">queries 与 KV 的错位：为什么每层要 all-gather（8 GPU · 16 chunk 示意）</h3>
+    <div class="striprow"><div class="lbl2">PCP：query 归属（V 形，全 64 heads）</div><div class="cells">${q.join('')}</div></div>
+    <div class="striprow"><div class="lbl2">DCP：KV 存储归属（按 token 轮转 ÷8）</div><div class="cells">${k.join('')}</div></div>
+    ${sel >= 0
+      ? `<p style="font-size:12.5px;color:var(--warn);margin:8px 0 4px">高亮 = GPU ${sel} 负责的 chunk 与它存储的 token；其余变淡。两行高亮位置对不上，正是每层要 all-gather 的原因。</p>`
+      : ''}
+    <p style="font-size:12.5px;color:var(--sub);margin:8px 0 0">
+      GPU g 负责 chunk g 与 chunk 15−g 的 query（上行），却存着第 g、g+8、g+16 … 个 token 的 KV（下行）。
+      两套布局不对齐，每层要把 KV shard all-gather 成临时全量，算完即释放，只有持久 KV 被除以 8。
+      decode 场景反过来：把 query 送到 KV 所在卡，各卡算分片结果，再用 log-sum-exp 合并，不需要 all-gather。</p>
+  </div>`;
+}
+
+// URL 参数（便于直接打开某状态）：?d=2&s=dp16ep16&view=kv&pick=10
+const qp = new URLSearchParams(location.search);
+if (qp.get('d')) deploy = +qp.get('d') === 2 ? 2 : 1;
+if (qp.get('s')) scheme = qp.get('s');
+if (qp.get('view')) view = qp.get('view');
+if (qp.get('pick')) sel = +qp.get('pick') || -1;
+document.getElementById('d1').classList.toggle('on', deploy === 1);
+document.getElementById('d2').classList.toggle('on', deploy === 2);
+renderSchemeBtns();
+if (!scheme || !SCHEMES[scheme] || SCHEMES[scheme].deploy !== deploy) scheme = DEPLOYS[deploy][0];
+['w', 'k', 'b'].forEach(x => document.getElementById('v-' + x).classList.toggle('on', view === x));
+setScheme(scheme);
+window.addEventListener('resize', () => render());
+</script>
+</body>
+</html>

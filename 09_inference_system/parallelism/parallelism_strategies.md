@@ -13,12 +13,12 @@
 | 切的维度    | batch     | hidden     | layers   | experts  | seq_len  |
 | 每张 GPU 有 | 完整模型  | 1/N 权重   | 1/N 层   | 1/N 专家 | 完整模型 |
 | KV Cache    | 独立      | 分片       | 独立     | 独立     | 分片     |
-| 通信量      | 无¹ / 高² | 极高       | 中       | 低       | 中       |
+| 通信量      | 无¹ / 高² | 极高       | 中       | 低-中    | 中       |
 | 典型场景    | 训练      | 大模型推理 | 超大模型 | MoE 推理 | 长上下文 |
 
 > ¹ 多实例推理 DP：每个实例是独立进程，无通信。<br>
 > ² 训练 DP / vLLM 引擎内 DP：rank 间有梯度同步或元数据通信。<br>
-> **可交互版本**：[并行策略可视化](parallelism_visual.html)——点击每种策略查看权重、KV Cache 和数据在各 GPU 上的切分方式。
+> **可交互版本**：[并行部署形态交互图](../../10_ai_related_course/vllm_course/06-parallelism-ep/assets/parallelism-explorer.html)——单机八卡 / 双机 16 卡六种部署形态，权重 / KV Cache 视图切换，点 GPU 卡片看该卡与其他卡的异同（含 TP、DP+EP、PCP/DCP 与 P/D 分离）。
 
 ---
 
@@ -55,13 +55,13 @@ GPU 0: [模型副本 0] ← 请求 1,2      GPU 1: [模型副本 1] ← 请求 3
 
 ### vLLM 引擎内 DP（`--data-parallel-size`）
 
-另一种 DP 形态：引擎内原生 DP。与多实例推理 DP 不同，多个 DP rank 共享同一个 scheduler 进程，请求被显式分配到不同 rank，rank 间通过 `_synchronize_dp_ranks()` 同步 batch 元数据（ubatch 大小、cudagraph 模式）。多节点时通过 `--data-parallel-backend ray` 用 Ray placement group 编排。SGLang 也支持引擎内按请求切分的 DP attention（`--dp-size`，见 server_args.py）。
+另一种 DP 形态：引擎内原生 DP。与多实例推理 DP 不同，多个 DP rank 共享同一个 scheduler 进程，请求被显式分配到不同 rank，rank 间通过 `_synchronize_dp_ranks()` 同步 batch 元数据（`vllm/v1/worker/dp_utils.py:122`；decode 侧另有 `dispatch_cg_and_sync_dp`，`v1/worker/gpu/dp_utils.py:232`）。多节点时 `--data-parallel-backend` 只允许默认的 `mp`：`--nnodes > 1` 且后端非 mp 会直接报错（`engine/arg_utils.py:2396-2403`），`ray` 后端仅适用于 `--nnodes 1` 的引擎内编排——「多节点用 Ray 编排」是旧版文档的说法，现行代码不成立。SGLang 也支持引擎内按请求切分的 DP attention（`--dp-size`，见 server_args.py）。
 
 ```text
 Dense 模型（LLaMA/Qwen）：
   --data-parallel-size 4 --tensor-parallel-size 2 (单节点 8 GPU)
   → 4 个 DP rank，每个 rank 是 TP=2 的模型副本
-  → 每 rank 完整模型权重，rank 间共享同一份 KV Cache pool
+  → 每 rank（TP 组内）权重切 1/2，DP rank 之间各自独立的 KV Cache pool
   → 当前主要用于 testing/development，生产环境更常用多实例推理 DP
 
 MoE 模型（DeepSeek V4 Pro）：
@@ -125,7 +125,7 @@ GPU 0: Layer 0-15 ──→ GPU 1: Layer 16-31 ──→ GPU 2: Layer 32-47 ─�
 
 **权衡**：PP 的主要代价是**流水线气泡和延迟放大**。气泡来自串行依赖——GPU 0 在处理 token t+1 时，GPU 1 还在处理 token t，越靠后的 GPU 等待越久。推理中延迟随 stage 数线性增长——每个 token 必须串行经过所有 PP stage。因此纯 PP 在在线推理中不常用，更常见的是 PP+TP 混合：节点内 TP=4 突破单卡显存，节点间 PP=2 突破单节点显存。
 
-KV Cache 按层分段——PP stage 0 的 GPU 不存 stage 1 的 KV。读取历史 KV 时可能触发跨 stage 查询，需要框架的 block table 支持跨 stage 寻址。
+KV Cache 按层分段——PP stage 0 的 GPU 只存前半层的 KV，且每层只读本 stage 内自己那一份，不存在跨 stage 寻址的需求。
 
 ---
 
@@ -143,9 +143,9 @@ GPU 0: Expert 0-63       GPU 1: Expert 64-127     GPU 2: Expert 128-191    GPU 3
        每个 token 只激活 Top-K 专家，跨 GPU 通信只在有 token 路由过去时发生
 ```
 
-**方案**：每个 GPU 固定持有 1/N 的专家权重。路由层计算 token 到专家的匹配分数后，通过 All-to-All 通信将 token 的隐藏状态发送到对应专家所在的 GPU，专家计算完成后 All-to-All 返回。vLLM 和 SGLang 中默认 EP size = TP size（vLLM 侧由 tp×dp×pcp 组合决定）。
+**方案**：每个 GPU 固定持有 1/N 的专家权重。路由层计算 token 到专家的匹配分数后，通过 All-to-All 通信将 token 的隐藏状态发送到对应专家所在的 GPU，专家计算完成后 All-to-All 返回。vLLM 的 EP 组大小 = DP×PCP×TP（部署文档的 `EP_SIZE` = TP×DP 自动算出，不手填）——DP=1 时退化为「EP = TP」；SGLang 中 `ep_size × moe_dp_size = tp_size`，把 EP 和 DP 视为 TP 的两个子维度，数学上等价。
 
-**权衡**：EP 的最大优势是通信量天然低——每个 token 只路由到 Top-K 专家（K=8），大部分 GPU 之间不需要通信。代价是负载均衡：如果某几个专家特别热门（token 大量涌向 Expert 5），对应的 GPU 会过载。SGLang 的 EPLB（Expert Parallel Load Balancer）动态监控各专家负载，将热门专家副本迁移到空闲 GPU 来解决。vLLM 的 `KVCacheGroupSpec` 是通用的 KV group 抽象，与 EP 无关。
+**权衡**：EP 的最大优势是通信量天然低——每个 token 只路由到 Top-K 专家（K=8），大部分 GPU 之间不需要通信。代价是负载均衡：如果某几个专家特别热门（token 大量涌向 Expert 5），对应的 GPU 会过载。SGLang 的 EPLB（Expert Parallel Load Balancer）动态监控各专家负载，将热门专家副本迁移到空闲 GPU 来解决。vLLM 的 `KVCacheGroup`（旧名 `KVCacheGroupSpec`）是通用的 KV group 抽象，与 EP 无关。
 
 EP 是 MoE 模型的专属策略，Dense 模型（LLaMA/Qwen）不需要。注意 attention 与 KV Cache 始终留在请求所在的 rank：只有进入 MoE 层激活路径的 hidden states 经 All-to-All 送往专家所在 rank，专家计算完成后再经 All-to-All 返回——attention 部分不需要跨 GPU 搬运。
 
@@ -203,10 +203,10 @@ SP 在 vLLM 和 SGLang 中没有独立的 `--sp-size` 参数，通常以特定 a
 
 为什么不用 TP=8？TP=8 的单组吞吐略高于 2×TP=4，但故障域大（一张 GPU 挂全组停）、调度不灵活（8 卡必须同时空闲）。在推理服务中，2×TP=4 + DP 是更常见的选择。
 
-**案例二：DeepSeek-V3 on 8×H100：**
+**案例二：DeepSeek-V3 on 8×H200：**
 
 ```text
-硬件: 1 节点 × 8×H100 (80GB)
+硬件: 1 节点 × 8×H200 (141GB)
 策略: TP=1 + EP=8
 
   TP=1: MLA 架构下单卡可装下权重（KV 被压缩为 latent vector）
@@ -214,6 +214,8 @@ SP 在 vLLM 和 SGLang 中没有独立的 `--sp-size` 参数，通常以特定 a
 
   节点间可再加 DP，形成多组 EP=8 实例
 ```
+
+注意载体选择：DeepSeek-V3 FP8 权重约 671 GB，8×H100（640 GB 总显存）连权重都装不下——单机 8 卡跑 V3 的标准载体是 141 GB 的 H200（vLLM Wide-EP 博客的 2.2k tok/s/H200 即此形态）。
 
 DeepSeek-V3 是少数不需要 TP 的模型——MLA 的 KV 压缩效果远超传统 MHA，单卡即可容纳。这也是为什么它的推理成本远低于同规模的 Dense 模型。
 

@@ -39,7 +39,7 @@
   - 容量：KV Pool 并发上限、GLM-5 推演、ROI 评估
 - **[Prefill 与 Decode：两阶段的推理机制](prefill_decode/README.md)**（[交互可视化](prefill_decode/prefill_decode_visual.html) · [校验脚本](prefill_decode/prefill_decode_validate.py)） — 从一个具体例子出发，标注每一步的矩阵形状与计算量，从 compute-bound vs memory-bound 的根本差异推导出所有优化方向的必然性。
 - **[Continuous Batching 深度解析](prefill_decode/continuous_batching.md)** — 将 batch 从请求级"静态容器"变为迭代级"动态流体"的核心技术。从静态 batching 的三重浪费出发，深入 vLLM V1 的 token-level 统一调度与 SGLang 的 prefill-first 主动驱逐，对比两种调度哲学的 TTFT/TPOT 权衡。
-- **[大模型推理并行策略](parallelism/README.md)**（[交互可视化](parallelism/parallelism_visual.html)） — DP、TP、PP、EP、SP 五种策略的维度拆解与混合部署案例。
+- **[大模型推理并行策略](parallelism/README.md)**（[交互可视化](../10_ai_related_course/vllm_course/06-parallelism-ep/assets/parallelism-explorer.html)） — DP、TP、PP、EP、SP 五种策略的维度拆解与混合部署案例。
   - 入门：[并行策略总览](parallelism/parallelism_strategies.md)
   - 深度：[专家并行（EP）深度解析](parallelism/expert_parallelism_deep_dive.md)、[dp-attention 与 DCP](sglang/sglang-dp-attention-dcp.md)
 

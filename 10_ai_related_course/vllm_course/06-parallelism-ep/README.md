@@ -6,6 +6,8 @@
 
 知识链：`ParallelConfig` 六轴(TP/PP/PCP/DP/DCP/EP)→ 进程组初始化（九种 group，按 rank 布局）→ attention 层走 TP 切分 + allreduce 优先级链 → MoE 层走 EP（dispatch/combine 抽象 + all2all 后端族）→ Wide-EP 部署形态（`EP_SIZE` = TP×DP 自动计算）。
 
+配套交互页：[assets/parallelism-explorer.html](assets/parallelism-explorer.html)——六种部署形态（单机 TP8 / DP8+EP8 / PCP8，双机 TP8×PP2 / DP16+EP16 / PCP8×DCP8⊕DP8）× 权重 / KV Cache 视图切换，点 GPU 卡片看它与其他卡的异同（哪些是复制、哪些独有，PCP/DCP 形态附对比条联动高亮）；PCP/DCP 与 P/D 双机形态依据 [vLLM 博客（GLM-5.3 on 16×H200，2026-10-23）](https://vllm.ai/blog/2026-10-23-glm53-part2-pcp-dcp-hisparse)，性能数字为厂商口径。
+
 ## 一、nano 已学形态（回顾）
 
 先修课第 8 课你看过的 nano TP（`nanovllm/engine/model_runner.py`）：
