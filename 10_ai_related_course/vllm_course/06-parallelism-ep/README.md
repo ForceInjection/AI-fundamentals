@@ -44,7 +44,7 @@ attention 与稠密层走经典 TP 切分：`ColumnParallelLinear`（列切，`l
 
 ### 环节 4:EP——专家怎么切
 
-MoE 层的并行判定在 `FusedMoEParallelConfig`（`fused_moe/config.py:1067`）：`use_ep = (DP×PCP×TP > 1) and enable_expert_parallel`（`:1260-1264`）；**开 EP 后专家层的 `tp_size` 置 1**——每只专家整只放在一张卡上，无张量切分（`:1292-1296`）。专家放置：`determine_expert_placement_strategy`（`expert_map_manager.py:116`，默认 `linear` 连续分段；`round_robin` 需显式 `--expert-placement-strategy round_robin`，且仅 grouped-expert 模型 + deepep_ll/nixl_ep 后端时保留，其余情况回退 `linear`，`:123-141`）；EPLB 动态重平衡在 `vllm/distributed/eplb/`。
+MoE 层的并行判定在 `FusedMoEParallelConfig`（`fused_moe/config.py:1067`）：`use_ep = (DP×PCP×TP > 1) and enable_expert_parallel`（`:1260-1264`）；**开 EP 后专家层的 `tp_size` 置 1**——每只专家整只放在一张卡上，无张量切分（`:1292-1296`）。专家放置：`determine_expert_placement_strategy`（`expert_map_manager.py:116`，默认 `linear` 连续分段；`round_robin` 需显式 `--expert-placement-strategy round_robin`，且仅 grouped-expert 模型 + deepep_ll/nixl_ep 后端时保留，其余情况回退 `linear`，`:123-149`）；EPLB 动态重平衡在 `vllm/distributed/eplb/`。
 
 token 的往返走 **dispatch/combine 抽象**：接口 `FusedMoEPrepareAndFinalize`（`modular_kernel.py:241`），后端实现族在 `fused_moe/prepare_finalize/`（`deepep_ht` / `deepep_ll` / `deepep_v2` / `flashinfer_nvlink_one_sided`/two_sided / moonep / mori / `nixl_ep` / passthrough / batched 等），通信实体是 EP 组上的 all2all manager（`device_communicators/all2all.py`：AgRs 拼装版 / DeepEP HT / DeepEP LL）。deepep 的触发条件（`fused_moe/config.py:1094-1103`）：`use_ep` **且** DP（或 PCP/SP）>1 **且** `all2all_backend=="deepep_*"`。
 

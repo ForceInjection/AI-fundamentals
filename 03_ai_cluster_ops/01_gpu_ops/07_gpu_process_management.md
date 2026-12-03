@@ -25,7 +25,7 @@ nvidia-smi --query-gpu=index,name,compute_mode --format=csv
 | **Default**           | 多个进程可以在同一 GPU 上同时运行 CUDA 代码           | 共享集群、开发环境           |
 | **EXCLUSIVE_PROCESS** | 同一时刻只有一个进程的 CUDA context 能在该 GPU 上存在 | 专机专用训练、性能 benchmark |
 | **PROHIBITED**        | 该 GPU 禁止任何 CUDA 程序使用                         | 预留 GPU（如留给 MIG 实验）  |
-| **EXCLUSIVE_THREAD**  | 已废弃，同 EXCLUSIVE_PROCESS                          | —                            |
+| **EXCLUSIVE_THREAD**  | 已废弃：新驱动收到 `-c 1` 仅告警不生效，独占需求改用 EXCLUSIVE_PROCESS | —                            |
 
 ```bash
 # 设置 GPU 3 为独占模式（需要 root）

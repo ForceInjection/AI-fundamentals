@@ -87,7 +87,7 @@
 - **上稿**（`fused_moe/config.py:1067-1296`）：
   - `use_ep = (DP×PCP×TP>1) and enable_expert_parallel`（`:1260-1264`）
   - **开 EP 后专家层 `tp_size` 置 1**（`:1292-1296`）——每只专家整只在一张卡，无张量切分
-  - 放置：`determine_expert_map`（linear / `round_robin`；`deepep_ll`/nixl 强制轮转，`:137-139`）；EPLB 动态重平衡（`vllm/distributed/eplb/`）
+  - 放置：`determine_expert_placement_strategy`（默认 `linear` 连续分段；`round_robin` 需显式配置，仅 grouped-expert 模型 + deepep_ll/nixl_ep 后端保留，否则回退 linear，`:116-149`）；EPLB 动态重平衡（`vllm/distributed/eplb/`）
 - **口播**：「TP 切专家是切每只专家的宽度；EP 切专家是分专家的只数」——两种粒度，EP 走了后者
 
 ### 第 13 页：环节⑤ dispatch/combine 抽象
