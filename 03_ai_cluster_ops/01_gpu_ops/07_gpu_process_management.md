@@ -29,7 +29,7 @@ nvidia-smi --query-gpu=index,name,compute_mode --format=csv
 
 ```bash
 # 设置 GPU 3 为独占模式（需要 root）
-nvidia-smi -i 3 -c 1    # 1=EXCLUSIVE_PROCESS
+nvidia-smi -i 3 -c 3    # 3=EXCLUSIVE_PROCESS (或直接 -c EXCLUSIVE_PROCESS)
 
 # 恢复默认可共享
 nvidia-smi -i 3 -c 0    # 0=Default
@@ -253,12 +253,12 @@ torch.cuda.empty_cache()        # 再释放 CUDA 侧缓存
 
 ## 7. 常见问题与排查
 
-| 问题                   | 现象                                      | 排查                                             | 解决                                                                 |
-| ---------------------- | ----------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- |
-| 显存泄漏               | `nvidia-smi` 显示显存占用但无进程         | `fuser -v /dev/nvidia*` 找僵尸 PID               | `kill -9 <PID>` 或重启 persistenced                                  |
-| 多用户冲突             | 两个训练任务 OOM                          | `nvidia-smi --query-compute-apps` 看是否同一 GPU | 设置 EXCLUSIVE_PROCESS 或用 `CUDA_VISIBLE_DEVICES`                   |
-| 跨 NUMA 延迟高         | H2D 带宽远低于预期 (~15 GB/s vs ~28 GB/s) | `numactl --hardware` 看 GPU 和 CPU 的 NUMA 归属  | `taskset` 绑定 CPU 到对应 NUMA node                                  |
-| CUDA out of memory     | 训练中途 OOM                              | `nvidia-smi` 看剩余显存                          | 减小 batch size / 启用 gradient checkpointing                        |
+| 问题                   | 现象                                      | 排查                                             | 解决                                                         |
+| ---------------------- | ----------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| 显存泄漏               | `nvidia-smi` 显示显存占用但无进程         | `fuser -v /dev/nvidia*` 找僵尸 PID               | `kill -9 <PID>` ；若仍未释放则 `nvidia-smi -i <ID> -r`（需无应用占用）或重启 |
+| 多用户冲突             | 两个训练任务 OOM                          | `nvidia-smi --query-compute-apps` 看是否同一 GPU | 设置 EXCLUSIVE_PROCESS 或用 `CUDA_VISIBLE_DEVICES`           |
+| 跨 NUMA 延迟高         | H2D 带宽远低于预期 (~15 GB/s vs ~28 GB/s) | `numactl --hardware` 看 GPU 和 CPU 的 NUMA 归属  | `taskset` 绑定 CPU 到对应 NUMA node                          |
+| CUDA out of memory     | 训练中途 OOM                              | `nvidia-smi` 看剩余显存                          | 减小 batch size / 启用 gradient checkpointing                |
 | GPU 3 (130 MiB) 不是 0 | CUDA context 未完全释放                   | `nvidia-smi` 无活跃进程但 `memory.used > 0`      | 等待自动回收；未释放则 `nvidia-smi -i <ID> -r`（需无应用占用）或重启 |
 
 ---
