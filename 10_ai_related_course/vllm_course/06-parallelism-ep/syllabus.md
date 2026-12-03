@@ -11,7 +11,7 @@
 
 ## 教学目标
 
-- **知识目标**：写出 `world_size = TP×PP×PCP`（不含 DP/EP）与 EP 组 = DP×PCP×TP；说出 EP 的三个反直觉点（专家整只放卡、纯 TP-EP 无 all2all、PP 不参与）；认识 all2all 后端族。
+- **知识目标**：写出 `world_size = TP×PP×PCP`（不含 DP/EP）与 EP 组 = DP×PCP×TP；说出 EP 的三个反直觉点（专家完整放卡、纯 TP-EP 无 all2all、PP 不参与）；认识 all2all 后端族。
 - **能力目标**：给定卡数与模型形态(MoE/dense)，选 TP/DP/EP 组合并写出部署命令；读懂 `init` 日志的九种 group 分配；识别 V0 时代的并行失效说法。
 - **素养目标**：部署文档(docs/serving)与代码的互相核对习惯（文档示例 → config 字段 → 实现落点）。
 
@@ -48,7 +48,7 @@
 ## 重点与难点
 
 - **重点**：三个公式（`world_size` / EP 组 / `EP_SIZE`）；EP 三个反直觉点；all2all 后端族与触发条件。
-- **难点**：EP 组 rank 布局（DP×PCP×TP,PP 不参与）；「EP 时专家层 tp=1」的含义（整只专家）；DP 与 EP 共享同一批 rank 但维度不同。
+- **难点**：EP 组 rank 布局（DP×PCP×TP,PP 不参与）；「EP 时专家层 tp=1」的含义（完整专家）；DP 与 EP 共享同一批 rank 但维度不同。
 - **易错点**：写 `world_size = TP×PP×DP×EP`；以为多机默认 Ray；以为纯 TP-EP 走 all2all；去找 `vllm/distributed/ep/` 目录（不存在）。
 
 ## 参考材料

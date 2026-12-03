@@ -5,7 +5,7 @@
 - **总页数**：约 23 页
 - **演讲时长**：120 分钟（nano 回顾 10 min + 轴全景 15 min + 现状走读 55 min + 实验 35 min + 答疑 10 min）
 - **核心视觉**：六轴全景图（本讲锚点，第 4 页）；EP 组 rank 布局图（第 10 页，DP×PCP×TP,PP 不参与）；部署台阶图（第 15 页，单机 EP → 2 机 Wide-EP）；八条失效对照表（第 18 页）
-- **教学策略**：从 nano「TP 之外什么都没有」切入；轴全景先立公式再讲语义；EP 部分用「三个反直觉」组织（整只专家/无 all2all/PP 不参与）；部署用台阶图（单卡 → 单机 TP → 单机 EP → 2 机 Wide-EP）
+- **教学策略**：从 nano「TP 之外什么都没有」切入；轴全景先立公式再讲语义；EP 部分用「三个反直觉」组织（专家完整放卡/无 all2all/PP 不参与）；部署用台阶图（单卡 → 单机 TP → 单机 EP → 2 机 Wide-EP）
 - **配色**：nano 橙色系、六轴图蓝色系（每轴一色）、EP 通信绿色系、失效表红色系
 - **边界**：NCCL/custom allreduce kernel 实现一行带过；MoE 路由数学不展开；PD 分离只点名（第 9 讲）
 
@@ -82,13 +82,13 @@
 - **一张图**：RowParallelLinear.forward → `all_reduce` → 后端优先级链（`cuda_communicator.py:389-455`）：symm-mem → quick AR → flashinfer PCIe → flashinfer NVLink → aiter → custom AR → pynccl
 - **上稿**：ColumnParallel（`:447`，`all_gather` `:639`）与 RowParallel（`:1722`）的经典分工；custom AR 系只对 TP 组启用（`:59-65`）；DBO overlap（`:762-772`）
 
-### 第 12 页：环节④ EP 判定：专家整只放卡
+### 第 12 页：环节④ EP 判定：专家完整放卡
 
 - **上稿**（`fused_moe/config.py:1067-1296`）：
   - `use_ep = (DP×PCP×TP>1) and enable_expert_parallel`（`:1260-1264`）
-  - **开 EP 后专家层 `tp_size` 置 1**（`:1292-1296`）——每只专家整只在一张卡，无张量切分
+  - **开 EP 后专家层 `tp_size` 置 1**（`:1292-1296`）——每个专家完整放在一张卡，无张量切分
   - 放置：`determine_expert_placement_strategy`（默认 `linear` 连续分段；`round_robin` 需显式配置，仅 grouped-expert 模型 + deepep_ll/nixl_ep 后端保留，否则回退 linear，`:116-149`）；EPLB 动态重平衡（`vllm/distributed/eplb/`）
-- **口播**：「TP 切专家是切每只专家的宽度；EP 切专家是分专家的只数」——两种粒度，EP 走了后者
+- **口播**：「TP 切专家是切每个专家的宽度；EP 切专家是按个数把专家放到卡上」——两种粒度，EP 走了后者
 
 ### 第 13 页：环节⑤ dispatch/combine 抽象
 

@@ -6,6 +6,8 @@
 
 知识链：`vllm serve` 暴露运维端点(/health /metrics /version /load)→ Prometheus 双出口（Logging/Prometheus，`StatLoggerManager` 总管）→ `vllm bench` 注入负载取百分位 → DP 故障走显式恢复协议（`EngineCoreSentinel` + orchestrator）→ 上层三件套（production-stack 部署栈 / AIBrix 控制面 / llm-d 分布式框架）按需选层。
 
+学生版图文教材：[lecture-10-walkthrough.md](lecture-10-walkthrough.md)——课件 22 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾）
 
 nano 的「运维」就是 `bench.py` 一个单机吞吐脚本：没有 server（先修课 API 是离线 `LLM.generate`）、没有 metrics、没有健康检查、没有故障恢复。生产版的前九讲机制——调度、KV 管理、投机、量化、offload——每一个都需要对应的「可观测面」与「故障面」。本讲把它们收拢。

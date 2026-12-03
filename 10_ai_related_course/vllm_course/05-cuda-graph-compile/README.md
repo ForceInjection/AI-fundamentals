@@ -6,6 +6,8 @@
 
 知识链：启动 warmup → `compile_or_warm_up_model`（compile 先行）→ `capture_model` 按两族尺寸网格捕图（decode 请求族 / prefill token 族）→ 每步 `dispatch_cg_and_sync_dp` 把 batch 落桶到「最小能容纳的图」或 eager → replay;attention 被 `splitting_ops` 摘在图外，piecewise 编译与 piecewise 图共享同一套切分。
 
+学生版图文教材：[lecture-5-walkthrough.md](lecture-5-walkthrough.md)——课件 23 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾）
 
 先修课第 8 课你走过的 `capture_cudagraph()`（`nanovllm/engine/model_runner.py:239-274`）与 `run_model`（`:212-229`）：

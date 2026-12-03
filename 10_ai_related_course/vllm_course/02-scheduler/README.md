@@ -6,6 +6,8 @@
 
 知识链：请求进入带策略的等待队列 → `schedule()` 先遍历 `running` 再放行 `waiting` → 双预算(`token_budget` / `input_budget`)控制每步规模 → chunked prefill 把长 prompt 切块 → prefill 与 decode 混进同一个 `SchedulerOutput` → 显存不足时抢占（只有 recompute）→ 被抢占者插队 waiting 队首 → async scheduling 把调度工作与上一步 GPU 执行重叠。
 
+学生版图文教材：[lecture-2-walkthrough.md](lecture-2-walkthrough.md)——课件 24 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾）
 
 先修课第 3 课你在 nano-vllm 里走过、甚至亲手改过这套调度器：

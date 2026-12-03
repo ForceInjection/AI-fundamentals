@@ -6,6 +6,8 @@
 
 知识链：请求 → `KVCacheManager.allocate_slots` → Coordinator（按组数三选一）→ SingleTypeKVCacheManager（按注意力类型）→ BlockPool（全引擎唯一(HiSparse 的辅助池 `v1/hisparse/block_pool.py` 为特性内例外)块池 + LRU 链）→ 命中查找按 `(hash, group)` 联合键 → 分页思想活在 `block_table` 里，kernel 本体已退役，读取交给各 attention 后端的原生 page-table API。
 
+学生版图文教材：[lecture-3-walkthrough.md](lecture-3-walkthrough.md)——课件 23 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾）
 
 先修课第 4 课你走过的单一 `BlockManager`（`nanovllm/engine/block_manager.py`）：

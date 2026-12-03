@@ -6,6 +6,8 @@
 
 知识链：`--speculative-config`(method + `num_speculative_tokens`、`subfolder`(checkpoint 子目录,新))→ `init_speculator` 实例化 Speculator → 每步 `speculator.propose` 产 K 个 draft → 下一步 target 前向按 1+K 展开 → 采样即验证(RejectionSampler)→ 拒绝则回滚 → accept length 指标全程记账。
 
+学生版图文教材：[lecture-7-walkthrough.md](lecture-7-walkthrough.md)——课件 22 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾——本讲是反向的）
 
 先修课明确标注：nano-vllm **完全不涉及**投机解码。它的世界是第 1 课那个 while 循环：每 step 一次前向、一个 token。这不是疏忽——投机解码需要草稿来源、KV 预留、验证回滚三套基础设施，任何一套都足以让 1,400 行的教学实现翻倍。

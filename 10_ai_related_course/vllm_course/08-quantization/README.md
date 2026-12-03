@@ -6,6 +6,8 @@
 
 知识链：HF checkpoint 的 `quantization_config` → `_verify_quantization` 的 overrides 优先级表（`config/model.py:1468-1625`）→ `get_quantization_config`（`quantization/__init__.py:94-176`）→ `resolve_quant_method`（在线/离线合成，`base_config.py:311-436`）→ 按层类型 `get_quant_method`（Linear / RoutedExperts / Attention 三种）→ `create_weights` 时选 kernel（`kernels/linear` 注册表）→ `process_weights_after_loading` → `apply`。
 
+学生版图文教材：[lecture-8-walkthrough.md](lecture-8-walkthrough.md)——课件 22 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾——本讲反向）
 
 nano 只有裸 BF16：权重怎么存就怎么加载，一次乘法一次反量化都不需要。没有量化路径、没有 kernel 路由、没有 KV 量化。生产版的三个新问题：checkpoint 的量化格式怎么认？每种格式在不同硬件上用哪个 kernel？运行中还能不能把 BF16 权重量化掉（在线量化）？

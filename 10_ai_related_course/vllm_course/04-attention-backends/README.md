@@ -6,6 +6,8 @@
 
 知识链：`Attention` 层 `__init__` → `selector.get_attn_backend`（`selector.py:111`）→ `platform.get_attn_backend_cls`（`cuda.py:462`）→ arch×算力优先级列表（`cuda.py:82-179`）→ `validate_configuration` 统一过滤（`backend.py:296-389`，收集每个被拒后端的理由）→ 取优先级最小者 → registry 按 qualname 拿类。执行期：`GPUModelRunner` 构建 `CommonAttentionMetadata` → `set_forward_context` → `Attention.forward` → `impl.forward`。
 
+学生版图文教材：[lecture-4-walkthrough.md](lecture-4-walkthrough.md)——课件 22 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾）
 
 先修课第 7 课你看过的 nano「后端选择」（`nanovllm/layers/attention.py`）：

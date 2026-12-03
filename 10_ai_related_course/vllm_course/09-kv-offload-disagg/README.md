@@ -6,6 +6,8 @@
 
 知识链：`--kv-offloading-size` / `--kv-transfer-config` → KVConnector（SCHEDULER/WORKER 两角色）→ 两条并行实现：`OffloadingConnector`（决策在 connector 侧 `OffloadingManager`，搬运在 `OffloadingWorker`，后端 CPU/Tiering）+ `SimpleCPUOffloadConnector`（完全独立的平行实现）→ 跨实例传输走 NIXL/Mooncake/LMCache 连接器 → disagg prefill = `kv_producer` + `kv_consumer` 两实例配对。
 
+学生版图文教材：[lecture-9-walkthrough.md](lecture-9-walkthrough.md)——课件 23 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾）
 
 你 fork 里亲手写的 `kv_swap.py`（`nanovllm/engine/kv_swap.py`）与设计文档（`docs/design/kv-offload.md`）：

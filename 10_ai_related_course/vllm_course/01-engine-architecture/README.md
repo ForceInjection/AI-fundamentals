@@ -6,6 +6,8 @@
 
 知识链：OpenAI 请求 → `AsyncLLM`（API 层进程）→ ZMQ(ROUTER/DEALER + PULL/PUSH)→ `EngineCore`（核心进程：调度 + KV 状态）→ Executor → 共享内存 MessageQueue → `Worker`（GPU 进程：Model Runner 执行）→ 采样 → 输出原路流回。
 
+学生版图文教材：[lecture-1-walkthrough.md](lecture-1-walkthrough.md)——课件 22 页逐页截图精讲（学生自学 / 复习视角，每页附掌握要点自测清单），逐页截图在 [assets/ppt/](assets/ppt/)。
+
 ## 一、nano 已学形态（回顾）
 
 先修课第 1 课你已经沿 `LLM.generate` 走完了 nano-vllm 的全部执行路径，因为它的所有环节在**同一个进程**里：

@@ -179,7 +179,7 @@ const SCHEMES = {
     deploy: 1, name: 'TP8 · 张量并行基线', official: false,
     cmd: 'vllm serve <model> --tensor-parallel-size 8',
     gpus: 8, nodes: 1,
-    weights: 'attention 与稠密层按 TP 列切 / 行切，每卡持 1/8。EP 关闭时 MoE 专家层也走 TP：每只专家被切成 1/8，8 张卡各持全部 32 只专家的 1/8 切片。',
+    weights: 'attention 与稠密层按 TP 列切 / 行切，每卡持 1/8。EP 关闭时 MoE 专家层也走 TP：每个专家被切成 1/8，8 张卡各持全部 32 个专家的 1/8 切片。',
     kv: 'KV 按 attention head 切，每卡持自己那份 head 的 KV。DeepSeek/GLM 的 MLA 其 latent KV 为所有 head 共享（等效 1 个 latent），无法按 query head 数切分，8 卡各自全量复制一份（好在 MLA 的 KV 本身小）。',
     comm: '每层两次 all-reduce：发生在 attention out-proj 与 MLP down-proj 的行切输出处（列切分片直接交给行切层，中间不 all-gather；开 sequence parallel 时变为 reduce-scatter + all-gather 组合），全部在 NVLink 域内。反直觉：此时即使开 EP，token 已在 TP 组冗余，不产生 all2all。',
     pros: ['稠密模型与推理的通用基线','实现最简单，通信都在单机 NVLink'],
@@ -187,12 +187,12 @@ const SCHEMES = {
     card: (g, v) => {
       const segs = [];
       if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn / 稠密权重</div>列切 + 行切，各持 1/8</div>`);
-      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（TP 切片）</div>32 只 × 各 1/8${chips([0, 8, 16, 24].map(i => `E${(g + i) % 32} ⅛`), 'slice')}…</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（TP 切片）</div>32 个 × 各 1/8${chips([0, 8, 16, 24].map(i => `E${(g + i) % 32} ⅛`), 'slice')}…</div>`);
       if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（head 切）</div>自己 heads 的 KV${kvBlocks(8)}<span style="color:var(--sub)">MLA：latent KV 全 head 共享 → 全卡复制</span></div>`);
       return segs.join('');
     },
-    same: g => '8 张卡完全同构：都持全部 32 只专家的 1/8 切片、各自 heads 的 KV，每层在 attention / MLP 的行切输出处各一次 all-reduce。',
-    uniq: g => '与其他卡只有切片编号错开的差别。TP 切分没有「整只」概念：没有任何一块完整权重落在这张卡上，也正因此纯 TP8 开 EP 不产生 all2all——token 在 8 张卡上本来就冗余。',
+    same: g => '8 张卡完全同构：都持全部 32 个专家的 1/8 切片、各自 heads 的 KV，每层在 attention / MLP 的行切输出处各一次 all-reduce。',
+    uniq: g => '与其他卡只有切片编号错开的差别。TP 切分没有「完整专家」概念：没有任何一块完整权重落在这张卡上，也正因此纯 TP8 开 EP 不产生 all2all——token 在 8 张卡上本来就冗余。',
     arrows: [['ring', 0, 8, 'all-reduce ×2/层（attention / MLP 输出处，NVLink 域内）']],
   },
 
@@ -200,20 +200,20 @@ const SCHEMES = {
     deploy: 1, name: 'DP8 + EP8 · DeepSeek 单机官方形态', official: true,
     cmd: 'vllm serve <model> \\\n  --tensor-parallel-size 1 --data-parallel-size 8 \\\n  --enable-expert-parallel',
     gpus: 8, nodes: 1,
-    weights: 'attention 层 DP 复制：每卡持完整 attention 权重（TP=1），8 张卡是 8 个独立 DP 副本。专家层走 EP：每只专家整只放在一张卡上（无张量切分），默认 linear 连续放置（32 只 → 每卡连续 4 只）；round-robin 需显式配置 <code>--expert-placement-strategy round_robin</code>，是否生效还受 expert group 数、冗余专家 / EPLB 与 all-to-all 后端支持条件限制，不满足时回退 linear。EPLB 可再加冗余专家做负载均衡。',
+    weights: 'attention 层 DP 复制：每卡持完整 attention 权重（TP=1），8 张卡是 8 个独立 DP 副本。专家层走 EP：每个专家完整放在一张卡上（无张量切分），默认 linear 连续放置（32 个 → 每卡连续 4 个）；round-robin 需显式配置 <code>--expert-placement-strategy round_robin</code>，是否生效还受 expert group 数、冗余专家 / EPLB 与 all-to-all 后端支持条件限制，不满足时回退 linear。EPLB 可再加冗余专家做负载均衡。',
     kv: 'DP 的红利：每 DP 副本独立 KV cache、独立 batch，每张卡只装自己那批请求的全量 KV。KV 不跨卡、不切分。',
     comm: 'attention 无通信（各 rank 独立前向，每隔 dp_sync_interval（默认 16 步）做一次 gloo CPU allreduce，空闲 rank 跑 dummy run 填充）；MoE 层在 EP 组（= DP×PCP×TP = 8）上做 all2all dispatch / combine，在单机 NVLink 域内。DP&gt;1 才有 all2all，纯 TP-EP 没有。',
-    pros: ['attention 权重复制换来自由的独立 KV（KV 不切碎）','专家整只放置，无切片碎片','单机 NVLink 域内 all2all，延迟低'],
+    pros: ['attention 权重复制换来自由的独立 KV（KV 不切碎）','专家完整放置，无切片碎片','单机 NVLink 域内 all2all，延迟低'],
     cons: ['attention 权重复制 8 份，吃显存','跨 DP 前向要对齐（空闲 rank 跑 dummy run）'],
     card: (g, v) => {
       const segs = [];
       if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn 权重（DP 复制）</div>完整权重 ×8 副本之一</div>`);
-      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（整只，linear 连续放置）</div>4 只/卡${chips([0, 1, 2, 3].map(i => `E${g * 4 + i}`))}</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（完整放置，linear 连续）</div>4 个/卡${chips([0, 1, 2, 3].map(i => `E${g * 4 + i}`))}</div>`);
       if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（独立）</div>本卡 batch 的全量 KV，不跨卡${kvBlocks(12)}</div>`);
       return segs.join('');
     },
     same: g => 'attention 权重是 8 份完整复制之一；KV cache 结构同构（各自装自己副本的 batch）。',
-    uniq: g => `整只专家 E${g*4}–E${g*4+3} 全局只有这一份——其余 7 张卡路由到这四只专家的 token，都要经 all2all 送到这张卡算。本副本 batch 的 KV 也只存在这里。`,
+    uniq: g => `完整专家 E${g*4}–E${g*4+3} 全局只有这一份——其余 7 张卡路由到这四个专家的 token，都要经 all2all 送到这张卡算。本副本 batch 的 KV 也只存在这里。`,
     arrows: [['a2a', 0, 8, 'all2all dispatch / combine（MoE 层，NVLink 域内）']],
   },
 
@@ -221,7 +221,7 @@ const SCHEMES = {
     deploy: 1, name: 'PCP8 · 长上下文 prefill（GLM-5.3）', official: false, blog: true,
     cmd: '# prefill 引擎侧（与 DCP/EP 组合见双机页）\n--prefill-context-parallel-size 8 \\\n--enable-expert-parallel',
     gpus: 8, nodes: 1,
-    weights: 'attention 权重每卡整份复制：每张卡都要算自己那 1/8 prompt 的 query，且用全部 64 个 head。MoE 专家仍走 EP8 整只放置。',
+    weights: 'attention 权重每卡整份复制：每张卡都要算自己那 1/8 prompt 的 query，且用全部 64 个 head。MoE 专家仍走 EP8 完整放置。',
     kv: '关键代价：每层做完后新 KV 被 all-gather，每张卡最终持有全量 KV（复制）。这正是 PCP 要与 DCP 组合的原因：复制的 KV，而不是计算，限制了上下文长度。indexer 不再复制，每卡只对自己那 1/8 token 建索引，二次方代价切到 1/8。',
     comm: '每层一次 KV all-gather，成本随上下文增长（博客实测：配 DCP8 后每步 +6% @64K 上下文，+15% @248K，这是把 KV 池扩大 8 倍的价格）。',
     pros: ['长 prompt 的 prefill 提速：sparse MLA 算术强度 26 → 191 FLOPs/Byte（厂商口径）','indexer 二次方成本 ÷8：TP8 下 32K token 就反超 sparse MLA，PCP8 推迟到 256K'],
@@ -229,11 +229,11 @@ const SCHEMES = {
     card: (g, v) => {
       const segs = [];
       if (v !== 'k') segs.push(`<div class="seg pcp"><div class="t">Attn 权重（复制）</div>整份；queries = prompt 的 1/8（V 形），全 64 heads</div>`);
-      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（EP8 整只，linear 放置）</div>${chips([0, 1, 2, 3].map(i => `E${g * 4 + i}`))}</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（EP8 完整放置，linear）</div>${chips([0, 1, 2, 3].map(i => `E${g * 4 + i}`))}</div>`);
       if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（每层 all-gather → 复制）</div>每卡持全量上下文 KV${kvBlocks(14)}<span style="color:var(--warn)">复制状态 → 叠加 DCP8 后持久 KV 切到 1/8（见双机 P/D 页）</span></div>`);
       return segs.join('');
     },
-    same: g => 'attention 权重整份复制；每层 all-gather 后 KV 也全量复制（要靠 DCP 切）；专家 EP8 每卡整只。',
+    same: g => 'attention 权重整份复制；每层 all-gather 后 KV 也全量复制（要靠 DCP 切）；专家 EP8 每卡完整放置。',
     uniq: g => `prompt 第 ${g} 块与第 ${15-g} 块的 query 只在这张卡上算（V 形配对、全 64 heads，头尾搭配让负载与任何卡相同）；indexer 只对自己这 1/8 token 建索引——TP8 下 indexer 每卡重复算全量，这里不用。`,
     arrows: [['ring', 0, 8, '每层 KV all-gather（成本随上下文涨）']],
   },
@@ -266,7 +266,7 @@ const SCHEMES = {
     deploy: 2, name: 'DP16 + EP16 · Wide-EP（DeepSeek 双机官方）', official: true,
     cmd: '# 关键 flags 片段（省略 DP 地址 / RPC 端口等）\n# Node 0\nvllm serve <model> \\\n  --all2all-backend deepep_low_latency \\\n  --data-parallel-size 16 --data-parallel-size-local 8 \\\n  --enable-expert-parallel \\\n  --api-server-count=8\n\n# Node 1（追加）\n  --data-parallel-start-rank 8 --headless\n\n# 多节点 prefill 换 deepep_high_throughput',
     gpus: 16, nodes: 2,
-    weights: 'attention 层 DP 复制 ×16（TP=1，每卡一份完整 attention 权重）；专家层 EP16：每只专家整只放在 16 张卡之一（linear 默认放置 2 只/卡；round-robin 需显式配置，并受模型与后端支持条件限制），跨两台机器展开。EP_SIZE = TP×DP = 16 自动算出，不用手填。',
+    weights: 'attention 层 DP 复制 ×16（TP=1，每卡一份完整 attention 权重）；专家层 EP16：每个专家完整放在 16 张卡之一（linear 默认放置 2 个/卡；round-robin 需显式配置，并受模型与后端支持条件限制），跨两台机器展开。EP_SIZE = TP×DP = 16 自动算出，不用手填。',
     kv: '与单机 DP 形态同构：每 DP 副本独立 KV cache、独立 batch，每卡只装自己请求的全量 KV。KV 不跨机，跨机的只有专家 token。',
     comm: 'MoE 层 all2all dispatch / combine 跨节点：decode 用 deepep_low_latency（低延迟逐 token），多节点 prefill 换 deepep_high_throughput（吞吐批量）。PD 分离形态（prefill 用 HT、decode 用 LL、KV transfer）在第 9 讲展开。',
     pros: ['专家池扩大到 16 卡，MoE 容量翻倍','KV 不跨机，attention 完全独立','官方博客口径：DeepSeek @ 2.2k tok/s/H200 with Wide-EP（厂商口径）'],
@@ -275,12 +275,12 @@ const SCHEMES = {
       const node = g < 8 ? 0 : 1;
       const segs = [];
       if (v !== 'k') segs.push(`<div class="seg attn"><div class="t">Attn 权重（DP 复制）</div>完整权重 ×16 副本之一（node ${node}）</div>`);
-      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（整只，linear 放置）</div>2 只/卡${chips([0, 1].map(i => `E${g * 2 + i}`))}</div>`);
+      if (v !== 'k') segs.push(`<div class="seg exp"><div class="t">MoE 专家（完整放置，linear）</div>2 个/卡${chips([0, 1].map(i => `E${g * 2 + i}`))}</div>`);
       if (v !== 'w') segs.push(`<div class="seg kv"><div class="t">KV（独立）</div>本副本 batch 的全量 KV${kvBlocks(10)}</div>`);
       return segs.join('');
     },
     same: g => 'attention 权重是 16 份完整复制之一；KV 同构（本副本 batch 的全量 KV，不跨机）。',
-    uniq: g => `整只专家 E${g*2}、E${g*2+1} 在全 16 张卡中只有这一份（node ${g < 8 ? 0 : 1}）——另一台机器路由到这两只专家的 token，要走跨节点 all2all 过来。本副本 KV 也只存在这张卡。`,
+    uniq: g => `完整专家 E${g*2}、E${g*2+1} 在全 16 张卡中只有这一份（node ${g < 8 ? 0 : 1}）——另一台机器路由到这两个专家的 token，要走跨节点 all2all 过来。本副本 KV 也只存在这张卡。`,
     arrows: [['a2a', 0, 16, 'EP16 all2all：机内 NVLink + 跨机 RDMA/IB（并非所有 token 都跨机）']],
   },
 
@@ -288,7 +288,7 @@ const SCHEMES = {
     deploy: 2, name: 'PCP8×DCP8 ⊕ DP8 · GLM-5.3 P/D 双机', official: false, blog: true,
     cmd: '# Prefill 节点（PCP8 × DCP8 × EP8）\nvllm serve <model> \\\n  --prefill-context-parallel-size 8 \\\n  --decode-context-parallel-size 8 \\\n  --dcp-comm-backend ag_rs \\\n  --enable-expert-parallel \\\n  --attention-config \'{"sparse_mla_force_mqa":true}\'\n\n# Decode 节点：8 DP rank + EP8 + Hybrid HiSparse\n#（48 GiB host pool + 16 GiB offload / rank）；MTP3；NIXL 迁 KV',
     gpus: 16, nodes: 2,
-    weights: '两节点角色不同。<b>prefill 节点</b>（PCP8×DCP8×EP8）：attention 权重每卡整份（PCP 用全 64 heads），专家 EP8 整只。<b>decode 节点</b>（DP8×EP8）：每 rank 一份完整 attention 权重副本，配 Hybrid HiSparse（KV 大头放 host 内存）。',
+    weights: '两节点角色不同。<b>prefill 节点</b>（PCP8×DCP8×EP8）：attention 权重每卡整份（PCP 用全 64 heads），专家 EP8 完整放置。<b>decode 节点</b>（DP8×EP8）：每 rank 一份完整 attention 权重副本，配 Hybrid HiSparse（KV 大头放 host 内存）。',
     kv: '两节点 KV 策略不同。<b>prefill 节点 DCP 按 token 轮转切 KV</b>：每卡只存 1/8 token（1M 上下文 53.4 GiB → 6.7 GiB/卡），每层 all-gather 临时全量来算自己的 query，用完释放。<b>decode 节点每 rank 独立 KV + host 池</b>：并发上限由 host 内存而不是 HBM 决定。注：vLLM 通用 DCP 也可按 head 交错切 KV（上限 = tp_size / kv-head 数）；GLM-5.3 的 MLA 只有 1 个 latent head，按 head 切无从切起，走按 token 轮转。',
     comm: '节点内：prefill 每层 KV all-gather（DCP 的代价，博客实测 +6% @64K → +15% @248K）；decode 节点内 MoE 层另有 EP8 dispatch / combine all-to-all（NVLink 域内），attention 各 DP rank 独立计算。节点间：NIXL 把 prefill 算好的 KV 迁到 decode rank（要重排布局：token 轮转 → 整 KV），prefix 复用同时走 CPU offload。',
     pros: ['博客口径下 1M 上下文唯一跑通的测试配置','同吞吐下交互速度是 DP8 的 1.7–3.2×，TTFT 中位 1.5–5.2s → 0.8–0.9s（厂商口径）','c64 时 HiSparse decode 到 8,340 logical tok/s/GPU @ 29.6 tps/用户'],
@@ -308,7 +308,7 @@ const SCHEMES = {
       return segs.join('');
     },
     same: g => g < 8
-      ? 'prefill 节点（PCP8×DCP8×EP8）：attention 权重整份复制；专家 EP8 每卡整只；每层 all-gather 拿到临时全量 KV，用完释放。'
+      ? 'prefill 节点（PCP8×DCP8×EP8）：attention 权重整份复制；专家 EP8 每卡完整放置；每层 all-gather 拿到临时全量 KV，用完释放。'
       : 'decode 节点（DP8×EP8）：attention 权重是 8 份复制之一；专家 EP8 与 prefill 节点同构放置。',
     uniq: g => g < 8
       ? `第 ${g} + 第 ${15-g} 块的 query 只在这张卡算（V 形）；持久 KV 中第 ${g}, ${g+8}, ${g+16} … 个 token 的份额只存这张卡（DCP 轮转 ÷8）——这 1/8 是它独有的持久份额，算 query 时临时借全量。`
