@@ -142,6 +142,7 @@ Agent 领域的技术脉络仍在快速演化。本章保留了我们追踪的�
 汇集主流技术社区与咨询机构的深度调研报告，分析 Agent 工程化的现状、痛点与开发者生态演进。
 
 - [智能体工程现状](./reports/langchain-state-of-agent-engineering.md) - 解析 2024 年度 Agent 领域的最新技术趋势、主流框架占比与开发者核心诉求。
+- [DeepSeek《系统性风险管理政策摘要》精读](./reports/deepseek-systemic-risk-policy.md) - 开源权重渠道的无护栏评测、边际风险对标与 L1-L3 发布规则；失控风险明确列入自我改进，附政策原文 PDF。
 
 ### 4.2 学术前沿论文
 
