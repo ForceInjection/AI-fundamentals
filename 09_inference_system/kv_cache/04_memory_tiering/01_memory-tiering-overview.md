@@ -152,6 +152,7 @@ Strata 的起点是一组「搬运效率」的实测：8192 个 token 的 KV 从
 卸载与预取（把 KV 搬到 CPU/盘，并隐藏搬运延迟）：
 
 - [KV Offloading 架构对比](../01_concepts/07_offloading/01_kv_offloading.md) · [KV Cache 层级流水线并行](../01_concepts/07_offloading/02_layerwise_pipeline.md) · [KV Cache Prefetching：三层预取](../01_concepts/07_offloading/03_kv_cache_prefetching.md) · [稀疏注意力 × KV Cache Offloading：跨层联动必须回答的八个问题](../01_concepts/07_offloading/04_sparse_attention_driven_offloading_problems.md)
+- 模型侧对照篇（本仓）：[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与本系列的路线对照](../../minimax_m4/mflashkv-vs-tiering.md)——稀疏 + lookahead 把「读哪些」变成提前两层确定的计划，与本系列五条路线的第六条对照
 
 PD 分离与跨节点传输（搬运走出单机之后）：
 
