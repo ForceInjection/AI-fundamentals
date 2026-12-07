@@ -143,6 +143,7 @@ Agent 领域的技术脉络仍在快速演化。本章保留了我们追踪的�
 
 - [智能体工程现状](./reports/langchain-state-of-agent-engineering.md) - 解析 2024 年度 Agent 领域的最新技术趋势、主流框架占比与开发者核心诉求。
 - [DeepSeek《系统性风险管理政策摘要》精读](./reports/deepseek-systemic-risk-policy.md) - 开源权重渠道的无护栏评测、边际风险对标与 L1-L3 发布规则；失控风险明确列入自我改进，附政策原文 PDF。
+- [AI 发现的密码学弱点影响了什么](./reports/ai-crypto-event/ai-crypto-event.md) - 2026 年 11-12 月 AI 密码分析事件拆解：「银河级」格攻击为何打不中现实参数、256 位椭圆曲线的信心危机、CIRG 披露制度首单；结论按「未受影响/理论受影响/信心受影响/制度受影响」分层。15 份原文存档（其中 10 份一手）于 references/。
 
 ### 4.2 学术前沿论文
 
