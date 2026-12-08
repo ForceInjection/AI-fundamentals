@@ -26,7 +26,7 @@
 >
 > **循环深度**：模型优化的第三条轴出现——GLM-5.4 把基座中间 28 层改成共享权重跑两轮，750B 参数宣称 2-3T 级智能，配套门控渐进更新、KV 全局共享 + 滑窗独立、稀疏索引复用，把多一轮循环的显存、检索、输出三笔账压到接近零，输出长度反降 10–14%。详见 **[Loop Transformer:当「多想一轮」的边际成本趋近零——智谱 GLM-5.4 机制与成本拆解](model_optimization/loop-transformer-glm54.md)**（发布文与官方英文博客逐段核对，厂商口径逐条标注，权重开源前六条折扣清单）。
 >
-> **算力约束下的前沿**：MiniMax M4（2.74T 总参/66B 激活）为 HBM 受限的国产芯片反向定制——68 层注意力全用 MSA2 稀疏注意力（128 query 头共享 1 KV 头，块 16 选 128），MFlashKV 把 decode 路径 KV Cache 的一级存储搬到 SSD（两层提前选块 + 4 KiB 页对齐 + GPU 驱动异步 I/O），950DT 上 100 tps/用户跑到 1,589 tps/卡（厂商口径，GB300 对比数据来自 SemiAnalysis）。精读入口：**[MiniMax M4 技术报告精读](minimax_m4/minimax-m4-report.md)**（78 页 PDF 逐节核对，官方发布文与新智元实测的 13 条口径差异对照、折扣清单；[目录门户](minimax_m4/README.md)，权重未开源、PDF 已归档）。路线对照篇：**[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照](minimax_m4/mflashkv-vs-tiering.md)**（四个咬合点、第六条路线「计划暴露」、vLLM/SGLang 支持快照与移植路径推断）。
+> **算力约束下的前沿**：MiniMax M4（2.74T 总参/66B 激活）为 HBM 受限的国产芯片反向定制——68 层注意力全用 MSA2 稀疏注意力（128 query 头共享 1 KV 头，块 16 选 128），MFlashKV 把 decode 路径 KV Cache 的一级存储搬到 SSD（两层提前选块 + 4 KiB 页对齐 + GPU 驱动异步 I/O），950DT 上 100 tps/用户跑到 1,589 tps/卡（厂商口径，GB300 对比数据来自 SemiAnalysis）。精读入口：**[MiniMax M4 技术报告精读](minimax_m4/minimax-m4-report.md)**（78 页 PDF 逐节核对，官方发布文与新智元实测的 13 条口径差异对照、折扣清单；[目录门户](minimax_m4/README.md)，权重未开源、PDF 已归档）。路线对照篇：**[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照](minimax_m4/mflashkv-vs-tiering.md)**（四个咬合点、第六条路线「计划暴露」、vLLM/SGLang 支持快照与移植路径推断）。开源解析：**[MFlashKV 开源解析：把 GPU 驱动的 SSD I/O 引擎拆开看](minimax_m4/mflashkv-open-source.md)**（2026-12-06 开源，I/O 引擎单层 MIT；公告表述逐句核对、论文三观察四对策、CUDA/昇腾代码走读；MSA2 索引器与规划器未开源，复现吞吐需补模型侧并续训）。论文解读篇：**[MFlashKV 论文解读](minimax_m4/mflashkv-paper.md)**（论文文本层全文通读、逐数核对：companion paper 定位与 NVIDIA/昇腾两套硬件生态分界、三观察四对策、评估全表复核、模型质量代价与论文自报边界）。。
 
 ---
 
