@@ -1,6 +1,6 @@
 # PromptPeek（NDSS '25）精读报告 ——《I Know What You Asked: Prompt Leakage via KV-Cache Sharing in Multi-Tenant LLM Serving》
 
-> 来源：论文正文核对自官方 NDSS PDF（15 页，letter 版式；本仓存本为 `references/papers/i-know-what-you-asked-ndss25.pdf`，原始下载于 https://www.ndss-symposium.org/wp-content/uploads/2025-1772-paper.pdf）。页码约定：「p.X」一律指官方论文印刷页 1–15（p.1 为标题页无页码，pp.2–15 页脚有页码，PDF 页号与印刷页号一致，已逐页核对；正文含结论 pp.1–14，参考文献与附录 A–B 同占 pp.14–15）。核对方式：全文 pdftotext 抽取逐条对照 + 表格与图 300–400 dpi 渲染逐标签核对；推断/点评标「精读员注」，未核实写「未核实」。
+> 来源：论文正文核对自官方 NDSS PDF（15 页，letter 版式；仓内存本为 `references/papers/i-know-what-you-asked-ndss25.pdf`，原始下载于 https://www.ndss-symposium.org/wp-content/uploads/2025-1772-paper.pdf）。页码约定：「p.X」一律指官方论文印刷页 1–15（p.1 为标题页无页码，pp.2–15 页脚有页码，PDF 页号与印刷页号一致，已逐页核对；正文含结论 pp.1–14，参考文献与附录 A–B 同占 pp.14–15）。核对方式：全文 pdftotext 抽取逐条对照 + 表格与图 300–400 dpi 渲染逐标签核对；推断/点评标「本文注」，未核实写「未核实」。
 
 ## 一、速览
 
@@ -80,7 +80,7 @@
 | 成本实验参数                | 候选批 = 1；单用户；逐条打全数据集                                                                             | 最保守成本配置                                                | p.10               |
 | 数据集规模                  | ultrachat 77,444；PromptBase 180（18 类 × 10）；awesome-chatgpt-prompts 153；alpaca-gpt4 1,000                 | Table I                                                       | p.8                |
 | GQA 结果                    | Llama3-8B-GQA（8 个 KV head）：153/153 全部完全复原，SR = RR = 100%                                            | role 数据集，Table III                                        | p.12               |
-| GQA 成本对照                | 请求/token 306 / 148 / 35 vs Llama2-13B role 行 126 / 68 / 21                                                  | 论文未解释成本上升（精读员注）                                | p.11–12            |
+| GQA 成本对照                | 请求/token 306 / 148 / 35 vs Llama2-13B role 行 126 / 68 / 21                                                  | 论文未解释成本上升（本文注）                                | p.11–12            |
 | 缓解建议                    | LPM 至少多匹配 M=2 / 3 / 4 token 才优先；rare tokens 混淆                                                      | 未实现、未实测，"leave ... to future work"                    | pp.12–13           |
 | 论文内部不一致              | Table II cloze-模板行 102 + 78 + 10 = 190 ≠ PromptBase 180                                                     | 400 dpi 渲染逐格复核确认 102/78/10                            | p.11               |
 
@@ -115,9 +115,9 @@
 3. **模型形态单一。** 主实验是"多用户共享同一模型"；附录 A 列出另两种形态（不同用户不同微调模型、完全不同模型），只指出 S-LoRA/Punica 式基座共享也可能有风险，未展开（pp.14–15）。
 4. **定向攻击需要背景知识。** 普通攻击者难以区分个体；知道目标（如同事）用特定模板时可行（p.13）。
 5. **防御只给方向、未实现。** M-token LPM 与 rare tokens 都 "leave this exploration to future work"（p.13、p.12）。
-6. **条件 3 的隐式前提**："unrestricted dispatching capabilities"——真实服务的限流/配额如何影响攻击，论文未讨论（精读员注归入此处）。
+6. **条件 3 的隐式前提**："unrestricted dispatching capabilities"——真实服务的限流/配额如何影响攻击，论文未讨论（本文注归入此处）。
 
-**精读员注（疑点与空白）：**
+**本文注（疑点与空白）：**
 
 1. **Table II cloze-模板行计数对不上。** 102+78+10=190 > 数据集 180（Table I）；该行 SR 94% 按 190 为底自洽，说明不是抄错一格那么简单，可能是评测时多打入了样本或计数口径不同。渲染 400 dpi 复核确认三个数字为 102/78/10 → 论文内部不一致，引用保留原样。
 2. **平均数的舍入口径未说明。** 按 Table II 逐数据集重算：SR 均值 95.9 / 98.9 / 98.2，RR 均值 81.3 / 98.7 / 91.7，论文报 95 / 99 / 98 与 81 / 99 / 91，疑为下取整——写文章引用时建议同时给表值。
@@ -125,7 +125,7 @@
 4. **GQA 的成本上升没有解释。** Table III 的成功率全部 100%，但每 token 请求数（306/148/35）全面高于 Table II 的 role 行（126/68/21）。论文只解释成功率为何更高（KV 压缩 → 攻击空间更大），未提成本为何更高。另：Table III 是否与 VI-C 同用候选批 = 1，论文未明说（写作时按"同协议"处理）→ 未核实。
 5. **观测量是"返回顺序"，不是延迟测量。** 论文的判读基于一批请求的相对次序（结构化图案），不依赖对单请求延迟的绝对值测量；流式输出（P_O）与 LPM 是前提。本篇更准确的称呼是**顺序/排队行为侧信道**（系列行文统一为「调度行为 / 返回顺序」）。
 6. **复现信息缺口。** SGLang/vLLM 版本号、§VI-A 的 "additional configurations" 具体内容未给出 → 复现性细节**未核实**。
-7. **攻击者如何获知服务端 max batch size 未讨论。** 论文要求 dummy 批超过该值（p.6），但没说明攻击者从哪知道它（默认值可从代码/文档推断？）→ 精读员注。
+7. **攻击者如何获知服务端 max batch size 未讨论。** 论文要求 dummy 批超过该值（p.6），但没说明攻击者从哪知道它（默认值可从代码/文档推断？）→ 本文注。
 8. **评测环境为单攻击者、单模型、单卡模拟负载。** 用户行为按 0.004 req/s 的 ChatGPT-4 标准生成，非生产分布；没有多攻击者并发、没有与真实网关/限流的交互。
 9. **camera-ready 修订未核**：上述一切结论以落盘 PDF（2025-02-18 最后修改）为准。
 

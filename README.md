@@ -420,7 +420,7 @@ SFT 之后把推理能力推上去要靠 RL，而 RL 的 rollout 由推理引擎
   - [Continuous Batching 深度解析](09_inference_system/prefill_decode/continuous_batching.md) - 静态批处理的三重浪费、vLLM V1 的 token-level 统一调度与 SGLang prefill-first 主动驱逐
 - [大模型推理并行策略](09_inference_system/parallelism/parallelism_strategies.md)（[交互可视化](10_ai_related_course/vllm_course/06-parallelism-ep/assets/parallelism-explorer.html)） - DP、TP、PP、EP、SP 五种策略的统一拆解与混合部署案例
   - [专家并行（EP）深度解析](09_inference_system/parallelism/expert_parallelism_deep_dive.md) - EP 独立深度文章：DP/TP/PP 为什么解决不了 MoE、All-to-All 通信模式、EP+DP 耦合、DeepEP 低延迟后端、EPLB 负载均衡、选型决策
-- [从推理调度到 CXL 一致性：SOSP 2026 十三篇系统论文精读](09_inference_system/sosp2026/sosp2026-systems-review.md) - OS 顶会 13 篇综述（AI 相关 9 篇 + CXL 介质层 4 篇）：Janus 多 LLM 调度、Bedrock 全球多区域服务、LLM-42 确定性推理、ACDC 离线推理刻画、StreamEP 无屏障 MoE 解码、CrystalLLM 训练仿真、Ave agentic 内核优化、YoloFS Agent 原生文件系统、Skill VM、Borges CXL 共享日志、Disk-Based LSMs 索引、StarfishOS 单系统映像、XTRA 分布式事务，四条主线 + 折扣清单，分篇笔记与 PDF 同目录归档
+- [从推理调度到 CXL 一致性：SOSP 2026 十三篇系统论文精读](09_inference_system/sosp2026/sosp2026-systems-review.md) - OS 顶会 13 篇综述（AI 相关 9 篇 + CXL 介质层 4 篇）：Janus 多 LLM 调度、Bedrock 全球多区域服务、LLM-42 确定性推理、ACDC 离线推理刻画、StreamEP 无屏障 MoE 解码、CrystalLLM 训练仿真、Ave agentic 内核优化、YoloFS Agent 原生文件系统、Skill VM、Borges CXL 共享日志、Disk-Based LSMs 索引、StarfishOS 单系统映像、XTRA 分布式事务，四条主线 + 适用边界，分篇笔记与 PDF 同目录归档
 
 ### 9.2 核心框架与平台
 
@@ -646,7 +646,7 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 **认知与基础理论**：
 
 - [世界模型简介](08_agentic_system/concepts/world-model-introduction.md) - 解析智能体理解世界的内部引擎
-- [递归自我改进：从 60 年的思想实验到 Gemini 4 的研发战略](08_agentic_system/concepts/recursive-self-improvement.md) - RSI 的三级工程台阶（AlphaEvolve 反哺训练基础设施、DGM 自改、2026 年实验室研发战略）、METR 时间线、三条边界、开源复现 OpenEvolve 与带折扣清单的总评，数字经一手来源核对
+- [递归自我改进：从 60 年的思想实验到 Gemini 4 的研发战略](08_agentic_system/concepts/recursive-self-improvement.md) - RSI 的三级工程台阶（AlphaEvolve 反哺训练基础设施、DGM 自改、2026 年实验室研发战略）、METR 时间线、三条边界、开源复现 OpenEvolve 与带适用边界的总评，数字经一手来源核对
 
 ### 10.2 核心工程组件与基础设施
 

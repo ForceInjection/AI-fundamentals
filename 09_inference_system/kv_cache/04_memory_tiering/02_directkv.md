@@ -58,7 +58,7 @@ prefill 与 decode 用的是两套相反的策略（§5.1，pp.45–46）。pref
 
 **上下文长度**（§7.3.2，p.49，Fig.11a）：DirectKV 在"每个上下文长度下支持该长度的系统里"延迟最低，"with a 1.2× average speedup"；优势随长度放大：16k tokens 时对 Neo/Pie 约 1.3×、对 FlexGen 约 1.7×；32k 时 Neo、Pie、SGLang 全部 OOM。
 
-**显存**（§7.3.3，p.49，Fig.11b）：SGLang 平均吃 92 GB 并逼近 96 GB 上限；Neo 86 GB、Pie 88 GB、FlexGen 74 GB（offload 系统仍因 KV 搬运用到的运行时缓冲而占用可观显存）；DirectKV 只用 47 GB，论文给的结论是"节省 35 GB 平均、对应 43% 的显存降幅"。精读员注：35 GB 与 43% 都对得上 Neo/Pie/FlexGen 三者的均值 82.7 GB，不含 SGLang 的 92 GB，引用这两个数时基线要说清。
+**显存**（§7.3.3，p.49，Fig.11b）：SGLang 平均吃 92 GB 并逼近 96 GB 上限；Neo 86 GB、Pie 88 GB、FlexGen 74 GB（offload 系统仍因 KV 搬运用到的运行时缓冲而占用可观显存）；DirectKV 只用 47 GB，论文给的结论是"节省 35 GB 平均、对应 43% 的显存降幅"。本文注：35 GB 与 43% 都对得上 Neo/Pie/FlexGen 三者的均值 82.7 GB，不含 SGLang 的 92 GB，引用这两个数时基线要说清。
 
 **组件级**（§7.4，pp.49–50）：CPU-aware 零拷贝相对朴素零拷贝，传输量最高降 50%、推理延迟最高降 70%（同一对照，Fig.12）；融合 kernel 相对分离 kernel，HBM 吞吐最高 3.5×、per-token 延迟低 2.5–3.0×（Fig.13）；NVLink-C2C 相对 PCIe 把 attention 延迟降最高 4.2×（512 序列长度，Fig.14）。
 
@@ -66,7 +66,7 @@ prefill 与 decode 用的是两套相反的策略（§5.1，pp.45–46）。pref
 
 论文自己划的第一条线是硬件（§8.2，p.50）：DirectKV 适合有高带宽互联的平台，"on PCIe-only platforms, DirectKV may still reduce GPU memory usage, but throughput benefits are often limited by interconnect bandwidth"，在 PCIe 上它更接近一个容量扩展机制（§7.4.3，p.50）。第二条线是范围（§8.3，p.51）：这是节点内的异构内存优化，context-parallel 扩展与多级 KV 层级的集成都需要额外运行时支持，而且"zero-copy benefits diminish once accesses fall back to pageable or disk-backed tiers"，都被留作 future work。第三条线是定位（§8.1，p.50）：它不改调度、批与 KV 管理策略，要接进 vLLM/SGLang 的做法是把 KV allocator 扩展出 CPU-pinned 存储，其余不动。
 
-精读员注补充几点论文没覆盖的：评估只有 GH200 一台机器（外加 H100 PCIe 做互联对照），最长上下文 32k 而 motivating 场景是 128K（p.39、p.48）；`α`=80%、两级流水、tile 尺寸都是固定缺省，没有敏感性分析（p.44）；端到端结果全部是 per-token latency，没有 tokens/s 吞吐或尾延迟；CUDA Graph 适合零拷贝这条论证（p.41）没有配套实验。另外，"50% 传输量降幅"的对照口径在文内不一致：§7.4.1 明确写 "compared with naive zero-copy"（p.49），摘要与 §1 却写成 "compared to existing solutions" / "Compared to prior offloading approaches"（p.39–40）——同一段里的 43% 显存与 1.2× 端到端是对系统 baseline，50% 是对朴素零拷贝，两笔账不能合并引用。
+本文注补充几点论文没覆盖的：评估只有 GH200 一台机器（外加 H100 PCIe 做互联对照），最长上下文 32k 而 motivating 场景是 128K（p.39、p.48）；`α`=80%、两级流水、tile 尺寸都是固定缺省，没有敏感性分析（p.44）；端到端结果全部是 per-token latency，没有 tokens/s 吞吐或尾延迟；CUDA Graph 适合零拷贝这条论证（p.41）没有配套实验。另外，"50% 传输量降幅"的对照口径在文内不一致：§7.4.1 明确写 "compared with naive zero-copy"（p.49），摘要与 §1 却写成 "compared to existing solutions" / "Compared to prior offloading approaches"（p.39–40）——同一段里的 43% 显存与 1.2× 端到端是对系统 baseline，50% 是对朴素零拷贝，两笔账不能合并引用。
 
 ## 论文结构索引
 

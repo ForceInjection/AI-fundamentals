@@ -8,7 +8,7 @@ Qwen3-8B 按 kernel-per-operator（每个算子单独一个 kernel）方式执�
 
 这剩下的 0.2 ms 是 CUDA Graph 也拿不回来的部分。Graph 摊薄了提交成本，但 kernel 之间的边界还在，每个边界上依然有调度与依赖同步的开销。
 
-roofline 模型解释不了这类时间。roofline 的两个天花板（算力与带宽）都在 GPU 内部，launch 开销却发生在 host 与 GPU 之间、算子与算子之间。_Making Deep Learning Go Brrrr_ 把它单列为第三种 regime：compute-bound、memory-bandwidth bound 之外的 overhead bound。判别方法很直接：把 batch 翻倍，运行时长只涨 10% 左右，大概率是 overhead 主导。本仓《[CUDA 性能调优方法论](../02_cuda/17_roofline_optimization.md)》讲清了前两种 regime 的定位与诊断，本文处理第三种，以及它背后更大的问题：kernel 之间的边界什么时候值得消除、由谁来消除。
+roofline 模型解释不了这类时间。roofline 的两个天花板（算力与带宽）都在 GPU 内部，launch 开销却发生在 host 与 GPU 之间、算子与算子之间。_Making Deep Learning Go Brrrr_ 把它单列为第三种 regime：compute-bound、memory-bandwidth bound 之外的 overhead bound。判别方法很直接：把 batch 翻倍，运行时长只涨 10% 左右，大概率是 overhead 主导。仓内《[CUDA 性能调优方法论](../02_cuda/17_roofline_optimization.md)》讲清了前两种 regime 的定位与诊断，本文处理第三种，以及它背后更大的问题：kernel 之间的边界什么时候值得消除、由谁来消除。
 
 单卡上做过一个极简实验（口径见 §六）：1024 个相互依赖的极小 elementwise 算子逐个发射，墙钟摊到每个算子 2.35 μs；同一批算子的纯 CPU 提交速率是 2.38 μs 一个。两条数字几乎重合，说明墙钟完全被发射节奏绑死。而同样 1024 步数学折进一个 kernel，每算子只摊到 4 ns。接近三个数量级的差距，全部来自一个东西：kernel 边界。
 
@@ -18,7 +18,7 @@ roofline 模型解释不了这类时间。roofline 的两个天花板（算力�
 
 **墙一：单 kernel 的天花板。** 手写 kernel 优化的终点是 roofline 上的 speed-of-light：算术强度决定该看算力天花板还是带宽天花板，ncu 的 speed-of-light 指标给出距离。到顶之后，这个 kernel 内部已经没有空间了。
 
-**墙二：边界锁死了重叠。** kernel-per-operator 执行模型里，下一个 kernel 要等上一个全部算完才启动。跨算子的软件流水（A 还没算完就开工 B 的就绪部分）、通信与计算的重叠（collective 等全部结果到齐才开始），在边界面前都无从下手。MPK 论文 §1 列出这个执行模型的三条限制，其中两条正落在这里。现行系统的补丁是 CUDA Graph：把发射序列录制回放（机制见本仓《[CUDA Graphs 深度解析](../../09_inference_system/vllm/module_analysis/cuda_graph_deep_dive.md)》）。Graph 管摊薄提交，管不了边界内的串行。
+**墙二：边界锁死了重叠。** kernel-per-operator 执行模型里，下一个 kernel 要等上一个全部算完才启动。跨算子的软件流水（A 还没算完就开工 B 的就绪部分）、通信与计算的重叠（collective 等全部结果到齐才开始），在边界面前都无从下手。MPK 论文 §1 列出这个执行模型的三条限制，其中两条正落在这里。现行系统的补丁是 CUDA Graph：把发射序列录制回放（机制见仓内《[CUDA Graphs 深度解析](../../09_inference_system/vllm/module_analysis/cuda_graph_deep_dive.md)》）。Graph 管摊薄提交，管不了边界内的串行。
 
 **墙三：组合爆炸。** TVM 论文 §3 指出，融合模式的实现数量随数据布局、数据类型、加速器指令的种类组合级增长；§7 补充，每个硬件后端与算子变体的组合都需要一份工程投入。手写 kernel 是逐点解题，覆盖不了这个乘积空间。
 
@@ -68,7 +68,7 @@ MPK 的接管层级是执行模型本身：墙二的 launch 边界与依赖串�
 
 ## 四、决策轴：三种 regime，三种解法
 
-前两节回答「编译器能做什么」，这一节回答「问题落在哪一格」。三种 regime 的判别全部用公开工具，判别方法的系统讲法见本仓《[Nsight Systems CLI 入门](../04_profiling/07_nsight_systems_cli.md)》与《[Nsight Compute CLI 实战](../04_profiling/06_nsight_compute_cli.md)》。
+前两节回答「编译器能做什么」，这一节回答「问题落在哪一格」。三种 regime 的判别全部用公开工具，判别方法的系统讲法见仓内《[Nsight Systems CLI 入门](../04_profiling/07_nsight_systems_cli.md)》与《[Nsight Compute CLI 实战](../04_profiling/06_nsight_compute_cli.md)》。
 
 | regime                          | 时间去向           | 判别方法                                                                    | 解法梯度                                    |
 | ------------------------------- | ------------------ | --------------------------------------------------------------------------- | ------------------------------------------- |
@@ -78,7 +78,7 @@ MPK 的接管层级是执行模型本身：墙二的 launch 边界与依赖串�
 
 **launch-bound。** 判别特征是墙钟与发射速率重合：§一 的实验里 eager 2.35 μs/op 对纯提交 2.38 μs/op，GPU 大部分时间在算子间隙空转。解法分两步：CUDA Graph 摊薄提交（实验中 2.35 → 1.05 μs/op，约 2.2×）；megakernel 消除边界，实验的 fused 模式 0.004 μs/op 是理想下界，真实 megakernel 还要付 worker/scheduler 协调成本，MPK 剩下的 0.2 ms/token 就是这类成本的度量。vLLM、SGLang 按 batch size 列表 capture CUDA Graph 的配置项，正是第一格的现行补丁。
 
-**天花板受限。** 判别靠 roofline 与 ncu：算术强度离天花板的距离决定方向。这一格里手写（或用 TileLang 这类算子 DSL，见本仓《[TileLang 快速入门](../03_tilelang/01_tilelang_quick_start.md)》）与编译器 schedule 搜索抢的是同一片天花板，工具不同、目标相同。Mirage 的价值在于：单算子到顶后，跨三层的联合重排是手工难以为继的搜索空间。
+**天花板受限。** 判别靠 roofline 与 ncu：算术强度离天花板的距离决定方向。这一格里手写（或用 TileLang 这类算子 DSL，见仓内《[TileLang 快速入门](../03_tilelang/01_tilelang_quick_start.md)》）与编译器 schedule 搜索抢的是同一片天花板，工具不同、目标相同。Mirage 的价值在于：单算子到顶后，跨三层的联合重排是手工难以为继的搜索空间。
 
 **overlap-bound。** TP 推理每层都压着 collective：FLUX 论文统计参考模型一次 decode 迭代有 64 个 collective 排在依赖路径上，把通信与计算在 kernel 内分片重叠后，最多 96% 的通信被藏进 kernel，8 卡上对 vLLM prefill 1.66×、decode 1.30×，128 卡训练对 Megatron-LM 1.24×（FLUX 论文）。MPK 的跨算子软件流水与 in-kernel NVSHMEM all-reduce 走的是同一条路的编译器版本。
 
@@ -140,9 +140,9 @@ CUDA_VISIBLE_DEVICES=<空闲卡> ./launch_overhead_bench
 | mirage-project `mpk` 分支 `d90383d`                  | README 口径数字、静态分区配置、io_category               | README.md:14、:26、:61、:81    |
 | horace.io/brrr_intro                                 | overhead-bound regime 与判别                             | 正文三分法与解法表             |
 | FLUX（arXiv 2406.06858）                             | collective 在依赖路径的规模与 kernel 内重叠收益          | §四 overlap-bound 段           |
-| 本仓：`02_cuda/17_roofline_optimization.md`          | roofline 定位与 ncu 诊断                                 | §一、§四                       |
-| 本仓：`04_profiling/06、07`                          | nsys / ncu 判别方法                                      | §四                            |
-| 本仓：`vllm/module_analysis/cuda_graph_deep_dive.md` | CUDA Graph 机制                                          | §二                            |
+| 仓内：`02_cuda/17_roofline_optimization.md`          | roofline 定位与 ncu 诊断                                 | §一、§四                       |
+| 仓内：`04_profiling/06、07`                          | nsys / ncu 判别方法                                      | §四                            |
+| 仓内：`vllm/module_analysis/cuda_graph_deep_dive.md` | CUDA Graph 机制                                          | §二                            |
 
 ## 参考资料
 

@@ -77,7 +77,7 @@ Strata 在 HiRadixTree（SGLang RadixTree 的扩展，兼任页表与逐页元�
 
 论文自认（§6，p.13）：GPU-assisted I/O 用少量 SM 争抢换传输效率；CUDA 12.8 的 cudaMemcpyBatchAsync 不占 SM 但同一微基准只有 38 GB/s（本文 kernel 48 GB/s），论文建议配置成加载走 kernel、备份走 batch API，长期寄望片上 I/O 加速器。调度优先聚合效率，个别请求可能吃亏、有 SLO 违规风险，公平感知的批形成留作未来工作。当前只隐藏 host DRAM→HBM 的延迟。只覆盖标准注意力的 dense KV，sparse/linear 等 hybrid 模型不在范围内。作用域是单计算实例，与 Mooncake/MemServe 类分布式池互补。
 
-精读员注：所有平台都是 NVIDIA，ROCm/AMD 兼容仅有声明、无实测；主力基线 SGLang-HiCache 是作者自实现，不是 SGLang 发行版功能的直测；「最高 5×/3.75×」对应 Llama-70B + LooGLE + H200 的最优点，ReviewMT 上只有 1.7×/2.3×；delay hit 的严重性研究（Figure 12）是模拟执行；短上下文只测了 ShareGPT 的 TTFT。
+本文注：所有平台都是 NVIDIA，ROCm/AMD 兼容仅有声明、无实测；主力基线 SGLang-HiCache 是作者自实现，不是 SGLang 发行版功能的直测；「最高 5×/3.75×」对应 Llama-70B + LooGLE + H200 的最优点，ReviewMT 上只有 1.7×/2.3×；delay hit 的严重性研究（Figure 12）是模拟执行；短上下文只测了 ShareGPT 的 TTFT。
 
 ## 论文结构索引
 

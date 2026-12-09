@@ -1,6 +1,6 @@
 # KVLink（NeurIPS 2025）精读报告
 
-> 来源：papers/kvlink-arxiv-2502.16002.pdf（本目录下 papers/，PDF 共 28 页）。版本：**arXiv:2502.16002v4**（2025-11-10，NeurIPS camera-ready；页首水印 "arXiv:2502.16002v4 [cs.CL] 10 Nov 2025" 与首页脚注 "39th Conference on Neural Information Processing Systems (NeurIPS 2025)" 一致；版本史 v1 2025-02-21 / v2 2025-05-21 / v3 2025-07-19 / v4 2025-11-10，来自 arXiv abs 页 2026-10-13 复核）。核对方式：`pdftotext -layout` 全文抽取逐条对照 + 关键页（p.1/2/4/5/6/7/9/26）150–300 dpi 渲染目读；数字标页码「p.X」＝论文印刷页码＝PDF 页号（本 PDF 第 1 页即印刷 p.1）；英文引句按 v4 原文逐字摘录（小体大写 KVL INK / PROMPT CACHE 等统一还原为 KVLink / PromptCache）；读图值另行标注；只有推断/点评标「精读员注」；无法核实写「未核实」。
+> 来源：papers/kvlink-arxiv-2502.16002.pdf（本目录下 papers/，PDF 共 28 页）。版本：**arXiv:2502.16002v4**（2025-11-10，NeurIPS camera-ready；页首水印 "arXiv:2502.16002v4 [cs.CL] 10 Nov 2025" 与首页脚注 "39th Conference on Neural Information Processing Systems (NeurIPS 2025)" 一致；版本史 v1 2025-02-21 / v2 2025-05-21 / v3 2025-07-19 / v4 2025-11-10，来自 arXiv abs 页 2026-10-13 复核）。核对方式：`pdftotext -layout` 全文抽取逐条对照 + 关键页（p.1/2/4/5/6/7/9/26）150–300 dpi 渲染目读；数字标页码「p.X」＝论文印刷页码＝PDF 页号（本 PDF 第 1 页即印刷 p.1）；英文引句按 v4 原文逐字摘录（小体大写 KVL INK / PROMPT CACHE 等统一还原为 KVLink / PromptCache）；读图值另行标注；只有推断/点评标「本文注」；无法核实写「未核实」。
 
 ## 一、速览
 
@@ -86,7 +86,7 @@
 3. 数据配方未定：§3.6/A.4 承认 "the optimal recipe of training data ... remains an open question, which we leave to future work"（p.25）；§5 计划"explore real-world deployment scenarios"（p.10）。
 4. NeurIPS checklist 第 7 项：**无 error bar**，Answer: [No]，理由 "empirically the training process is stable and greedy decoding is used in the evaluation"（p.18）。
 
-**精读员注（疑点与空白）**：
+**本文注（疑点与空白）**：
 
 1. **机构补充**：Wei Wei、Yujia Bao 属 Accenture Center for Advanced AI（邮箱域 @accenture.com，p.1）；Microsoft 仅见于致谢（算力经 Microsoft "Accelerate Foundation Models Research program" 部分支持，p.10）；repo 组织名 UCSB-NLP-Chang 对应 Shiyu Chang 的组。
 2. **"GPU 显存省 98% / 吞吐 8.5×" 无法回溯**：v4 全文无此二数；2026-10-13 拉取 arXiv v1 摘要页亦无。v1→v4 真实差异是：TTFT "up to 90%" → "up to 96%"，"three key components"（含 mixed-data fine-tuning）→ "two key techniques"。这两个流传数字不应再使用。

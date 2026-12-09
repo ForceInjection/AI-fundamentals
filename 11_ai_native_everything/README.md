@@ -104,7 +104,7 @@ CloudPilot 是一个云管理平台 MVP，验证三层框架的协同效应。�
 
 ## 6. 手册精读：AI Native 的瓶颈在代码之外
 
-- **[代码只占三成：AI Native 的瓶颈为什么在代码之外](ai_native_handbook/ai-native-handbook-reading.md)** — 读阿里《AI Native 研发范式实践手册》的图文解读：三个实践案例、五个共性挑战、企业级 Agent 基础设施（Harness / 知识库 / 工具 / Sandbox / Identity / Guardrail / 可观测），并与本仓库的 Vibe Coding → AI Native DevOps → AI Native Architecture 三层框架、Tool / Skill / Agent 成本金字塔对照。含 10 张手绘图，案例数据标注自报口径与折扣清单。
+- **[代码只占三成：AI Native 的瓶颈为什么在代码之外](ai_native_handbook/ai-native-handbook-reading.md)** — 读阿里《AI Native 研发范式实践手册》的图文解读：三个实践案例、五个共性挑战、企业级 Agent 基础设施（Harness / 知识库 / 工具 / Sandbox / Identity / Guardrail / 可观测），并与本仓库的 Vibe Coding → AI Native DevOps → AI Native Architecture 三层框架、Tool / Skill / Agent 成本金字塔对照。含 10 张手绘图，案例数据标注自报口径与适用边界。
 
 ---
 

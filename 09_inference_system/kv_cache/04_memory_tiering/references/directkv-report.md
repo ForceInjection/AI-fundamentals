@@ -1,6 +1,6 @@
 # DirectKV（OSDI '26）精读报告
 
-> 来源：papers/directkv-osdi26.pdf（本目录下的 papers/，PDF 共 17 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」——p.X 为论文印刷页码（本 PDF 第 1 页为 USENIX 封面页，印刷页 = PDF 页号 + 37，正文 pp.39–54；已用页脚逐页核对）。只有推断/点评标「精读员注」；未核实写「未核实」。
+> 来源：papers/directkv-osdi26.pdf（本目录下的 papers/，PDF 共 17 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」——p.X 为论文印刷页码（本 PDF 第 1 页为 USENIX 封面页，印刷页 = PDF 页号 + 37，正文 pp.39–54；已用页脚逐页核对）。只有推断/点评标「本文注」；未核实写「未核实」。
 
 ## 一、速览
 
@@ -20,7 +20,7 @@
 - **代价三：CUDA Graph 无法原样重放。** swap 引入显式 `cudaMemcpyAsync`，地址随 decode step 变化，"These dynamic transfer addresses can force graph updates or re-capture, reducing the benefits of CUDA Graphs in practical serving systems"（p.41）。零拷贝的 KV block 是在 attention kernel 内部被加载（而非显式 memcpy），动态块选择只改变 kernel 输入或内部地址解析、不改变图拓扑，因此可原样重放（p.41）。
 - **机会：NVLink-C2C 把 CPU 内存变成 KV 容量的延伸。** "Recent CPU–GPU superchips such as NVIDIA GH200 and GB200 [14, 15] provide up to 900 GB/s bidirectional bandwidth via NVLink-C2C—7× higher than PCIe Gen5 [16]"（p.39）。但带宽差仍在：PCIe 40–60 GB/s、HBM 3–4 TB/s（p.39）；§2.2.1 用 PCIe 64 GB/s、HBM 4 TB/s 的写法（p.41）。
 - **零拷贝的粒度恰好合适。** "each SM fetches KV tiles of around 100 KB, aligned with its SMEM capacity, and more than 100 SMs can fetch such tiles concurrently. This creates MB-scale aggregate data movement from CPU memory to the GPU. In this regime, sustained CPU–GPU bandwidth becomes the dominant bottleneck"（p.41）。所以有效性的关键是 CPU–GPU 带宽，而非单次访问延迟（p.41）。
-- **但朴素零拷贝反而更慢（论文立论的关键证据）。** GEMM 案例：`C = A × B`，A/B/C 为 10240×10240 方阵（各 400 MB），三种配置——Baseline（A、B 全在 GPU 显存）、Swap（200 MB GPU buffer 暂存从 CPU 内存传过来的 B）、Zero-Copy（B 全在 CPU 内存、GPU 直接访问）（p.41）。结果：Swap 在 PCIe 上加 <10%、NVLink-C2C 上约 5% 开销（异步传输掩盖）——**精读员注：这句与 Fig.2(a) 的绝对值对不上（PCIe 56→65 ms 即 +16%），见 §五注 12**；Zero-Copy "incurs over a 20× slowdown on PCIe (1122 ms vs. 56 ms) and a 2× slowdown on NVLink-C2C (106 ms vs. 52 ms)"（p.42，图 Fig.2(a) 经 bbox 逐标签核对：Baseline 56/52、Swap 65/54 ms）。原因："Zero-Copy repeatedly fetches B from CPU memory throughout the O(n³) computation, fully exposing the bandwidth gap between CPU–GPU interconnects and HBM"（p.42）。零拷贝唯一的好处是内存：比 Baseline 省 50%、比 Swap 省 33%（p.42）。
+- **但朴素零拷贝反而更慢（论文立论的关键证据）。** GEMM 案例：`C = A × B`，A/B/C 为 10240×10240 方阵（各 400 MB），三种配置——Baseline（A、B 全在 GPU 显存）、Swap（200 MB GPU buffer 暂存从 CPU 内存传过来的 B）、Zero-Copy（B 全在 CPU 内存、GPU 直接访问）（p.41）。结果：Swap 在 PCIe 上加 <10%、NVLink-C2C 上约 5% 开销（异步传输掩盖）——**本文注：这句与 Fig.2(a) 的绝对值对不上（PCIe 56→65 ms 即 +16%），见 §五注 12**；Zero-Copy "incurs over a 20× slowdown on PCIe (1122 ms vs. 56 ms) and a 2× slowdown on NVLink-C2C (106 ms vs. 52 ms)"（p.42，图 Fig.2(a) 经 bbox 逐标签核对：Baseline 56/52、Swap 65/54 ms）。原因："Zero-Copy repeatedly fetches B from CPU memory throughout the O(n³) computation, fully exposing the bandwidth gap between CPU–GPU interconnects and HBM"（p.42）。零拷贝唯一的好处是内存：比 Baseline 省 50%、比 Swap 省 33%（p.42）。
 - **隐性代价：L2 命中率塌陷。** Baseline 与 Swap 表现相近，L2 命中率约 77%、HBM→L2 流量 21.1 GB（远超矩阵本身大小，来自 O(n³) 的重复访问）；零拷贝则 32.3%（正文口径）——"a 58% drop compared to Baseline/Swap"，因为 CPU–GPU 传输（900 GB/s，单向 450 GB/s）远慢于 HBM→L2（4 TB/s）（p.42，Fig.3）。论文的判断：降低的 cache 局部性叠加带宽限制，"compounds the performance gap of naïve zero-copy offloading"（p.42）。
 - **设计结论（论文自己的 takeaway）。** "By tiling through SMEM, we shift bandwidth pressure from the CPU–GPU interconnect to HBM, fully exploiting NVLink-C2C while maintaining GPU compute efficiency"（p.40）；§2.4.1 的 takeaway："Iterating over GPU-resident matrices rather than CPU-resident ones shifts bandwidth demand to HBM"（p.43）。
 
@@ -94,7 +94,7 @@
 3. **不改上层语义。** §8.1：定位为补充而非替代，"DirectKV does not change scheduling, batching, or KV-management policies; instead, it provides an efficient execution path for CPU-resident KV blocks"（p.50）。
 4. **依赖 pinned 内存，且要求 CPU 不同时改写 KV。** 用 `cudaHostAlloc` 的 page-locked buffer（§6 p.47），不需要 UPT 的 coherence 是因为 KV block 不被 CPU 并发更新（§8.2 p.50）。
 
-**精读员注（疑点与空白）：**
+**本文注（疑点与空白）：**
 
 1. **精度验证缺席。** 全文没有任何 accuracy / perplexity / 误差实验；唯一相关表述是 §1 的 "all while maintaining full attention accuracy"（p.40）。融合 kernel 改了 softmax 累加路径与 RoPE 施加位置，论文未给数值等价或误差对比 → **未核实**。
 2. **口径不一致（50%）。** §7.4.1 明确是 "compared with naive zero-copy"（p.49），摘要与 §1 却写成 "compared to existing solutions" / "Compared to prior offloading approaches [34, 46, 53]"（p.39、p.40）。同一句里的 43% 与 1.2× 是**对系统 baseline** 的口径，50% 却是**对朴素零拷贝**的口径——引用时不可混用。

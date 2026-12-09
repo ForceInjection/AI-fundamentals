@@ -1,6 +1,6 @@
 # Auditing Prompt Caching（ICML 2025）精读报告
 
-> 来源：papers/auditing-prompt-caching-icml25.pdf（本目录下的 papers/，PDF 共 20 页，PMLR 正式版）。页码约定：正文引用统一写「p.X」，X 为 PDF 页脚页码（1–20）；与 PMLR 印刷页码的映射为 **印刷页 = 20476 + X**（如 p.5 = PMLR 20481），论文范围为 PMLR 267:20477–20496（PMLR v267 官方页，本仓外核实 2026-10-13）。核对方式：全文 pdftotext 抽取逐条对照 + 关键页（pp.3–8）转图目读复核 + 附录表格（pp.15–17、表 3–9）逐行抽取核对；表格与引用均回原文核对。只有推断/点评标「精读员注」；未核实写「未核实」。
+> 来源：papers/auditing-prompt-caching-icml25.pdf（本目录下的 papers/，PDF 共 20 页，PMLR 正式版）。页码约定：正文引用统一写「p.X」，X 为 PDF 页脚页码（1–20）；与 PMLR 印刷页码的映射为 **印刷页 = 20476 + X**（如 p.5 = PMLR 20481），论文范围为 PMLR 267:20477–20496（PMLR v267 官方页，仓外核实 2026-10-13）。核对方式：全文 pdftotext 抽取逐条对照 + 关键页（pp.3–8）转图目读复核 + 附录表格（pp.15–17、表 3–9）逐行抽取核对；表格与引用均回原文核对。只有推断/点评标「本文注」；未核实写「未核实」。
 
 ## 一、速览
 
@@ -8,8 +8,8 @@
 - Venue 与页码：ICML 2025——第 42 届 International Conference on Machine Learning，Vancouver，Canada；PMLR 267:20477–20496；PDF 本体 20 页。
 - 作者与机构：Chenchen Gu、Xiang Lisa Li、Rohith Kuditipudi、Percy Liang、Tatsunori Hashimoto，Stanford University（p.1）。
 - 一句话贡献：把"缓存命中快、未命中慢"的时序差做成带**有效 p 值**的统计审计（KS 检验、单侧、假阳性率有保证），对 17 家真实 API 实测：8 家检出 prompt 缓存、7 家检出跨用户/跨组织的**全局共享**（含 OpenAI 的 embedding 接口）；副产品是推断出 OpenAI text-embedding-3-small 为 decoder-only 架构（此前未公开）（p.1、p.6）。
-- 开源情况：代码与数据 `https://github.com/chenchenygu/auditing-prompt-caching`（p.1 脚注 1）。本仓外核实 2026-10-13（GitHub API）：创建 2025-02-13、最后 push 2026-05-15、Apache-2.0、10 stars、仓库描述为「Code for "Auditing Prompt Caching in Language Model APIs" (ICML 2025)」。
-- Venue 链接：[PMLR gu25b](https://proceedings.mlr.press/v267/gu25b.html)、[OpenReview gUj2fxQcLZ](https://openreview.net/forum?id=gUj2fxQcLZ)（均本仓外核实 2026-10-13）。
+- 开源情况：代码与数据 `https://github.com/chenchenygu/auditing-prompt-caching`（p.1 脚注 1）。仓外核实 2026-10-13（GitHub API）：创建 2025-02-13、最后 push 2026-05-15、Apache-2.0、10 stars、仓库描述为「Code for "Auditing Prompt Caching in Language Model APIs" (ICML 2025)」。
+- Venue 链接：[PMLR gu25b](https://proceedings.mlr.press/v267/gu25b.html)、[OpenReview gUj2fxQcLZ](https://openreview.net/forum?id=gUj2fxQcLZ)（均仓外核实 2026-10-13）。
 
 ## 二、问题与动机
 
@@ -87,7 +87,7 @@
 4. **per-user 之下架构泄露仍在**：架构泄露只需 per-user 缓存即成立，是否接受该风险"up to the provider"（p.8）。
 5. **修复状态不可知全貌**："at least five providers made changes"，未逐家点名内容与时间（p.9）。
 
-**精读员注（疑点/空白）：**
+**本文注（疑点/空白）：**
 
 1. **时点性最强的一处**：审计窗口 2024-09 至 10 月初、客户端在加州（p.6），距今约两年；论文发布（2025-06 创建 PDF 元数据）前的修复只在 OpenAI embedding 一处点名。"至少 5 家"具体改了谁、改成什么，**未核实**；当下各 API 的共享层级也**未核实**（引用时必须带 2024 年秋口径）。
 2. **缓解措施**：论文 §6 四条为 per-user 隔离、披露共享层级、关缓存、时延拉平（p.8）；未提出「cache key 随机化」类密钥侧缓解。

@@ -46,7 +46,7 @@
 | [references/11-parameter-vs-throughput.md](references/11-parameter-vs-throughput.md) | **模型选型对产能的影响**：V4 Pro/Flash 实测——单卡产能 ~2×、同卡数端到端 3.8×、通信税（拓扑 NVLink/IB 决定税率） |
 | [references/12-silicon-data-token-index.md](references/12-silicon-data-token-index.md) | **Silicon Data LLM Token 支出指数**：全市场平均支付价 8 月跌破 $1/百万、11-20 已至 $0.68（较峰值 −68%）且总支出翻倍——市场级价格锚点（11-23 增补核实） |
 | [references/13-siliconflow-ipo-progress.md](references/13-siliconflow-ipo-progress.md) | **硅基流动港股 IPO 进展与招股书分析（2026-11）**：6-30 递表（18C/H 股）→ 10-19 备案已接收 → 11-20 证监会要求补充新增股东说明、尚未聆讯；日吞吐 478 亿→5,785 亿（11 倍）、国内第四 1.5% 份额；招股书 347 页本地分析——毛利率三段 83.3%→39.4%→−24.0%、经调整净亏 1.87 亿、供应商单一依赖 100%→20.4% 的分散化、行业增速 1,602.6% vs 公司 7.5 倍 |
-| [references/14-token-economy-report-2026.md](references/14-token-economy-report-2026.md) | **信通院《词元（Token）经济发展研究报告（2026 年）》读图提炼版**（2026-09 出品，2026-11-23 逐页提取）：国家数据局定名「词元」、日均调用 140 万亿、词元价值光谱 10 万倍价值差、智算 2,185 EFLOPS、幻灭期研判与企业终止采购、六大趋势——含图 2 口径冲突等七条折扣清单 |
+| [references/14-token-economy-report-2026.md](references/14-token-economy-report-2026.md) | **信通院《词元（Token）经济发展研究报告（2026 年）》读图提炼版**（2026-09 出品，2026-11-23 逐页提取）：国家数据局定名「词元」、日均调用 140 万亿、词元价值光谱 10 万倍价值差、智算 2,185 EFLOPS、幻灭期研判与企业终止采购、六大趋势——含图 2 口径冲突等七条适用边界 |
 | [references/15-token-factory-landscape.md](references/15-token-factory-landscape.md) | **词元工厂的四条路线——行业真方案盘点素材（2.0）**：A 超节点软硬一体（CloudMatrix384/浪潮 HC1000/新华三 UniPoD）/ B 云巨头 MaaS（火山 49.5%/阿里 Token Hub）/ C 独立厂商两子路线（硅基流动补贴派 −24% vs 趋境技术派跨过成本线）/ D 模型厂商自营（智谱亏 47 亿、提价 83%）——含 NVIDIA 五档定价一手出处、行业锚点与待补清单（11-23 起） |
 
 ## 演示与品牌资产

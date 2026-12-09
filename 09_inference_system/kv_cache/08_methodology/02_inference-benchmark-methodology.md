@@ -83,7 +83,7 @@ spec/ 目录值得单独一提：每个 workload 特性有一份规格文档（f
 
 六个陷阱对应六条纪律：锁流式；显式指定指标集与百分位；ignore_eos 两边设同值；声明 warmup 与 flush；声明 token 口径；报 TTFT 时声明是否含客户端排队。再加三条通用项：报 dataset 名称与 request-rate 曲线形状（rate=inf 与泊松是两种负载）；goodput 的 SLO 值取自真实的品质承诺而不是随手写个整数；Agent 场景用会话仿真器（agentic-rollout 或自建同型工具），Chat 工具的数字代表不了 Agent 负载，总纲引用的 AgentSysBench 数据（re-prefill 占 cache 相关 token 的 55.9%）说的就是这件事。
 
-折扣清单：本文全部结论来自静态源码核对，未跑实测；两仓库都在快速演进，行号与默认值随版本漂移，引用前建议按元信息里的基线核对；第三方工具（AIPerf、GuideLLM、genai-perf）不在范围内，产能评估的完整框架见 [Token 工厂的产能怎么算](../../../99_misc/token_factory_talk/cluster-capacity-measurement.md)；vLLM 的 dataset 机制与 SGLang 独立，数据集层面的口径差异本文未展开。
+适用边界：本文全部结论来自静态源码核对，未跑实测；两仓库都在快速演进，行号与默认值随版本漂移，引用前建议按元信息里的基线核对；第三方工具（AIPerf、GuideLLM、genai-perf）不在范围内，产能评估的完整框架见 [Token 工厂的产能怎么算](../../../99_misc/token_factory_talk/cluster-capacity-measurement.md)；vLLM 的 dataset 机制与 SGLang 独立，数据集层面的口径差异本文未展开。
 
 ## 源文件索引
 

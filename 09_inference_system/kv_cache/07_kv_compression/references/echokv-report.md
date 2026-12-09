@@ -1,6 +1,6 @@
 # EchoKV 精读报告（NeurIPS 2026）
 
-> **来源**：`papers/echokv-arxiv-2603.22910.pdf`（PDF 共 23 页）。**版本**：arXiv:2603.22910v2（2026-05-13；v1 2026-03-24），本地即 v2。**页码约定**：文中「p.X」指论文印刷页码，与 PDF 页号一致（第 1 页为标题页，pp.1–23，已逐页页脚核对）。**核对方式**：`pdftotext -layout` 全文抽取 + 关键页 300 dpi 渲染目读（全部表格逐一目读核对），Fig.3a/3b/3c 用像素级测量读数；venue 以官方虚拟站 poster 页复核（neurips.cc/virtual/2026/poster/152942，2026-10-13 抓取），PDF 自身仅标 "Preprint."。凡推断/点评标「精读员注」；未能核实写「未核实」。
+> **来源**：`papers/echokv-arxiv-2603.22910.pdf`（PDF 共 23 页）。**版本**：arXiv:2603.22910v2（2026-05-13；v1 2026-03-24），本地即 v2。**页码约定**：文中「p.X」指论文印刷页码，与 PDF 页号一致（第 1 页为标题页，pp.1–23，已逐页页脚核对）。**核对方式**：`pdftotext -layout` 全文抽取 + 关键页 300 dpi 渲染目读（全部表格逐一目读核对），Fig.3a/3b/3c 用像素级测量读数；venue 以官方虚拟站 poster 页复核（neurips.cc/virtual/2026/poster/152942，2026-10-13 抓取），PDF 自身仅标 "Preprint."。凡推断/点评标「本文注」；未能核实写「未核实」。
 
 ## 一、速览
 
@@ -33,7 +33,7 @@
 - **两阶段的必要性**（§5.1，Table 4，p.8）：Stage 1 若直接换成 O-MSE 初始化反而略差（48.76 对 KV-MSE 的 48.99）；Stage 2 用 O-MSE（49.26）与 QK-KL（49.11）分数相当，但耗时 14.5 min 对 39.7 min。完整两阶段 = KV-MSE I + O-MSE II。
 
 ### 3.3 切换与推理
-原模型投影不动 → 全量推理路径原样可用；压缩=丢 + 重建，是运行时选项（摘要 "on-demand transitions from full KV caching to compressed caching"，p.1）。prefill 阶段即可丢以避峰值内存（"it can directly drop unnecessary cache entries during the pre-filling phase, thereby avoiding peak memory issues"，p.9）。正交性：量化（p.3）与驱逐（p.3）均可叠加。**精读员注**：重建在推理时是"每步重算"还是"物化缓存"论文未交代；切换开销、compressed→full 的回切均无实测。
+原模型投影不动 → 全量推理路径原样可用；压缩=丢 + 重建，是运行时选项（摘要 "on-demand transitions from full KV caching to compressed caching"，p.1）。prefill 阶段即可丢以避峰值内存（"it can directly drop unnecessary cache entries during the pre-filling phase, thereby avoiding peak memory issues"，p.9）。正交性：量化（p.3）与驱逐（p.3）均可叠加。**本文注**：重建在推理时是"每步重算"还是"物化缓存"论文未交代；切换开销、compressed→full 的回切均无实测。
 
 ### 3.4 配置与压缩率口径
 口径 = 保留比例："Compression Ratio = Size of Compressed Cache / Size of Full Cache"（Table 1 表题，p.6）——0.5 即减半（≈2× 倍率写法），0.3 ≈ 3.3×。三档配置（Table 6 + 附录 B.2，p.14）：0.7 → S=2、m=384（1408→640，28.8M，实际 (1024+384)/2048≈0.69）；0.5 → S=2、m=0（1024→1024，33.6M；**含义是每组一半的层整层重建**）；0.3 → S=4、m=64（1088→960，50.2M，实际 (1024+64×3)/4096≈0.30）。S=2 且 m=0 恰为结构下限 0.5，再压缩必须加大 S（p.19）。S/m 规律：同预算 S 越小越好、S 固定 m 越大越好——"The group size S controls how far the predictor must extrapolate across layers, while the local dimension m controls how much same-layer information is directly retained."（p.20）。
@@ -76,7 +76,7 @@
 
 **论文自认（附录 A，p.14 等）**：① 局部维度的 prefix 选择是朴素启发式，"Designing adaptive local-dimension selection mechanisms … remains an open direction for future work."；② K/V 非对称——Echo 重建对 Value 更有效、与 Palu/XKV 的常识相反，两者 "may favor fundamentally different compression mechanisms"；③ 训练依赖："EchoKV fundamentally requires training on a given dataset"（p.9），虽可换数据集；④ Hybrid 为探索性扩展，非主方法。
 
-**精读员注（疑点清单）**：
+**本文注（疑点清单）**：
 1. **无误差棒 / 单次运行**：全文无复现统计说明（PDF 未见 checklist 节）——「未核实」。
 2. **表格疑错**：Mistral-Small-24B 0.3 档的 Palu 行，16 个数据集数值与 Mistral-7B 同档行逐一相同（Table 1 p.6、Table 9 p.17 均如此），两行 16 个分数完全撞车概率为零，判为表格复制错误；文章不使用该行（文章里 Palu 0.3 只引 4.91/20.93 两个 backbone）。
 3. **Table 4 未标压缩率**：其 LB Avg 48.76–49.26 与 Table 1 各档（49.08/48.53/45.27）对不上，无法锚定。

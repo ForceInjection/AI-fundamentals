@@ -14,7 +14,7 @@ DeepSeek-R1 是 671B 参数的 MoE 模型：256 个路由专家按 top-8 激活�
 
 这套部署有一条硬约束：TP 与 EP 出不了节点。NVLink 只覆盖 8 卡节点内部，跨节点走 400 Gbps InfiniBand（约 50 GB/s），带宽差了一个量级。专家并行想扩大 EP 度，通信开销就按节点边界的带宽计价，于是 256 个专家只能摊在十几张卡上，每卡挤多个专家，解码时专家串行执行拖长延迟。
 
-这套数字是历史口径：开源周那篇推理系统概览发布于 2025 年 2 月；到本文写作时（2026 年 11 月），DeepSeek 已发布 V4 与 V4.1-Flash，生产栈换成自研 DeepInfer 引擎（[源码拆解见本仓库](../deepinfer/deepinfer-source-deep-dive.md)），V4 起注意力架构也已重写（见 [KV 压缩系列](../kv_cache/07_kv_compression/README.md)）。论文对照的 H800 上的 R1，在 DeepSeek 自己那里也已是上一代部署；它的对照价值在机制与口径，不在反映任何一方的当下产能。
+这套数字是历史口径：开源周那篇推理系统概览发布于 2025 年 2 月；到本文写作时（2026 年 11 月），DeepSeek 已发布 V4 与 V4.1-Flash，生产栈换成自研 DeepInfer 引擎（[源码拆解见 DeepInfer 拆解篇](../deepinfer/deepinfer-source-deep-dive.md)），V4 起注意力架构也已重写（见 [KV 压缩系列](../kv_cache/07_kv_compression/README.md)）。论文对照的 H800 上的 R1，在 DeepSeek 自己那里也已是上一代部署；它的对照价值在机制与口径，不在反映任何一方的当下产能。
 
 CloudMatrix384 的回答是把交换层做进机柜：整个超节点单层 UB 全互联，论文给出的口径是跨节点通信的带宽损失低于 3%，延迟增量小于 1 µs（§3.2）。EP 度的上限从「节点大小」变成了「超节点大小」。时间线在这条架构判断里很关键：论文自述这套超节点的设计早于 MoE 架构大规模流行（§1），大型超节点系统的设计部署周期以年计，DeepSeek-R1 出现后，通信带宽才被普遍当成与算力、显存带宽同级的资源来对待。
 
@@ -106,7 +106,7 @@ prefill 是另一类负载：算力密集、吃 TTFT，负载不均的来源从�
 
 prefill 用纯 DP 有两个问题（§4.3.1）：输入长度不均时短序列的卡等长序列的卡；在途请求不足 DP 度时部分卡空转。论文把 MLA 计算拆三段，各用各的并行策略：第一段（输入与 down_proj）用 SP 加序列打包，多条请求拼成打包序列按段均分；第二段（q/kv 上投影与核心 attention）用 TP 按头均分；第三段（o_proj）回到 SP。段间补一次 All-Gather 与一次 All-to-All，都发生在降维后的小张量上，UB 带宽下开销可忽略。
 
-第二段能按头切的前提是 prefill 不做 weight absorption，MLA 退化为标准的 128 头 MHA 处理。这与本仓库手搓 MLA 一文的口径一致：吸收形态省计算但把绑定按 latent 维展开，prefill 计算密集、算原始 MHA 更划算。
+第二段能按头切的前提是 prefill 不做 weight absorption，MLA 退化为标准的 128 头 MHA 处理。这与手搓 MLA 一文的口径一致：吸收形态省计算但把绑定按 latent 维展开，prefill 计算密集、算原始 MHA 更划算。
 
 ![SP-TP-SP 的数据流示意](img/cm384-paper-fig17-sptpsp-dataflow.png)
 
@@ -118,7 +118,7 @@ H800 的双微批靠预留一部分 SM 做通信换并发；910 的异构核允�
 
 ### PD 之间：RDMA 隔离与连接映射
 
-prefill 完成后整份 KV 传给 decode。三条防干扰措施（§4.3.3）：传输走 RDMA 面，与 UB 面上的 decode 通信物理隔离，每请求只传一次，带宽充裕；prefill 调度挪到 decode 调度器的后台线程，分配缓冲、选低负载 prefill 节点、触发传输全部异步，decode 线程不被阻塞；最后一条是连接映射，要展开说。MLA 单 latent 头意味着同一 TP 组内每个 rank 持有完整相同的 KV 副本（这一点与本仓库 MLA TP 切分一文的分析一致），若 decode 侧所有 rank 都去拉同一个 prefill rank，那条链路就成了热点。论文用确定性公式摊平：`ratio = prefill_tp_size ÷ decode_tp_size`，`group_size = decode_dp_size ÷ ratio`，decode 侧 `(dp_rank, tp_rank)` 对应的 prefill 源 rank 取 `⌊dp_rank ÷ group_size⌋ × decode_tp_size + tp_rank`。
+prefill 完成后整份 KV 传给 decode。三条防干扰措施（§4.3.3）：传输走 RDMA 面，与 UB 面上的 decode 通信物理隔离，每请求只传一次，带宽充裕；prefill 调度挪到 decode 调度器的后台线程，分配缓冲、选低负载 prefill 节点、触发传输全部异步，decode 线程不被阻塞；最后一条是连接映射，要展开说。MLA 单 latent 头意味着同一 TP 组内每个 rank 持有完整相同的 KV 副本（这一点与 MLA TP 切分一文的分析一致），若 decode 侧所有 rank 都去拉同一个 prefill rank，那条链路就成了热点。论文用确定性公式摊平：`ratio = prefill_tp_size ÷ decode_tp_size`，`group_size = decode_dp_size ÷ ratio`，decode 侧 `(dp_rank, tp_rank)` 对应的 prefill 源 rank 取 `⌊dp_rank ÷ group_size⌋ × decode_tp_size + tp_rank`。
 
 ## 六、EMS 缓存池与 INT8 量化
 
@@ -136,7 +136,7 @@ _图源：CloudMatrix384 论文（arXiv 2506.12708v3）Figure 19。左半是普�
 
 KV 按块（128 到 512 token）存进池子，块哈希加前缀哈希做内容寻址与去重（§4.4.2）。prefill 收到请求先查前缀，命中即经 UB 直取，只算后缀，新块异步回存。
 
-有一处细节与本仓库 KV 复用总纲的框架直接对应：DeepSeek-R1 这类推理模型，decode 阶段产生的 KV 通常不回存。原因是思考过程的中间 token 下一轮不会重现，而最终答案的 token 若进入后续 prompt，位置整体后移，position-sensitive attention 下缓存即失效。这等于「同前缀一致」约束在推理模型上的又一次显形；论文也提到，若采用容忍位置漂移的近似复用技术，选择性回存最终答案 token 的 KV 有收益空间。
+有一处细节与 KV 复用总纲的框架直接对应：DeepSeek-R1 这类推理模型，decode 阶段产生的 KV 通常不回存。原因是思考过程的中间 token 下一轮不会重现，而最终答案的 token 若进入后续 prompt，位置整体后移，position-sensitive attention 下缓存即失效。这等于「同前缀一致」约束在推理模型上的又一次显形；论文也提到，若采用容忍位置漂移的近似复用技术，选择性回存最终答案 token 的 KV 有收益空间。
 
 消融数据（§5.4.3）：复用率 50% 时 prefill 吞吐升 1.42 倍、TTFT 降 861 ms（34%）；90% 时吞吐 2.28 倍、TTFT 降 1,505 ms（59%）。同一命中率下走 UB 比走 VPC 吞吐高至 1.52 倍，这条对照算是「缓存访问带宽决定架构」的直接证据。
 
@@ -205,7 +205,7 @@ Decode（4K KV，Table 3）：
 
 **适用边界**：研究 PD 分离、大 EP 调度、MoE 通信优化的读者，这篇论文的机制章节（§4）信息密度很高；做硬件选型的读者要记住全部数字是厂商口径，Perfect EPLB 与模拟 MTP 两处投影不能直接当实测引用；关注国产算力栈的读者可把它与 DeepSeek 昇腾开源栈一文对读，注意 910 存量卡不在那条开源栈的支持范围（全线绑定 Ascend 950）。
 
-与本仓库已有内容的锚点：DeepSeek H800 部署数字（9,213/4,026/1,850、56.3% 命中）与 KV 复用总纲的 prefix caching 口径同源；prefill 不吸收、decode 吸收在 MLA 一文有算式推导；TP 组内 KV 全副本与副本冗余的调度影响见 MLA TP 切分一文；UB 与 UB-Mesh 的网络细节论文只点到为止，深读需另读 arXiv 2503.20377；工厂视角的叙事骨架见 TokenFactory 演讲项目。
+与仓内已有内容的锚点：DeepSeek H800 部署数字（9,213/4,026/1,850、56.3% 命中）与 KV 复用总纲的 prefix caching 口径同源；prefill 不吸收、decode 吸收在 MLA 一文有算式推导；TP 组内 KV 全副本与副本冗余的调度影响见 MLA TP 切分一文；UB 与 UB-Mesh 的网络细节论文只点到为止，深读需另读 arXiv 2503.20377；工厂视角的叙事骨架见 TokenFactory 演讲项目。
 
 论文第六章自己列出了下一步：统一 VPC 与 RDMA 平面、更大的超节点（按生产 trace 模拟，平均耦合块 10.08 卡时 384 卡单元分配率超 94%，224 卡单元低于 91%）、CPU 物理分离成独立资源池。这三个方向都还停留在讨论章节，没有数字。
 
@@ -227,7 +227,7 @@ Decode（4K KV，Table 3）：
 | Table 6   | 通信算子延迟/带宽                                    | 七       |
 | Table 7–9 | MLA 算子利用率、INT8 GEMM                            | 七       |
 
-本仓库手绘图：`img/cm384-01-capacity.png`（产能双口径）、`img/cm384-02-ep320-dispatch.png`（EP320 与消息账）、`img/cm384-03-slo-tradeoff.png`（SLO 交换）。
+手绘图：`img/cm384-01-capacity.png`（产能双口径）、`img/cm384-02-ep320-dispatch.png`（EP320 与消息账）、`img/cm384-03-slo-tradeoff.png`（SLO 交换）。
 
 ## 参考资料
 
@@ -238,4 +238,4 @@ Decode（4K KV，Table 3）：
 - [Mooncake: KVCache-centric 架构](https://github.com/kvcache-ai/Mooncake)（FAST '25，KVCache-centric 架构对照）
 - [NVIDIA Dynamo 发布公告](https://nvidianews.nvidia.com/news/nvidia-dynamo-open-source-library-accelerates-and-scales-ai-reasoning-models)
 - [华为云 EMS 产品页](https://www.huaweicloud.com/product/ems.html)
-- 本仓库：[DeepSeek 昇腾开源栈](../deepseek_ascend/README.md) · [DeepInfer 源码拆解](../deepinfer/deepinfer-source-deep-dive.md) · [KV 压缩系列](../kv_cache/07_kv_compression/README.md) · [Ascend950 微架构速查](../../01_hardware_architecture/ascend/Ascend950_微架构速查.md) · [手搓 MLA](../kv_cache/01_concepts/01_basic/07_hand_roll_mla.md) · [MLA 的 TP 切分](../vllm/module_analysis/mla_tp_kv_redundancy.md) · [KV 复用总纲](../kv_cache/06_kv_reuse/01_kv-reuse-overview.md) · [TokenFactory 演讲](../../99_misc/token_factory_talk/README.md)
+- 仓内相关：[DeepSeek 昇腾开源栈](../deepseek_ascend/README.md) · [DeepInfer 源码拆解](../deepinfer/deepinfer-source-deep-dive.md) · [KV 压缩系列](../kv_cache/07_kv_compression/README.md) · [Ascend950 微架构速查](../../01_hardware_architecture/ascend/Ascend950_微架构速查.md) · [手搓 MLA](../kv_cache/01_concepts/01_basic/07_hand_roll_mla.md) · [MLA 的 TP 切分](../vllm/module_analysis/mla_tp_kv_redundancy.md) · [KV 复用总纲](../kv_cache/06_kv_reuse/01_kv-reuse-overview.md) · [TokenFactory 演讲](../../99_misc/token_factory_talk/README.md)

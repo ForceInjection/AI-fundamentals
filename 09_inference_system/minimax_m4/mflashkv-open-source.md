@@ -34,19 +34,13 @@
 
 ![论文 Figure 3 原图：本地读取吞吐——(a) 每 SSD 4 作业时 1-8 盘的 4 KiB 等效 MIOPS，GPU 发起 28.2 MIOPS；(b) 8 盘时 1-8 作业，中断合并下等效 fio 核数 8.0→42.4](img/paper-fig03-local-reads.png)
 
-_论文图源：Figure 3 · 原文第 7 页（papers/mflashkv-minimax.pdf）_
-
 **观察二：索引器成为新瓶颈**。索引扫描复杂度 O(L²)，decode 时占每层时间的比例随批量与上下文恶化：1M 上下文、batch 128 时到 63%（Figure 4a）；索引键占每请求 HBM KV 足迹的 53%–95%（Figure 4b）；朴素 4×AvgPool 不重训会把 RULER-32K 多键检索从 81.8% 降至 28.2%。
 
 ![论文 Figure 4 原图：MiniMax-M4 上的索引器瓶颈——(a) decode 索引器占每层时间比例随批量与历史长度变化；(b) 主 KV 卸载 + FP4 索引常驻时每请求 HBM KV 足迹，索引占比 53%–95%](img/paper-fig04-indexer-bottleneck.png)
 
-_论文图源：Figure 4 · 原文第 8 页（papers/mflashkv-minimax.pdf）_
-
 **观察三：前瞻-精度两难**。把选择提前到更早的隐状态（Janus 方案），miss 率 12.4%–18.0%、最差层接近一半；纠正读回到关键路径；不纠正直接采用预测结果，RULER-32K 降至 70.0%–74.8%（Figure 5）。
 
 ![论文 Figure 5 原图：training-free lookahead——(a) 三个取点的选择遗漏率 CDF；(b) 不纠正不重训时 RULER-32K MK 81.8→74.8/70.2/70.0](img/paper-fig05-lookahead-dilemma.png)
-
-_论文图源：Figure 5 · 原文第 9 页（papers/mflashkv-minimax.pdf）_
 
 四个对策：
 
@@ -56,8 +50,6 @@ _论文图源：Figure 5 · 原文第 9 页（papers/mflashkv-minimax.pdf）_
 4. **GPU 驱动 I/O 引擎与全局 LRU 规划器（§6–7）**：每 GPU 一个跨层跨请求的 exact-LRU 池（最差层命中率 85.2%→89.3%，§6.1）；prefill 尾部选块预热 decode 缓存（512-token 尾部联合将 step-1 命中率提升至 84%，§6.3）；I/O 引擎每链独占一对 NVMe 队列，submit/finish 两段分离，读在途期间不占 CPU，也不在 GPU 上驻留轮询内核（§7）。
 
 ![论文 Figure 6 原图：MFlashKV 架构与逐层 KV 读路径。serving GPU 上的 lookahead 索引器、缓存规划器与 GPU 驱动 I/O 引擎，经 NIC 跨节点访问 disaggregated SSD pool，I/O 绕过远端 CPU 核](img/paper-fig06-architecture.png)
-
-_论文图源：Figure 6 · 原文第 10 页（papers/mflashkv-minimax.pdf）_
 
 **端到端结果**（§8.2，均厂商口径）：对 Janus（预取式 SOTA）吞吐 1.5–1.8×、中位 TPOT 降 48–52%；对 HiSparse（host DRAM）峰值吞吐高 25.3%；1,920 会话时读停滞降至 0.2%–0.3%；8 盘聚合带宽 7.92×（线性效率 99%，§8.5）；520 万次实测调用零 I/O 错误。
 
@@ -138,4 +130,4 @@ _论文图源：Figure 6 · 原文第 10 页（papers/mflashkv-minimax.pdf）_
 - 开源仓库：[MiniMax-AI/MFlashKV](https://github.com/MiniMax-AI/MFlashKV)（HEAD `d9abc9d`，2026-12-06；本文 file:line 锚点均指向此版本）
 - 论文：_MFlashKV: LLM Model and Storage Infrastructure Co-Design for High-Performance Sparse Attention Serving_，35 页，[papers/mflashkv-minimax.pdf](papers/mflashkv-minimax.pdf)（随仓 `docs/` 归档）
 - 官方公告：[MiniMax 开源 MFlashKV：用国产 SSD 将 KV Cache 成本降低约 99%](https://mp.weixin.qq.com/s/CZPsRTL-NxZDkKAEw8kMEw)，抓取 2026-12-07
-- 前作与本系列：[MiniMax M4 技术报告精读](minimax-m4-report.md)（MSA2 机制逐条核对）· [MSA2 + MFlashKV 与五篇系统侧论文的路线对照](mflashkv-vs-tiering.md)（第六条路线「计划暴露」与开源问题清单出处）· [本目录门户](README.md)
+- 前作与本系列：[MiniMax M4 技术报告精读](minimax-m4-report.md)（MSA2 机制逐条核对）· [MSA2 + MFlashKV 与五篇系统侧论文的路线对照](mflashkv-vs-tiering.md)（第六条路线「计划暴露」与开源问题清单出处）· [MFlashKV 论文解读](mflashkv-paper.md)（姊妹篇，论文文本层逐数核对）· [算力受限下的万亿 MoE：M4 的五个系统对策](m4-deployment-stack.md)（部署栈全景，本文的部署栈定位为其第三节）· [本目录门户](README.md)

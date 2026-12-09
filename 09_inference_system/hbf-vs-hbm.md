@@ -193,7 +193,7 @@ MoE 越稀疏，缓存越晚才划算。只要 batch 上到几十，DeepSeek-V3 
 | attention + 其它固定权重     | 110 GB      | 7%       | HBM（计算密集、频繁访问）     |
 | 单条 1M 序列的 KV Cache      | 30 GB       | —        | HBF（卸载池 + 前缀缓存）      |
 
-93% 的字节是只写一次、冷态读取的专家权重，这个生命周期特征确实和闪存对得上。剩下的 7% 计算密集、访问频繁，留在 HBM。（「单条 1M 序列 KV 30 GB」是幻灯片读数；按本仓 [B300 部署篇](deployment/b300-deployment-and-kv-cache.md) §3.3 的逐层口径，K3 的 MLA KV 为 FP8 13,824 B/token，1M 序列约 13.8 GB——两者相差约 2 倍，幻灯片未注明其层数/精度假设，本文保留幻灯片原数。）
+93% 的字节是只写一次、冷态读取的专家权重，这个生命周期特征确实和闪存对得上。剩下的 7% 计算密集、访问频繁，留在 HBM。（「单条 1M 序列 KV 30 GB」是幻灯片读数；按 [B300 部署篇](deployment/b300-deployment-and-kv-cache.md) §3.3 的逐层口径，K3 的 MLA KV 为 FP8 13,824 B/token，1M 序列约 13.8 GB——两者相差约 2 倍，幻灯片未注明其层数/精度假设，本文保留幻灯片原数。）
 
 第 18 页给出了改造后的 vLLM 内存子系统（文字还原）：HBM 侧是 Model Weights (resident)、Paged KV Cache、Activations 和 Router MoE 权重；HBF 侧用红色虚线框标出，包含 Paged KV Offload Pool、Prefix KV-Cache 和 1.45 TB 的 MoE Experts Pool，框上注明 _instead of host CPU pinned-memory_；左侧另有两块外部存储，SSD-resident KV 与 Scale-out RDMA Remote KV Pools。
 

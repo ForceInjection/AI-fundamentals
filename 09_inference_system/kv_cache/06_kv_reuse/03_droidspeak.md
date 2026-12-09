@@ -81,11 +81,11 @@ profiling 不便宜但只做一次：复杂度 O(l²)，Llama-3-8B 32 层逐层�
 - **网络带宽**（§5.5，p.329，Fig.15，读图值）：4 Gbps 低速档下 DroidSpeak 的 TTFT 约 1.7×10² s，而两条未流水化的传输基线直接冲出图外（≥3×10² s）；64 Gbps 时各方案收敛到 1.2–1.4×10² s，而"纯重算"基线不随带宽变化、固定约 2.2×10² s。论文自己承认："as networking speed increases, the advantage of loading KV caches in parallel with recomputation decreases"（p.329）。
 - **profiling 开销**（§5.6，p.329）：3.6 小时（逐层）→ 1 小时（2 层组）→ 0.375 小时（3 层组），质量不降；附录 B.3 在另一模型对上复现。
 
-## 四、边界：论文自认与精读员注
+## 四、边界：论文自认与本文注
 
 论文自己划的线（§6，p.330）有五条：**跨基座不行**——"DroidSpeak as-is only works for KV cache sharing across models originated from the same foundational model"；**只做了两两模型**——"Our current evaluation focuses on KV cache reuse between two models"，多模型场景要拆成模型对集合，跨模型共享层的最优化留给未来；**自适应只看负载**——现版本不感知网络带宽变化；**有数据漂移风险**——profiling 离线做一次，若真实流量分布漂移，配置可能失准，论文建议周期性重 profile；**不是所有模型对都灵**——"it may not work for all model pairs, even those sharing the same foundation model"。
 
-精读员注补充几个论文没展开的点：
+本文补充几个论文没展开的点：
 
 - **质量口径是数据集标准指标的容差**：F1 / Rouge-L / 代码编辑相似度，且"可接受"由 5%（profile 默认）与 1%（在线实验配置）两个容差超参定义；没有 perplexity、人工评测或更长对话的误差累积实验。"negligible quality loss"（摘要）应对照"容差内"理解。
 - **3.1× 是预填充（TTFT）口径，对照 full prefill**；摘要与 Fig.1 题注的措辞更宽（"reduce the latency"、"brings down the computation latency"），端到端与吞吐另有口径（2–4×）。引用时不要把三个数字混成一句。

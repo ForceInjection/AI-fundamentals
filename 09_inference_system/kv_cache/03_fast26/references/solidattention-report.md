@@ -27,8 +27,8 @@ AI PC 本地部署 LLM 受内存制约：市售 PC 多为 8–16 GB DRAM + iGPU 
 
 ## 五、局限与适用边界
 
-论文承认：14B 模型 FFN 计算强度高会稀释收益（§8.2）；小 KV 模型（Qwen-2.5-7B）预取收益下降（§8.4.2）；KV 频繁写有写放大（§7）；对比全内存方案有 ≤11% 吞吐损失。精读员注：(1) 论文声称精度与原模型相当，但 Table 1 中 LongBench 单项普遍略降（如 Llama-3.2-3B 40.10→38.25），block-wise 稀疏（每步只算约 1k token）对需全局精确注意力的任务本质上有损；(2) 81% 相似度意味着约 1/5 块仍需补读，若任务的选择模式逐层漂移剧烈，预取会退化；(3) 仅两台笔记本、单一 SSD 型号、batch=1，未测更慢 SSD 与并发场景；(4) 成本/能耗账为正：3.68 vs 5.37 J/token（改善 46%）。
+论文承认：14B 模型 FFN 计算强度高会稀释收益（§8.2）；小 KV 模型（Qwen-2.5-7B）预取收益下降（§8.4.2）；KV 频繁写有写放大（§7）；对比全内存方案有 ≤11% 吞吐损失。本文注：(1) 论文声称精度与原模型相当，但 Table 1 中 LongBench 单项普遍略降（如 Llama-3.2-3B 40.10→38.25），block-wise 稀疏（每步只算约 1k token）对需全局精确注意力的任务本质上有损；(2) 81% 相似度意味着约 1/5 块仍需补读，若任务的选择模式逐层漂移剧烈，预取会退化；(3) 仅两台笔记本、单一 SSD 型号、batch=1，未测更慢 SSD 与并发场景；(4) 成本/能耗账为正：3.68 vs 5.37 J/token（改善 46%）。
 
 ## 六、关联
 
-与 KV 生态（精读员注）：FlexGen/InfLLM 是其直接对照与继承对象——采用 InfLLM 的代表向量块选择与「sink+local」分类（对应 StreamingLLM 的 attention sink）；FlexGen 的吞吐导向 zigzag 思路被论证不适配 batch=1。与 vLLM PagedAttention 同以「块」为管理单位，但目的不同：PagedAttention 解显存碎片，SolidAttention 的块是 SSD 传输粒度。与 Mooncake/LMCache 方向相反：后者面向集群、以吞吐/命中率/复用为目标、依赖请求级并发；SolidAttention 证明低并发端侧必须改走「稀疏算法 × 存储粒度 × 调度时序」协同设计路线，这对端侧 KV 分层存储（如 LMCache 的本地 tier）是有参照价值的设计约束。同系列另三篇单篇精读（[AITURBO](../05_aiturbo.md) · [Bidaw](../04_bidaw.md) · [CacheSlide](../03_cacheslide.md)）与本文的对照见[系列总纲](../01_fast26-kv-storage-five-scenarios.md)。
+与 KV 生态（本文注）：FlexGen/InfLLM 是其直接对照与继承对象——采用 InfLLM 的代表向量块选择与「sink+local」分类（对应 StreamingLLM 的 attention sink）；FlexGen 的吞吐导向 zigzag 思路被论证不适配 batch=1。与 vLLM PagedAttention 同以「块」为管理单位，但目的不同：PagedAttention 解显存碎片，SolidAttention 的块是 SSD 传输粒度。与 Mooncake/LMCache 方向相反：后者面向集群、以吞吐/命中率/复用为目标、依赖请求级并发；SolidAttention 证明低并发端侧必须改走「稀疏算法 × 存储粒度 × 调度时序」协同设计路线，这对端侧 KV 分层存储（如 LMCache 的本地 tier）是有参照价值的设计约束。同系列另三篇单篇精读（[AITURBO](../05_aiturbo.md) · [Bidaw](../04_bidaw.md) · [CacheSlide](../03_cacheslide.md)）与本文的对照见[系列总纲](../01_fast26-kv-storage-five-scenarios.md)。

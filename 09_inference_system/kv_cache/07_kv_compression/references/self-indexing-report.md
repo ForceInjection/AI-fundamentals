@@ -88,7 +88,7 @@
 - 收益依赖定制 CUDA kernel；实现细节 "deferred to the source code"（p.3）。
 - 结论侧定位："without requiring extra training or auxiliary indexing structures"（p.7）。
 
-### 5.2 精读员注（疑点清单）
+### 5.2 本文注（疑点清单）
 
 1. **768L vs 896L 算术不一致（p.5）**：分项 128L+512L+256L=896L；"up to 78%" 恰按 896L 计算（1−896/4096≈78.1%），而正文总量写 768L（=512+256，漏符号位）。引用内存模型时按 896L。
 2. **"2× 端到端时延"措辞（p.2）与证据（p.6）口径差**：贡献列表写 "end-to-end inference latency"，Fig.5 度量的是解码吞吐（正文亦写 "decoding throughput"），读图 64K 处 2.07×。写文章宜写「解码吞吐最高 2×」。

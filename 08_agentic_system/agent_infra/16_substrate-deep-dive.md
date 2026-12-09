@@ -104,7 +104,7 @@ Actor/Worker 的实时记录不进 apiserver，原因文档写得毫不含糊：
 
 **这套方案回答对了什么**：Agent Substrate 把 Agent 沙箱从「每会话一个常驻隔离环境」的成本模型里解放出来，用的不是什么新技术（checkpoint/restore、warm 池、超售都是老朋友），而是把四件老技术在正确的层组装起来：沙箱引擎（gVisor/microVM）管隔离，进程级 checkpoint/restore 管状态迁移，PostgreSQL 控制面管毫秒级调度，egress 网关管凭证与出站。它对「Agent 是 mostly-idle 负载」的观察、以及由此推出的 actor/worker 复用模型，对任何做大规模 Agent 平台的团队都是值得对照的参考答案。
 
-**它没有回答什么**（折扣清单）：
+**它没有回答什么**（适用边界）：
 
 - 全部性能数字为官方口径，无独立第三方压测；北极星目标（P95 100ms、10 亿 actor）与当前承诺（resume < 500ms）之间还有距离
 - 安全模型两条关键能力仍在进行中：worker pod 的 root 权限收敛、跨租户数据清理保证

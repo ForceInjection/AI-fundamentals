@@ -1,6 +1,6 @@
 # NEO（MLSys 2025）精读报告
 
-> 来源：papers/neo-arxiv-2411.01142.pdf（本目录下的 papers/；arXiv 版，PDF 共 13 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」。只有推断/点评标「精读员注」；未核实写「未核实」。
+> 来源：papers/neo-arxiv-2411.01142.pdf（本目录下的 papers/；arXiv 版，PDF 共 13 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」。只有推断/点评标「本文注」；未核实写「未核实」。
 
 ## 一、速览
 
@@ -20,7 +20,7 @@
 
 ## 三、核心机制
 
-> 精读员注（术语更正）：本报告全文检索后确认，**NEO 论文中不存在 "Streaming Forward Loading"（SFL）与 "Partial Overlap" 这两个术语**——它们是 FastDecode（He & Zhai 2024）的机制名。公开转述里常见把这两个术语安在 NEO 头上，属讹误，引用时勿沿用。NEO 自己的机制名是 **asymmetric pipelining**（含 partial offloading、layer-wise swapping、asymmetric batch division）与 **load-aware scheduling**；其中与 SFL 职能最接近的是 layer-wise swapping（见 3.1 机制 c）。
+> 本文注（术语更正）：本报告全文检索后确认，**NEO 论文中不存在 "Streaming Forward Loading"（SFL）与 "Partial Overlap" 这两个术语**——它们是 FastDecode（He & Zhai 2024）的机制名。公开转述里常见把这两个术语安在 NEO 头上，属讹误，引用时勿沿用。NEO 自己的机制名是 **asymmetric pipelining**（含 partial offloading、layer-wise swapping、asymmetric batch division）与 **load-aware scheduling**；其中与 SFL 职能最接近的是 layer-wise swapping（见 3.1 机制 c）。
 
 ### 3.1 非对称流水线（asymmetric pipelining，§3.1 pp.4–5）
 
@@ -40,7 +40,7 @@
 
 **附带收益**（p.5）：首尾非重叠段被压到最小；**GPU attention kernel 每迭代只调用一次**（原文："the GPU attention kernel is only invoked once per iteration, as only one sub-batch will need the GPU attention"，即只有 batch-0 需要——batch-1 的 attention 全在 CPU），对比 symmetric pipelining 的两次，从而减少 Python GIL 下昂贵的 kernel 启动开销。
 
-**伪代码**：论文未给流水线伪代码。精读员注——按 §3.1 文字与 Figure 5 可整理为（术语用原文）：
+**伪代码**：论文未给流水线伪代码。本文注——按 §3.1 文字与 Figure 5 可整理为（术语用原文）：
 
 ```text
 每个迭代：
@@ -93,7 +93,7 @@ T ≈ Ttr = L × ( max{Tpo0 + Tpr0, Tca1} + max{Tpo1 + Tpr1 + Tga0, Tca0} )
 | 吞吐提升（A10G） | 最高 **26%**（实测） | 同上，A10G + LLaMa-3.1-8B，synthetic，基线 = SwiftLLM | 摘要 p.1；§5.4 p.8 |
 | 吞吐提升（H100） | 最高 **14%**（实测） | 同上，2×H100 + LLaMa-3.1-70B，synthetic，基线 = SwiftLLM | 摘要 p.1；§5.4 p.8 |
 | 更强 CPU 下的提升（A10G） | 最高 **79.3%**（实测） | g5.16xlarge（CPU 带宽约为 g5.4xlarge 的 4×），基线 = SwiftLLM | 摘要 p.1；§5.5 p.9 |
-| CPU 容量敏感性 | **12.2% / 13.3% / 29.7% / 79.3%**（实测） | 四档 AWS 实例 g5.2/4/8/16xlarge，同为 1×A10G、baseline 相同（精读员注：数值与实例的对应按论文行文顺序推定） | §5.5 p.9，Figure 10a p.9 |
+| CPU 容量敏感性 | **12.2% / 13.3% / 29.7% / 79.3%**（实测） | 四档 AWS 实例 g5.2/4/8/16xlarge，同为 1×A10G、baseline 相同（本文注：数值与实例的对应按论文行文顺序推定） | §5.5 p.9，Figure 10a p.9 |
 | 在线服务 vs vLLM（H100） | 吞吐高 **14.3%**（实测） | 2×H100 + LLaMa-3.1-70B + AC trace，Poisson 到达，取 2 s 时延点 | §5.2 p.7，Figure 6a p.8 |
 | 在线服务 vs vLLM（A10G） | 吞吐高 **6.40%**（实测） | A10G + LLaMa-3.1-8B + AC，2 s 时延点 | §5.2 p.7 |
 | 在线服务 vs vLLM（T4） | 吞吐高 **563%**（实测） | T4 + LLaMa-2-7B + OSC，1 s 时延点；同段文字亦称 "nearly 6×" | §5.2 p.7 |
@@ -105,7 +105,7 @@ T ≈ Ttr = L × ( max{Tpo0 + Tpr0, Tca1} + max{Tpo1 + Tpr1 + Tga0, Tca0} )
 | 硬件配置 | g5.nxlarge：A10G / EPYC 7R32（2n 核）/ 16n GB 主机内存；g4.4xlarge：T4 / Xeon P-8259CL（8 核）/ 64 GB；HGX：8×H100 / Xeon 8462Y+（64 核）/ 2 TB | Table 1；g4 实体名在两个位置写作 "g4dn.4xlarge"（p.7 正文）与 "g4.4xlarge"（表内） | §5.1 p.7 |
 | 覆盖范围 | 模型 7B/8B/70B；GPU T4/A10G/H100（2×H100）；数据集 AC（代码）+ OSC（摘要）+ synthetic | AC 用于 H100/A10G，OSC 用于 T4 | §5.1 p.7 |
 
-口径提醒（精读员注）：第一节的 7.5×/26%/14% 与 §5.2 的 14.3%/6.40%/563% **不是同一组数**——前者基线是 GPU-only NEO（SwiftLLM）、取自 synthetic 扫描的峰值相对吞吐（Figure 9）；后者基线是 vLLM、取固定时延点（2 s / 1 s）上的吞吐。两套数在文中都写作 "up to"/单点，引用时不能混用。
+口径提醒（本文注）：第一节的 7.5×/26%/14% 与 §5.2 的 14.3%/6.40%/563% **不是同一组数**——前者基线是 GPU-only NEO（SwiftLLM）、取自 synthetic 扫描的峰值相对吞吐（Figure 9）；后者基线是 vLLM、取固定时延点（2 s / 1 s）上的吞吐。两套数在文中都写作 "up to"/单点，引用时不能混用。
 
 ## 五、局限与边界
 
@@ -118,7 +118,7 @@ T ≈ Ttr = L × ( max{Tpo0 + Tpr0, Tca1} + max{Tpo1 + Tpr1 + Tga0, Tca0} )
 - **远端 CPU 未做**：扩展支持 remote CPU workers 留作 future work，理由是在线云 CPU 内存带宽仍贵、跨机传输延迟可能是新瓶颈（§6 p.10）。
 - **与 chunked-prefill 整合未做**："we believe NEO could integrate with chunked-prefill, providing a larger design space. We leave it for future work."（§6 p.10）
 
-前提条件与评估边界（精读员注整理）：
+前提条件与评估边界（本文注整理）：
 
 - **PCIe 传输是隐含成本**：每次迭代都有 TrQKV/TrO（Q,K,V 下传、attention 输出回传），论文没有给出 PCIe 代数、带宽或单次传输量数字（未核实），也没有测 PCIe 成为瓶颈的临界点；两条不等式只约束了 CPU attention 与 GPU 线性段时间，没有把传输时间写进代价模型（§3.2 p.6；Figure 3/4 caption p.4）。
 - **CPU 带宽决定上限**：§5.5 的结论原文是 "the memory bandwidth, rather than computing power (i.e., number of cores), is the factor that determines the performance of attention operation on CPUs"（p.9）——换更多核不如换更大带宽；g5.2xlarge 与 g5.4xlarge 峰值带宽几乎相同，所以 12.2% 与 13.3% 两档接近。
@@ -127,7 +127,7 @@ T ≈ Ttr = L × ( max{Tpo0 + Tpr0, Tca1} + max{Tpo1 + Tpr1 + Tga0, Tca0} )
 - **模型规模**：只覆盖 7B/8B/70B，未覆盖 MoE、超长上下文、MLA 类注意力；论文也没有给出 CPU 侧 KV 容量上限的定量边界。
 - **版本**：以上数字均出自 arXiv v1（2024-11-02）；MLSys 2025 camera-ready 是否修订未核实。
 
-精读员注（疑点）：
+本文注（疑点）：
 
 1. **术语**：全文无 "Streaming Forward Loading" / "Partial Overlap"（见三、开头）。对外转述 NEO 的机制时应用 asymmetric pipelining / partial offloading / layer-wise swapping / load-aware scheduling。
 2. **§5.5 的模型名**："2xH100 + LLaMa-3.1-80B"（p.10）——LLaMA-3.1 无 80B 规模，疑为 70B 笔误；同章其余位置均写作 70B。

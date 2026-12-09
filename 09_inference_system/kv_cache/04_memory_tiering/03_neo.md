@@ -50,7 +50,7 @@ NEO 的非对称流水线（§3.1，Figure 5，p.5）由四个选择拼成：
 
 ### 2.3 一次迭代的时间线
 
-论文没有给流水线伪代码，Figure 5 是时间线加文字描述。按 §3.1 与 §3.2 的计价符号整理，一次迭代大致是（精读员注：据论文正文与公式转写，非论文原图）：
+论文没有给流水线伪代码，Figure 5 是时间线加文字描述。按 §3.1 与 §3.2 的计价符号整理，一次迭代大致是（本文注：据论文正文与公式转写，非论文原图）：
 
 ```text
 batch-0 = [全部 prefilling 请求] + [GPU decoding 请求] + [少量 CPU decoding 请求]
@@ -115,7 +115,7 @@ GPU 侧做了一件跟内存无关但很关键的事：Python 的 GIL 让数据�
 
 **对全量卸载基线 FastDecode+（2×H100 + 70B，Figure 8）**：FastDecode+ 在 CPU 侧请求多而 prefill 队列空时只能强行发 CPU batch，时延更高；吞吐方面，随输出变长它因 CPU 瓶颈 "drops quickly to less than 60% of baseline's performance"，而 NEO 因为能退回 GPU-only，吞吐始终不低于基线（§5.3，p.8）。
 
-**CPU 容量敏感性（同 1×A10G，Figure 10a）**：换成 g5.2/4/8/16xlarge 四档实例后，NEO 相对基线的峰值吞吐增益依次为最高 12.2%、13.3%、29.7%、79.3%（§5.5，p.9；精读员注：论文按列举顺序给数，未逐一点名配对）。CPU KV cache 容量按核数等比设置（p.9）。结论指向带宽而非核数："the memory bandwidth, rather than computing power (i.e., number of cores), is the factor that determines the performance of attention operation on CPUs"（p.9）。
+**CPU 容量敏感性（同 1×A10G，Figure 10a）**：换成 g5.2/4/8/16xlarge 四档实例后，NEO 相对基线的峰值吞吐增益依次为最高 12.2%、13.3%、29.7%、79.3%（§5.5，p.9；本文注：论文按列举顺序给数，未逐一点名配对）。CPU KV cache 容量按核数等比设置（p.9）。结论指向带宽而非核数："the memory bandwidth, rather than computing power (i.e., number of cores), is the factor that determines the performance of attention operation on CPUs"（p.9）。
 
 **基线自身的误差棒**：SwiftLLM 在单卡 A10G + 8B 上与 vLLM 吞吐相当，在 2 卡（2×H100 + 论文写作 "LLaMa-3.1-80B"）场景低 8.8%，论文归因于自己较弱的 tensor parallelism 实现（§5.5，pp.9–10）。
 
@@ -129,7 +129,7 @@ GPU 侧做了一件跟内存无关但很关键的事：Python 的 GIL 让数据�
 - 前提是权重全部驻留 GPU："NEO implicitly assumes putting all model weights on the GPU and only offloading attention computation to the CPU is the most efficient way"；把 dense 算子也卸到 CPU 只在输出极短的极端负载下可能有益，"the actual gain needs to be validated by further exploration"（p.10）。远端 CPU 方案被留作 future work，理由是商业云上 CPU 内存带宽仍贵、跨机传输延迟可能是新瓶颈（p.10）。
 - 目标场景的判据很明确：显存受限到拖住 batch size、进而闲置 GPU 算力的场合；论文认为这类场合会长期存在："H100 triples the compute of A100 but with the same 80GB memory size"（p.10）。
 
-### 6.2 精读员注
+### 6.2 本文注
 
 - **术语更正**：NEO 论文里没有 "Streaming Forward Loading" 与 "Partial Overlap" 这两个词，它们是 FastDecode 的机制名，精读时全文检索后确认。对应的职能在 NEO 里由 layer-wise swapping（传输与逐层计算重叠）与 partial offloading（部分卸载）承担，转述时不要张冠李戴。
 - **两组数字别混用**：摘要的 7.5×/26%/14% 基线是 GPU-only 的 SwiftLLM、取自合成负载扫描的峰值；§5.2 的 14.3%/6.40%/563% 基线是 vLLM、取固定时延点。前者是「能力上限」，后者是「服务时的真实收益」。

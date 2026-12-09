@@ -1,13 +1,13 @@
 # MiniMax M4 技术报告精读报告
 
-> 来源：papers/minimax-m4-technical-report.pdf（本目录 papers/，78 页 PDF）；公众号发布文《MiniMax M4: 算力约束下的智能前沿》（mp.weixin.qq.com/s/W7QO62j4ltKKipv5VIgD9w，2026-12-04 抓取）。技术报告 GitHub 仓库 MiniMax-AI/MiniMax-M4（截至 2026-12-04：8 commits，权重未开源，README 仅言 "We will release the weights soon"）。核对方式：pdftotext 全文抽取逐条对照，引用标报告节号（§）与印刷页码（p.X）；公式与图表数字存在文本抽取错位风险，关键数字均经正文两处以上交叉。报告数字一律为厂商自报口径，第三方数据仅 SemiAnalysis InferenceX 一处。公众号文与报告的口径差异集中在 §九。精读员注 = 本文推断/点评；未核实 = 报告或公开渠道查不到支撑。
+> 来源：papers/minimax-m4-technical-report.pdf（本目录 papers/，78 页 PDF）；公众号发布文《MiniMax M4: 算力约束下的智能前沿》（mp.weixin.qq.com/s/W7QO62j4ltKKipv5VIgD9w，2026-12-04 抓取）。技术报告 GitHub 仓库 MiniMax-AI/MiniMax-M4（截至 2026-12-04：8 commits，权重未开源，README 仅言 "We will release the weights soon"）。核对方式：pdftotext 全文抽取逐条对照，引用标报告节号（§）与印刷页码（p.X）；公式与图表数字存在文本抽取错位风险，关键数字均经正文两处以上交叉。报告数字一律为厂商自报口径，第三方数据仅 SemiAnalysis InferenceX 一处。公众号文与报告的口径差异集中在 §九。本文注 = 本文推断/点评；未核实 = 报告或公开渠道查不到支撑。
 
 ## 一、速览
 
 - 完整标题：MiniMax-M4: Scaling Model Intelligence Under Compute Constraints（p.1）
 - 发布形态：技术报告已公开（PDF 在仓库 docs/ 下）；权重未开源，「未来几周」完成内部及第三方安全评测后开放（公众号口径）；截至 2026-12-04 仓库无模型代码与配置文件
 - 一句话定位：2.74T 总参、66B 激活的 MoE 原生多模态模型，为 HBM 受限的国产芯片反向定制注意力与 KV 存储栈——把 decode 路径的 KV Cache 一级存储从 HBM 挪到 SSD
-- 开源/集成情况：权重未放出，无推理框架接入信息；报告自述的整套栈（MSA2 kernel、独立索引器组、MFlashKV、FP8/FP4 QAT）均为定制组件，第三方复现门槛极高（精读员注）
+- 开源/集成情况：权重未放出，无推理框架接入信息；报告自述的整套栈（MSA2 kernel、独立索引器组、MFlashKV、FP8/FP4 QAT）均为定制组件，第三方复现门槛极高（本文注）
 
 模型结构参数（§4.2，p.27）：
 
@@ -28,7 +28,7 @@
 
 报告的起点不是「更大」，是「在什么硬件上继续扩大」（§1，p.2-3）：目标算力池横跨多种国产芯片，其中昇腾 950DT 的 HBM 容量/带宽约为 GB300 的 50%、FP4 峰值算力只有 13%。三个设计理念为公众号表述（跨芯片可跑以累积算力；模型-系统协同压榨单芯片；推理效率与训练效率同权重）；报告 §1 未列条目，仅以「deep model–system codesign」「把训练与推理推到功耗墙」的表述呼应，且全文无「RL 与评测占 30-40%」之数——报告自己的算力口径是中训练 20%、RL 21%（§1 p.3，详见 §六与 §九第 12 行）。
 
-由此推出全文主线：HBM 容量是首要约束 → KV 必须变小（MSA2）→ KV 剩余部分必须搬出 HBM（MFlashKV）→ 搬运可隐藏的前提是访问模式可预测（lookahead 索引）。精读员注：这条因果链每一环的参数都能从上一环推出，自洽度是本报告最值得学的地方。
+由此推出全文主线：HBM 容量是首要约束 → KV 必须变小（MSA2）→ KV 剩余部分必须搬出 HBM（MFlashKV）→ 搬运可隐藏的前提是访问模式可预测（lookahead 索引）。本文注：这条因果链每一环的参数都能从上一环推出，自洽度是本报告最值得学的地方。
 
 ## 三、核心机制一：MSA2 稀疏注意力（§2.1 p.4-7，§3.1 p.11-13）
 
@@ -49,7 +49,7 @@ QAT 从 1M 中训练阶段开始贯穿 SFT 与 RL，训练前向、RL rollout、
 
 ### 3.3 kernel 收益与同行对比
 
-相对上代 MSA 的注意力 kernel TFLOP/s（Figure 6，p.13；仅注意力 kernel，不含索引器与 TopK；各方法用各自原生头配置）：BF16 前向 3.98×、BF16 反向 1.54×、FP8 prefill 4.48×、FP8 decode 8.00×。同图对比 QSA、GLM DSA、DeepSeek-V4-Pro CSA，四个工况 MSA2 全部领先。精读员注：公众号把 4.48×/8× 称为「Prefilling 和 Decoding 吞吐」，报告口径是 kernel 级 TFLOP/s，引用时应降级措辞；对比也非同配置受控实验。
+相对上代 MSA 的注意力 kernel TFLOP/s（Figure 6，p.13；仅注意力 kernel，不含索引器与 TopK；各方法用各自原生头配置）：BF16 前向 3.98×、BF16 反向 1.54×、FP8 prefill 4.48×、FP8 decode 8.00×。同图对比 QSA、GLM DSA、DeepSeek-V4-Pro CSA，四个工况 MSA2 全部领先。本文注：公众号把 4.48×/8× 称为「Prefilling 和 Decoding 吞吐」，报告口径是 kernel 级 TFLOP/s，引用时应降级措辞；对比也非同配置受控实验。
 
 ## 四、核心机制二：MFlashKV（§3.3.2，p.21-22）
 
@@ -61,9 +61,9 @@ SSD-backed 配置下完整 KV 历史放本地/远程 SSD，HBM 只留：活跃�
 - **GPU 驱动异步 I/O**：提交 kernel 发出批量读后即返回（无常驻轮询 kernel），消费注意力执行前由独立完成 kernel 校验完成状态并建立数据可见性；本地与远程 SSD 端点均无逐 I/O 的 CPU 处理。
 - **与计算的重叠窗口**：m=2 lookahead 使索引计算、I/O 提交、SSD 读全部落进前序层计算窗口。
 
-### 4.2 与 memory-tiering 系列的对照（精读员注）
+### 4.2 与 memory-tiering 系列的对照（本文注）
 
-既有笔记系列（`../kv_cache/04_memory_tiering/`，Strata/DirectKV/NEO/eLLM/FlatCake）走的是系统侧路线：在访问模式不可预测的前提下，用 GPU-assisted I/O、大块传输、cache-aware 调度把损失压低。MFlashKV 是模型侧路线：MSA2 的块级稀疏 + 两层提前索引使「下一步要读哪些页」提前两层确定，SSD 随机读从不可规划的开销变成可预取的确定性工作集。两条路线的分工：系统侧方案对任意模型生效、是推理框架的通用能力；模型侧方案收益更大（SSD 成一级 KV 存储、HBM 只留索引与热块）但要求模型结构、索引训练、页布局、I/O 引擎四位一体。精读员注：这也是对 vLLM 三代 offloading（OffloadingConnector/tiering，见本仓 09 目录）的提醒——通用 offload 的访问不可预测性是模型结构给定的，框架侧只能缓解。
+既有笔记系列（`../kv_cache/04_memory_tiering/`，Strata/DirectKV/NEO/eLLM/FlatCake）走的是系统侧路线：在访问模式不可预测的前提下，用 GPU-assisted I/O、大块传输、cache-aware 调度把损失压低。MFlashKV 是模型侧路线：MSA2 的块级稀疏 + 两层提前索引使「下一步要读哪些页」提前两层确定，SSD 随机读从不可规划的开销变成可预取的确定性工作集。两条路线的分工：系统侧方案对任意模型生效、是推理框架的通用能力；模型侧方案收益更大（SSD 成一级 KV 存储、HBM 只留索引与热块）但要求模型结构、索引训练、页布局、I/O 引擎四位一体。本文注：这也是对 vLLM 三代 offloading（OffloadingConnector/tiering，见 `09_inference_system` 目录）的提醒——通用 offload 的访问不可预测性是模型结构给定的，框架侧只能缓解。
 
 ## 五、部署栈其余部分（§3.3）
 
@@ -78,7 +78,7 @@ SSD-backed 配置下完整 KV 历史放本地/远程 SSD，HBM 只留：活跃�
 
 ### 5.1 AFD：非对称饱和建模（§3.3.3，p.22-23）
 
-attention 与 MoE 的高效工作点不同：前者 memory-bound、后者 batch 越大越划算，同池部署使二者 batch 与并行配置耦合。AFD 把两者拆成独立 GPU 池，微批流水连接，小 attention 微批喂大专家批。报告给了专家算术强度模型：`I_ffn(n_e) = 6hf·n_e / (3β₄hf + c·n_e)`，半饱和点 `n_{1/2} = 3β₄hf/c`（h=7,168、f=5,120、β₄ 为 FP4 每元素字节；式 19）；`n_e ≪ n_{1/2}` 时专家权重流量主导。Figure 12 的推论（解析模型非实测）：加大 EP 宽度降低 FFN-通信交叉负载、缩短段时间，但三档 EP 宽度的 combine crossover 相同——**更宽 EP 不提高每专家 token 上限**，收益只在时间维度。
+attention 与 MoE 的高效工作点不同：前者 memory-bound、后者 batch 越大越划算，同池部署使二者 batch 与并行配置耦合。AFD 把两者拆成独立 GPU 池，微批流水连接，小 attention 微批喂大专家批。报告给了专家算术强度模型：`I_ffn(n_e) = 6hf·n_e / (3β₄hf + c·n_e)`，半饱和点 `n_{1/2} = 3β₄hf/c`（h=7,168、f=5,120、β₄ 为 FP4 每元素字节；公式 19）；`n_e ≪ n_{1/2}` 时专家权重流量主导。Figure 12 的推论（解析模型非实测）：加大 EP 宽度降低 FFN-通信交叉负载、缩短段时间，但三档 EP 宽度的 combine crossover 相同——**更宽 EP 不提高每专家 token 上限**，收益只在时间维度。
 
 ### 5.2 功耗外部性（§3.3.4，p.23-24）
 
@@ -106,7 +106,7 @@ attention 与 MoE 的高效工作点不同：前者 memory-bound、后者 batch 
 
 ### 7.1 MSynth：RL 任务合成（§6.1 p.29-33）
 
-任务统一为 Harbor 格式 (Query, World, Verifier) 三元组，Verifier 对 policy 隐藏。四条流水线：标准流水线（挖掘真实场景）+ 三条定向流水线（弱类目合成、在线失败模式挖掘、opt-in 内部工作区快照重放）。所有候选过 Mill 精炼：Author→Solver→Reviewer 三个 agent 严格上下文隔离，机械门要求参考解重复通过、no-op 失败、trap 全拒、替代解全收；随后盲测 rollout + 只见任务实况的 Reviewer 按缺陷/作弊分类学（不可解规格、泄漏、坏验证器、过/过松约束、篡改历史或测试）判 correct/false negative/false positive；Controller 分 clean/usable/disputed/unsolvable 四路。精读员注：Mill 对 reward hacking 的工程化处理（trap + 盲审 + 分类学）是这份报告里可迁移性最强的部分，适用于一切可验证奖励的 RL 数据生产。
+任务统一为 Harbor 格式 (Query, World, Verifier) 三元组，Verifier 对 policy 隐藏。四条流水线：标准流水线（挖掘真实场景）+ 三条定向流水线（弱类目合成、在线失败模式挖掘、opt-in 内部工作区快照重放）。所有候选过 Mill 精炼：Author→Solver→Reviewer 三个 agent 严格上下文隔离，机械门要求参考解重复通过、no-op 失败、trap 全拒、替代解全收；随后盲测 rollout + 只见任务实况的 Reviewer 按缺陷/作弊分类学（不可解规格、泄漏、坏验证器、过/过松约束、篡改历史或测试）判 correct/false negative/false positive；Controller 分 clean/usable/disputed/unsolvable 四路。本文注：Mill 对 reward hacking 的工程化处理（trap + 盲审 + 分类学）是这份报告里可迁移性最强的部分，适用于一切可验证奖励的 RL 数据生产。
 
 ### 7.2 28 个领域专家 + CISPO（§6.2 p.33-37）
 
@@ -138,7 +138,7 @@ RSI：公众号称 M4 早期版本参与自身后训练研发、占研发总算�
 
 **真实仓库审计**（§6.6.3）：口径是「风险收敛」而非「找到特定 bug」——10 个生产开源仓库跨六语言生态（rdesktop/proftpd/net-snmp/httpd/7zip 的 C/C++、grafana 的 Go/TS、roundcubemail 的 PHP、django 的 Python、rails 的 Ruby、spring-ai 的 Java），最初 198 个历史 CVE 种子；试点中模型反复报出真实的未记录漏洞，于是用三个模型各 8 遍共 24-pass 扫描加人工分诊确认 358 个此前未记录漏洞，ground truth 扩到 556。评测在标准 Claude Code harness 内用最小无引导提示，F2 分数（recall 双倍权重）为主指标：单轮 Pass@1 定位并修补 48.2%（F2=52.4%），三轮 Pass@3 过 70.9%。
 
-精读员注：§6.6.2/6.6.3 使公众号「破解密码方案」「发现未知漏洞」两条声明有了报告支撑（修正见 §九第 3 行），但能力口径是**内部安全检查点**、公开版已限制（公众号自述）；仍无报告支撑的是「组合漏洞逃逸沙箱、获取宿主机权限并攻击公司基础设施」。§6.6.4 真实金融案例本次精读未展开：未核实。
+本文注：§6.6.2/6.6.3 使公众号「破解密码方案」「发现未知漏洞」两条声明有了报告支撑（修正见 §九第 3 行），但能力口径是**内部安全检查点**、公开版已限制（公众号自述）；仍无报告支撑的是「组合漏洞逃逸沙箱、获取宿主机权限并攻击公司基础设施」。§6.6.4 真实金融案例本次精读未展开：未核实。
 
 ### 7.6 结论与八条自述局限（§7 p.64-65）
 
@@ -160,11 +160,11 @@ Agentic Coding（11 项中 10 项开源第一）：
 
 读法：开源阵营内部长程 agentic 编码确实领先，但 Terminal Bench 输 Kimi K3.1 十余分；对专有前沿在 SWE-Marathon 级别仍有约 30 分量级差距（44.0 vs Fable 5.2 的 73.3）。研究/系统工程类 6 项中 5 项开源第一（FrontierCS 46.6，+12.6；RSI-Infra 22.5，+8.3；Posttrain Bench 38.2）；Computer Use：OSWorld v2.1 80.0，距 Claude Opus 5.5 的 81.8 差 1.8 分（报告自述「competitive」）。表内列对位按 layout 模式重提的 Table 2（p.54）校正：开源列序为 Kimi K3.1 / DeepSeek-V4.1-FlashPro / GLM-5.3。
 
-吞吐（§1 p.3 + Figure 1b）：950DT 上 100 tps/用户打到 1,589 tps/卡，「matching GB300 peers and beating all GB200 baselines」；GB200/GB300 数据来自 SemiAnalysis InferenceX（全文唯一第三方信源）。950DT 的 HBM 容量/带宽为 GB300 的 50%、FP4 峰值算力 13%（新智元媒体口径补绝对值：144GB HBM、4TB/s，与比例互洽）。
+吞吐（§1 p.3 + Figure 1b）：950DT 上 100 tps/用户打到 1,589 tps/卡，「matching GB300 peers and beating all GB200 baselines」；GB200/GB300 数据来自 SemiAnalysis InferenceX（报告性能数字唯一的第三方信源）。950DT 的 HBM 容量/带宽为 GB300 的 50%、FP8 峰值 20%、FP4 峰值 13%；绝对值由报告 Figure 1 内嵌图直接给出（144 vs 288 GB、4 vs 8 TB/s、1 vs 5 PF、2 vs 15 PF）。
 
 effort 档位（Figure 28，p.57）：low→max 三基准分别 +18.3 分@1.5×、+10.6 分@1.9×、+7.4 分@5.7× 输出 token——token 换分数的曲线单调、可预期。
 
-定价（仅公众号口径，报告未载）：国内每百万 token 输入 5 元/输出 20 元/缓存读 0.3 元；海外 $0.8/$3.1/$0.05。缓存读仅为输入价 6%，与 KV 住 SSD 的架构叙事自洽（精读员注）。时效提醒：价格与开源计划变动快，引用前复核。
+定价（仅公众号口径，报告未载）：国内每百万 token 输入 5 元/输出 20 元/缓存读 0.3 元；海外 $0.8/$3.1/$0.05。缓存读仅为输入价 6%，与 KV 住 SSD 的架构叙事自洽（本文注）。时效提醒：价格与开源计划变动快，引用前复核。
 
 ## 九、公众号文（官方发布文 + 新智元实测）vs 技术报告口径差异
 
@@ -182,13 +182,13 @@ effort 档位（Figure 28，p.57）：low→max 三基准分别 +18.3 分@1.5×�
 | 10  | 新智元：「面对同量级开源模型更是拉出数倍优势」                                                                         | 报告口径为 1,589 tps/卡@100 tps/用户「matching GB300 peers, beating all GB200 baselines」（§1 p.3）；「数倍」无对应数字                                                                                                                                                           | 未核实，按报告原文引用                               |
 | 11  | 新智元与开发者：「近 3T 开源模型」「开源后能冲进全球开源前二」                                                         | 权重截至 2026-12-04 未放出（repo README: "We will release the weights soon"）；「开源前二」为匿名 X 开发者预判                                                                                                                                                                    | 「开源」是预定口径非既成事实；「前二」是 hearsay     |
 | 12  | 官方文与新智元：「强化学习和评测占整个研发过程 30-40% 的算力」                                                         | 报告口径：中训练 20% + RL 21%，分母是预训练算力（§1 p.3）；「30-40%」的口径是「整个研发过程」且含评测，分母与范围均不同                                                                                                                                                           | 两口径并存时各自注明分母                             |
-| 13  | 新智元：950DT 配 144GB HBM、4TB/s 带宽                                                                                 | 报告只给比例（HBM 容量/带宽为 GB300 的 50%，§1 p.3）；144GB/4TB/s 恰为 GB300 公开规格（288GB/8TB/s）之半，与报告比例互洽                                                                                                                                                          | 芯片绝对规格另核华为资料，媒体数字暂记「媒体口径」   |
+| 13  | 新智元：950DT 配 144GB HBM、4TB/s 带宽                                                                                 | 报告 Figure 1 内嵌图即给出绝对值（144 vs 288 GB、4 vs 8 TB/s，另有 FP8 1 vs 5 PF、FP4 2 vs 15 PF）；§1 正文只给比例（HBM 容量/带宽为 GB300 的 50%）。新智元数字与报告一致                                                                                                                                                          | 按报告 Figure 1 口径引用                             |
 
-## 十、总评与折扣清单
+## 十、总评与适用边界
 
 **判断**：这是近年少见的把「约束 → 架构 → 系统 → 数据 → 算法 → 基础设施」整条链写透的厂商报告。技术上最实的贡献有四块：MSA2 的参数锁定设计（MQA 解耦算术强度与块大小 → 16-token 块对齐 4 KiB SSD 页 → lookahead 让 SSD 读可预取）、MFlashKV 的确定性预取存储栈、Mill 的反 reward-hacking 数据流水线，以及 §6.6 把密码分析与仓库审计做到可核验披露的程度（工件开源、负责任披露、明确不影响标准化密码）。基准面上「开源第一（27/30）」成立，但「智能前沿」要按开源口径理解，对专有前沿差距仍大（SWE-Marathon 44.0 vs 73.3），§7 局限章自己也承认这一点并列出八条短板。
 
-折扣清单（引用本报告任何数字时建议逐条带上）：
+适用边界（引用本报告任何数字时建议逐条带上）：
 
 1. 全部基准为厂商自报（附录 B 载明评测协议，本文未逐项复核第三方榜单数字）。
 2. kernel 对比各方法用原生头配置，非同配置受控实验；4.48×/8× 是 kernel TFLOP/s 不是端到端吞吐；Figure 12/19 等为解析模型非实测。
@@ -198,7 +198,7 @@ effort 档位（Figure 28，p.57）：low→max 三基准分别 +18.3 分@1.5×�
 6. 密码分析与漏洞挖掘两项声明有报告实证（§6.6.2/6.6.3），但用的是内部网络安全检查点而非公开版；「沙箱逃逸攻击公司基础设施」与 RSI 15% 算力占比仍无报告支撑。
 7. 主表成绩统一在 Max effort 档，与日常低成本档位的体验有差距（Figure 28 显示 low→max 差 7-18 分）；§7 自述 effort 分配与产出-声明一致性是当前短板。
 
-## 十一、与本仓内容的衔接
+## 十一、与仓内其他内容的衔接
 
 - `kv_cache/04_memory_tiering/`：MFlashKV 与 Strata（GPU-assisted I/O + cache-aware 调度）构成同一问题的模型侧/系统侧两解；DirectKV/NEO/eLLM 的页对齐与预取思想在 MFlashKV 与 Fast MegaEngine 里均有回声。对照文已写成：[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照](mflashkv-vs-tiering.md)。
 - 09_inference_system 的 vLLM 三代 offloading（OffloadingConnector/tiering）：通用路径的访问不可预测性是模型结构给定的，M4 给出模型侧解法。
@@ -210,7 +210,7 @@ effort 档位（Figure 28，p.57）：low→max 三基准分别 +18.3 分@1.5×�
 - 技术报告 PDF：papers/minimax-m4-technical-report.pdf（本目录，78 页）
 - 技术报告仓库：<https://github.com/MiniMax-AI/MiniMax-M4>
 - 密码分析验证脚本与工件：<https://github.com/MiniMax-AI/Research>
-- 本仓对照篇：[mflashkv-vs-tiering.md](mflashkv-vs-tiering.md)（与 memory-tiering 五篇的路线对照）
+- 系列内对照篇：[mflashkv-vs-tiering.md](mflashkv-vs-tiering.md)（与 memory-tiering 五篇的路线对照）
 - 公众号发布文：<https://mp.weixin.qq.com/s/W7QO62j4ltKKipv5VIgD9w>
 - 新智元首发实测《昇腾扛起3T大模型，国产芯上跑出开源「天花板」！MiniMax M4首发实测》（2026-12-04 抓取）：<https://mp.weixin.qq.com/s/0feMsXYh20N2XpLl_M193A>
 - SemiAnalysis InferenceX（报告引用的 GB200/GB300 数据源，本文未独立核对）

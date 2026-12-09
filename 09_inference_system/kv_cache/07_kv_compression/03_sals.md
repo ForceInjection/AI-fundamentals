@@ -30,7 +30,7 @@ NeurIPS 2025 的 SALS 把第三件事也搬进了压缩域：token 选择本身�
 
 投影矩阵来自离线标定（§4.2，pp.5–6；标定配方见 §5.1，p.8）：从 C4 语料随机抽 512 条长度 4096 的序列，收集其 pre-RoPE key，把每个 token 的「头数 × 头维」拼成 `nd` 维向量，算经验协方差 `C = K^T K`，再做特征分解 `C = UΣU^T`，取前 `r` 个特征向量作投影 `U_r ∈ R^{nd×r}`——所有头共享同一个 `U_r`（论文称 multi-head joint projection），把多头键压进 "a compact single-head latent space"（§4.1，p.5）。键侧压缩率即 `d/r`，实验取两档：`r = 25%` 与 `12.5%`（p.8）。
 
-为什么敢让所有头共享：Lemma 1（p.6）证明逐头分块投影集 `B_r` 是联合投影集 `U_r` 的子集，因此联合投影的最优能量捕获不低于逐头。精读员注：这段证明是集合包含论证（`B_r ⊆ U_r`），"不亏"是必然而非洞见；真正的精度依据是 Palu 观察到的"联合压保留全局信息"，而联合投影重建更贵的代价，交给下一节的稀疏选择去抵消。
+为什么敢让所有头共享：Lemma 1（p.6）证明逐头分块投影集 `B_r` 是联合投影集 `U_r` 的子集，因此联合投影的最优能量捕获不低于逐头。本文注：这段证明是集合包含论证（`B_r ⊆ U_r`），"不亏"是必然而非洞见；真正的精度依据是 Palu 观察到的"联合压保留全局信息"，而联合投影重建更贵的代价，交给下一节的稀疏选择去抵消。
 
 ### 2.2 潜空间内做选择：不重建、不加存储
 
@@ -42,7 +42,7 @@ NeurIPS 2025 的 SALS 把第三件事也搬进了压缩域：token 选择本身�
 
 Algorithm 1（p.7）把 decode 一步的流程写清楚：新 token 投影入潜空间并入缓存（步骤 2–3）→ 前 `r⋆` 维内积出近似分数（4）→ TopK 选出索引集 C（5）→ 只对 C 做 `K_C = K̃_C U_r^T` 重建（6）→ 对 query 与被选 key 施加 RoPE（7）→ 在选中子集上跑标准 FlashAttention（8）→ `y = p V̂_C`（9）。
 
-关键工程动作是把 token 选择、重建、RoPE 融合进一个 Triton kernel，它"reduces memory traffic by 7.69× to 14.28×, depending on the chosen sparsity level and low-rank compression ratio, compared to the standard FlashAttention implementation"（p.7）。流量模型（§4.5，p.7）：全量 attention 每步搬 `2sd` 个元素；SALS 分两步——选择读 `s·r⋆`，选中后二次访问低秩 key 与 value 各 `kr`，合计 `sr⋆ + 2kr`，记忆带宽口径的加速比 `2sd/(sr⋆ + 2kr) = 2/(d_{r⋆} + 2 d_r k_s)`（其中 `d_{r⋆} = r⋆/d`、`d_r = r/d`、`k_s = k/s`）。精读员注：后文 Table 2/3 的 Memory Access 列与这个公式吻合（见报告 §四），说明该列量的是"访存比"而非"缓存大小比"——后者是另一列 Comp. ratio。
+关键工程动作是把 token 选择、重建、RoPE 融合进一个 Triton kernel，它"reduces memory traffic by 7.69× to 14.28×, depending on the chosen sparsity level and low-rank compression ratio, compared to the standard FlashAttention implementation"（p.7）。流量模型（§4.5，p.7）：全量 attention 每步搬 `2sd` 个元素；SALS 分两步——选择读 `s·r⋆`，选中后二次访问低秩 key 与 value 各 `kr`，合计 `sr⋆ + 2kr`，记忆带宽口径的加速比 `2sd/(sr⋆ + 2kr) = 2/(d_{r⋆} + 2 d_r k_s)`（其中 `d_{r⋆} = r⋆/d`、`d_r = r/d`、`k_s = k/s`）。本文注：后文 Table 2/3 的 Memory Access 列与这个公式吻合（见报告 §四），说明该列量的是"访存比"而非"缓存大小比"——后者是另一列 Comp. ratio。
 
 ### 2.4 键走低秩、值走量化，近期窗口留精度
 
@@ -76,7 +76,7 @@ Algorithm 1（p.7）把 decode 一步的流程写清楚：新 token 投影入潜
 
 论文自认的边界有四条：短序列有开销（p.10）；12.5% 档并非无损，退化集中在 "where the retrieval dependency is strongest" 的 NIAH-Single-1 与 Multi-Key-2（p.10）；附录末句提出层自适应秩选择 "could further enhance compression efficiency"（p.15），即当前"一秩到底"留了余量；方法属校准型，换模型需重算投影与标定（p.8）。
 
-精读员注补充几条论文没展开的：
+本文注补充几条论文没展开的：
 
 - **硬件只有一句 "one GPU (ampere architecture)"**（p.7）：型号、显存、带宽全缺，5.7× 在什么器件上成立无法复现判定；效率对照中 FA2 与 GPT-Fast 的精度与 kernel 实现也未说明。
 - **附录 Figure 4(c) 的读数与 12.5% 档的精度损失方向一致**：LLaMA2-7B 多数层留住 90% 方差要 500–1300 个主成分（满维 4096，读图值），12.5% 档只给 512 维——连 90% 方差都盖不满；RULER 均值掉到 75.86 与其呼应。25% 档（1024 维）则大体盖住这条线。

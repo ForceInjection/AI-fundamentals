@@ -1,6 +1,6 @@
 # MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照
 
-> **元信息**：本文是 [KV Cache 内存层级系列](../kv_cache/04_memory_tiering/01_memory-tiering-overview.md)（DirectKV/NEO/eLLM/Strata/FlatCake 五篇精读 + 总纲）的模型侧对照篇，对象是 MiniMax M4 的 MFlashKV。MFlashKV 侧数字转自 M4 技术报告（78 页 PDF 逐节精读见 [minimax-m4-report.md](minimax-m4-report.md)，PDF 在 [papers/](papers/minimax-m4-technical-report.pdf)），全部为厂商自报口径；论文侧数字转自本仓五篇精读笔记（论文自测口径）。两侧跨硬件、跨负载、跨精度，**不可直接互比**。框架支持现状为 2026-12-04 快照：本地 vLLM 仓库 `2f5d8a2b1`、SGLang 仓库 `f4de6abee6`，上游信息来自 GitHub PR 检索。整理日期 2026-12-04。精读员注 = 本文推断；未核实 = 查不到支撑。
+> **元信息**：本文是 [KV Cache 内存层级系列](../kv_cache/04_memory_tiering/01_memory-tiering-overview.md)（DirectKV/NEO/eLLM/Strata/FlatCake 五篇精读 + 总纲）的模型侧对照篇，对象是 MiniMax M4 的 MFlashKV。MFlashKV 侧数字转自 M4 技术报告（78 页 PDF 逐节精读见 [minimax-m4-report.md](minimax-m4-report.md)，PDF 在 [papers/](papers/minimax-m4-technical-report.pdf)），全部为厂商自报口径；论文侧数字转自该系列五篇精读笔记（论文自测口径）。两侧跨硬件、跨负载、跨精度，**不可直接互比**。框架支持现状为 2026-12-04 快照：本地 vLLM 仓库 `2f5d8a2b1`、SGLang 仓库 `f4de6abee6`，上游信息来自 GitHub PR 检索。整理日期 2026-12-04。后续进展：MFlashKV 已于 2026-12-06 开源，代码走读见 [MFlashKV 开源解析](mflashkv-open-source.md)，论文逐数核对见 [MFlashKV 论文解读](mflashkv-paper.md)，部署栈全景见 [算力受限下的万亿 MoE：M4 的五个系统对策](m4-deployment-stack.md)。本文注 = 本文推断；未核实 = 查不到支撑。
 
 ## 一、同题作文：五个系统侧答案，与一个从模型里长出来的答案
 
@@ -8,7 +8,7 @@ Strata 在局限节里写了一句话（§6，p.13）：「当前只隐藏 host 
 
 五篇论文与 MFlashKV 解的是同一道题：KV cache 按上下文线性增长，HBM 装不下之后怎么办。五篇的答案全部落在系统层：去搬运（DirectKV）、挪计算（NEO）、并账本（eLLM）、重排调度（Strata）、不迁移（FlatCake）。M4 的答案落在模型层：MSA2 稀疏注意力让「decode 时每层要读哪些 KV」提前两层变成确定清单，MFlashKV 据此把全量 KV 的一级居所直接放到 SSD。
 
-判断先给（折扣清单见 §六）：是第六条路线，成立条件也最苛刻。它把系统侧路线一直在对付的访问不可预测问题，从源头挪进了模型设计；代价是这条路向「自带确定性访存的模型」开放，五篇论文服务的其他模型都走不上去。
+判断先给（适用边界见 §六）：是第六条路线，成立条件也最苛刻。它把系统侧路线一直在对付的访问不可预测问题，从源头挪进了模型设计；代价是这条路向「自带确定性访存的模型」开放，五篇论文服务的其他模型都走不上去。
 
 ## 二、系统侧路线的公共前提：访问不可预测
 
@@ -76,7 +76,7 @@ MSA2 侧：lookahead 留出的窗口里装着两个 MoE 块加一次注意力计
 
 ![FlatCake 定写侧，MFlashKV 定读侧：读写两端的不确定性都被领域性质消除](img/mflashkv-write-read-symmetry.png)
 
-其二，它是对总纲「统一命名空间 + 成本旋钮」设想的一个软件侧回应。总纲设想硬件提供「地址段即层级标签」与可查询的带宽档位；FlatCake 用 64 位 GVA 把介质标签烤进地址，是写侧的字面实现。MFlashKV 没有做统一命名空间，它暴露的是另一种信息：未来的读集合。效果等价于成本旋钮设想里的显式预取接口，只是信息源从硬件元数据换成了模型前向。精读员注：这个对照是本文的整理观点，报告原文只陈述自身设计。
+其二，它是对总纲「统一命名空间 + 成本旋钮」设想的一个软件侧回应。总纲设想硬件提供「地址段即层级标签」与可查询的带宽档位；FlatCake 用 64 位 GVA 把介质标签烤进地址，是写侧的字面实现。MFlashKV 没有做统一命名空间，它暴露的是另一种信息：未来的读集合。效果等价于成本旋钮设想里的显式预取接口，只是信息源从硬件元数据换成了模型前向。本文注：这个对照是本文的整理观点，报告原文只陈述自身设计。
 
 其三，通用性与上限的交换划定了边界。五篇论文对任意标准注意力模型生效（其中 DirectKV 硬绑 NVLink-C2C、NEO 硬绑大 CPU 内存、Strata 硬绑 SGLang 生态，但注意力结构是通用的）；MFlashKV 只对「从预训练起就带确定性访存的模型」生效，且收益依赖完整定制栈（MSA2 kernel、索引器、页对齐布局、I/O 引擎）。一张表说清分工：
 
@@ -103,13 +103,13 @@ MSA2 侧：lookahead 留出的窗口里装着两个 MoE 块加一次注意力计
 
 三条可能路径，均为推断而非事实：
 
-1. 官方放独立 serving 栈（照报告 §3.3 的 Fast MegaEngine 形态），通用框架只接模型不接存储栈。精读员注：报告的全部吞吐数字都在自研栈上取得，这条路对厂商最省事。
+1. 官方放独立 serving 栈（照报告 §3.3 的 Fast MegaEngine 形态），通用框架只接模型不接存储栈。本文注：报告的全部吞吐数字都在自研栈上取得，这条路对厂商最省事。
 2. vLLM 侧扩展 KVConnector 语义，允许模型前向把逐层选块清单下发到连接器（需要新的元数据通道与生命周期约定，改动不小）。
 3. 稀疏模型专用 connector（M 系列与 DeepSeek CSA 系各自实现，重复建设）。
 
 ### 5.3 硬件前提：超节点与不可平移的部分
 
-报告声称的吞吐数字（950DT 上 1,589 tps/卡 @ 100 tps/用户）全部在国产超节点上取得。超节点指华为昇腾 950DT、平头哥真武 M890 这类把大量卡经高速互联组成逻辑单机的形态，报告对其特性的概括是「inter-device communication is extremely fast and compute and memory bandwidth are tightly balanced」（卡间通信极快、算力与显存带宽紧平衡，§3.3.1）。这个前提直接改写了优化取舍：索引器拆到独立设备组的前提是超节点内通信快到 overlap 不划算（延迟约 −10%、吞吐约 −2%）；Fast MegaEngine 的跨卡交接走对端映射显存。部署在非超节点设备上时，报告的对应方案是注意力-FFN 分离（AFD，§3.3.3），报告自己区分了这两个世界。折扣清单第 1 条的「不可平移」即指此：普通集群没有这个互联前提，超节点专属的取舍与吞吐数字都不能照搬。950DT 的绝对规格可三方互洽：媒体口径的 144 GB HBM、4 TB/s 带宽，恰为 GB300 公开规格（288 GB / 8 TB/s）之半，与报告的「GB300 的 50%」比例一致；FP4 峰值算力 13% 为报告口径。
+报告声称的吞吐数字（950DT 上 1,589 tps/卡 @ 100 tps/用户）全部在国产超节点上取得。超节点指华为昇腾 950DT、平头哥真武 M890 这类把大量卡经高速互联组成逻辑单机的形态，报告对其特性的概括是「inter-device communication is extremely fast and compute and memory bandwidth are tightly balanced」（卡间通信极快、算力与显存带宽紧平衡，§3.3.1）。这个前提直接改写了优化取舍：索引器拆到独立设备组的前提是超节点内通信快到 overlap 不划算（延迟约 −10%、吞吐约 −2%）；Fast MegaEngine 的跨卡交接走对端映射显存。部署在非超节点设备上时，报告的对应方案是注意力-FFN 分离（AFD，§3.3.3），报告自己区分了这两个世界。适用边界第 1 条的「不可平移」即指此：普通集群没有这个互联前提，超节点专属的取舍与吞吐数字都不能照搬。950DT 的绝对规格由报告 Figure 1 内嵌图直接给出：144 GB HBM、4 TB/s 带宽，恰为 GB300（288 GB / 8 TB/s）之半，与正文「GB300 的 50%」比例一致；FP4 峰值算力 13% 为报告口径。
 
 ### 5.4 三个观察点
 
@@ -117,11 +117,11 @@ MSA2 侧：lookahead 留出的窗口里装着两个 MoE 块加一次注意力计
 2. DeepSeek V4-Pro CSA 与 GLM DSA 是否也配了 SSD 侧预取（报告未提：未核实）。若他们也做了，「SSD 一级居所」就不是 M4 独有，第五节的抽象错位会变成两个框架同时要解的问题。
 3. vLLM 的 KVConnector 协议在 2026 年内是否会为稀疏模型加块级预取语义（可盯 minimax_m3 目录与 kv_offload 目录的并行改动）。
 
-## 六、总评与折扣清单
+## 六、总评与适用边界
 
 **判断**：MFlashKV 是本系列地图上的第六条路线（计划暴露），它把系统侧路线的公共前提（访问不可预测）变成了模型侧的设计产出。四个咬合点（MQA 解耦、页对齐、lookahead、异步 I/O）是 MSA2 与 MFlashKV 必须合在一起讲的缘故，也是它区别于「又一个稀疏注意力」的实质：缺任何一环，方案退回系统侧世界。它与 FlatCake 的对称性（写侧定位对读侧计划）和与 Strata 边界声明的互补（dense 通用 vs sparse 专用），指向同一个结论：MFlashKV 提供的不是更好的通用搬运机制，是让 offload 变得简单的前提条件。对五篇论文服务的标准注意力模型，本系列的全部结论不受影响。
 
-折扣清单（引用本文任何对比时建议带上）：
+适用边界（引用本文任何对比时建议带上）：
 
 1. MFlashKV 侧数字全部为厂商自报；权重未开源（截至 2026-12-04），第三方不可复现；吞吐数字（1,589 tps/卡）依赖超节点与完整自研栈。
 2. MFlashKV 有专门的 companion paper 讲缓存管理与评测，本文未读，「不引入额外开销」的量化证据缺口仍在：未核实。
@@ -133,14 +133,14 @@ MSA2 侧：lookahead 留出的窗口里装着两个 MoE 块加一次注意力计
 
 ## 七、诚实声明
 
-- 本文 MFlashKV 侧内容转自 MiniMax M4 技术报告（厂商自报口径，PDF 在 [papers/](papers/minimax-m4-technical-report.pdf)）；论文侧内容转自本仓五篇精读笔记（论文自测口径）。两侧未做任何复现或交叉验证。
-- 「第六条路线」「读写两端不确定性消除」「与 FlatCake 的对称性」「对总纲设想的软件侧回应」均为本仓的整理观点，报告与论文原文只陈述各自设计。
+- 本文 MFlashKV 侧内容转自 MiniMax M4 技术报告（厂商自报口径，PDF 在 [papers/](papers/minimax-m4-technical-report.pdf)）；论文侧内容转自该系列五篇精读笔记（论文自测口径）。两侧未做任何复现或交叉验证。
+- 「第六条路线」「读写两端不确定性消除」「与 FlatCake 的对称性」「对总纲设想的软件侧回应」均为本文的整理观点，报告与论文原文只陈述各自设计。
 - vLLM/SGLang 支持现状的三个证据源（本地仓库 commit、GitHub PR 文件列表、关键词检索）均为 2026-12-04 状态；本地基线早于上游 HEAD，上游信息以 PR 检索为准。
 - 第五节的三条移植路径与三个观察点中的条件判断，均为推断，已逐条标注。
 
 ## 参考资料
 
-- M4 技术报告：[papers/minimax-m4-technical-report.pdf](papers/minimax-m4-technical-report.pdf) · [GitHub 仓库](https://github.com/MiniMax-AI/MiniMax-M4) · 本仓精读：[minimax-m4-report.md](minimax-m4-report.md)
+- M4 技术报告：[papers/minimax-m4-technical-report.pdf](papers/minimax-m4-technical-report.pdf) · [GitHub 仓库](https://github.com/MiniMax-AI/MiniMax-M4) · 系列内精读：[minimax-m4-report.md](minimax-m4-report.md)
 - 系列总纲：[当 KV 装不进显存：五篇论文的五种内存账](../kv_cache/04_memory_tiering/01_memory-tiering-overview.md)（含 DirectKV/NEO/eLLM/Strata/FlatCake 五篇链接与数字口径注解）
 - 框架代码：vLLM `2f5d8a2b1`（`vllm/v1/kv_offload/base.py`、`vllm/v1/core/sched/scheduler.py`）、SGLang `f4de6abee6`（`python/sglang/srt/models/minimax_m3.py`）、vLLM 上游 PR [#60930](https://github.com/vllm-project/vllm/pull/60930)、[#68207](https://github.com/vllm-project/vllm/pull/68207)
-- 相关本仓内容：[KV Offloading 架构对比](../kv_cache/01_concepts/07_offloading/01_kv_offloading.md) · [稀疏注意力 × KV Offloading 的八个问题](../kv_cache/01_concepts/07_offloading/04_sparse_attention_driven_offloading_problems.md) · [FAST'26 KV × 存储五场景](../kv_cache/03_fast26/01_fast26-kv-storage-five-scenarios.md)
+- 相关内容：[KV Offloading 架构对比](../kv_cache/01_concepts/07_offloading/01_kv_offloading.md) · [稀疏注意力 × KV Offloading 的八个问题](../kv_cache/01_concepts/07_offloading/04_sparse_attention_driven_offloading_problems.md) · [FAST'26 KV × 存储五场景](../kv_cache/03_fast26/01_fast26-kv-storage-five-scenarios.md)

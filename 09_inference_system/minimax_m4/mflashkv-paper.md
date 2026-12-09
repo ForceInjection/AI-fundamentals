@@ -17,8 +17,6 @@
 
 ![论文 Figure 1：各稀疏注意力 serving 设计的每 token 速度与 KV 容量/放置对照——GPU HBM($220/GB)→Host DRAM($10-34/GB)→本地 SSD($1.25/GB)→disaggregated SSD pool($1.25/GB)，MFlashKV 以模型-存储协同设计达到 PB 级容量与 HBM 级速度](img/paper-fig01-cost-capacity.png)
 
-_论文图源：Figure 1 · 原文第 1 页（papers/mflashkv-minimax.pdf）_
-
 ## 一、问题：三个观察
 
 测试床为 MiniMax-M4（3T 级、68 层）加 DeepSWE coding-agent 真实 trace 回放（429 个会话、51,225 个请求，平均 prompt 114.4K token = 113.8K 历史 + 0.65K 新输入，平均输出 0.77K），KV 池为 4 节点 32 块 NVMe SSD 走 RoCEv2。动机部分给出三个量化观察：
@@ -31,44 +29,30 @@ _论文图源：Figure 1 · 原文第 1 页（papers/mflashkv-minimax.pdf）_
 
 ![论文 Figure 5：training-free lookahead 的两难。(a) 三个取点的选择遗漏率 CDF；(b) 不纠正不重训直接消费早期选择时 RULER-32K MK 降至 74.8/70.2/70.0](img/paper-fig05-lookahead-dilemma.png)
 
-_论文图源：Figure 5 · 原文第 9 页（papers/mflashkv-minimax.pdf）_
-
 背景数字（§2）：DeepSWE trace 中位会话占 5.48 GB；按 Little's law 两节点服务单元承载 1,700–4,000 个这类会话需要 9.4–21.9 TB，为 4 TB DRAM 的 2.4–5.5 倍；DRAM 单价约为 SSD 的 22 倍。
 
 ## 二、设计：一个时间预算，四件咬合的事
 
-预算公式（§4.2）：A_ℓ = T^MoE_{ℓ−2} + T^layer_{ℓ−1}，充分调度为 T^sel ≤ T^MoE_{ℓ−2}、T^fetch ≤ T^layer_{ℓ−1}。预算只影响性能：注意力等一个就绪依赖，晚到的读只会延迟执行，从不丢弃已选块。
+预算公式（§4.2）：`A_ℓ = T^MoE_{ℓ−2} + T^layer_{ℓ−1}`，充分调度为 `T^sel ≤ T^MoE_{ℓ−2}`、`T^fetch ≤ T^layer_{ℓ−1}`。预算只影响性能：注意力等一个就绪依赖，晚到的读只会延迟执行，从不丢弃已选块。
 
 ![论文 Figure 6：MFlashKV 架构与逐层 KV 读路径——serving GPU 三模块（lookahead 索引器/缓存规划器/GPU 驱动 I/O 引擎）与 disaggregated SSD pool，I/O 绕过远端 CPU 核](img/paper-fig06-architecture.png)
-
-_论文图源：Figure 6 · 原文第 10 页（papers/mflashkv-minimax.pdf）_
 
 1. **2 层 lookahead 索引器（§5.1–5.2，即 MSA2 的存储接口面）**。层 ℓ 的 Index Branch 对层 ℓ−2 的 pre-MoE 残差做 stop-gradient，用层 ℓ 自己的 RMSNorm 参数重归一化后投影出索引 Q/K：H_I=16 个索引查询头、单一共享索引键头 d_idx=128、k=128 块、exp-free 最大点积对 16-token 块打分。选出的 Top-k 就是注意力消费的最终读集，目标层重索引与纠正读在结构上消失。调度上索引器跑 side stream，恰好填 EP 专家并行时 MoE 块的 all-to-all 空隙；层 0–1 无两层前的来源（索引自己的输入、KV 留 HBM），层 2–5 借 4 个 dense 层做 lookahead（小批量有轻微读停滞）。prefill 不走 issue/finish 路径，直接在 HBM 里跑同一个选择器，并记录尾部 Top-k 供 decode 预热。
 
 ![论文 Figure 7：2 层 lookahead——层 ℓ 索引器重归一化层 ℓ−2 的 detached pre-MoE 残差，注意力直接消费 Top-k 集，KL 边仅训练期存在](img/paper-fig07-two-layer-lookahead.png)
 
-_论文图源：Figure 7 · 原文第 12 页（papers/mflashkv-minimax.pdf）_
-
 ![论文 Figure 8：卸载层调度——层 ℓ 索引器与层 ℓ−2 的 MoE 块重叠，KV 读与层 ℓ−1 重叠并在层 ℓ attention 前完成；斜纹框为 all-to-all](img/paper-fig08-schedule.png)
 
-_论文图源：Figure 8 · 原文第 13 页（papers/mflashkv-minimax.pdf）_
-
-2. **SoftmaxPool 索引压缩（§5.3）**。可学习 probe 对每 4 个相邻索引键做 softmax 加权池化（公式 4），FP4 存储；16-token 块索引 4,096B → 288B（14.2×，对未池化 FP4 再 4×）。全量压缩索引常驻 HBM，选择过程不访问 SSD。
-3. **页对齐共享 KV（§5.4）**。128 query 头共享一个 256 维存储向量：RoPE 只作用于前 64 维，后 192 维无旋转、直接复用为 value，不单独存储也不做逆旋转。FP8 下 16 token × 256B = 4,096B，恰为一个 SSD 页与一个 HBM 槽，选择、缓存、传输三方同一单位。
+1. **SoftmaxPool 索引压缩（§5.3）**。可学习 probe 对每 4 个相邻索引键做 softmax 加权池化（公式 4），FP4 存储；16-token 块索引 4,096B → 288B（14.2×，对未池化 FP4 再 4×）。全量压缩索引常驻 HBM，选择过程不访问 SSD。
+2. **页对齐共享 KV（§5.4）**。128 query 头共享一个 256 维存储向量：RoPE 只作用于前 64 维，后 192 维无旋转、直接复用为 value，不单独存储也不做逆旋转。FP8 下 16 token × 256B = 4,096B，恰为一个 SSD 页与一个 HBM 槽，选择、缓存、传输三方同一单位。
 
 ![论文 Figure 9：读路径上的一个 16-token 块——SoftmaxPool 池化索引从 HBM 选块，HBM miss 的已选块付出一次 4 KiB 读](img/paper-fig09-block-read-path.png)
 
-_论文图源：Figure 9 · 原文第 15 页（papers/mflashkv-minimax.pdf）_
-
-4. **全局 LRU 规划器 + GPU 驱动 I/O 引擎（§6–7）**。规划器三阶段 Resolve / Access / Emit（去重、命中搬热端并给 miss 占冷槽、产出块表与 miss 清单），256-slot 描述符冷热序避免指针追逐，generation 计数 O(1) 作废整条历史；三块表环形（一块执行、两块预规划）。全局池把最差层命中率 85.2%→89.3%（L64 达 92.9%，无限缓存上界 94.8%），忙碌层每步 3.1K 块（P99 4.3K），比隔离分区少 30%。I/O 引擎每队列对五段 RDMA 区域（SQ/CQ/暂存/两门铃），depth-256 队列 = 1 MiB 载荷 + 20 KiB SQ/CQ；issue 内核发「写 SQ 命令 → 8 字节读回 → 栅栏写门铃」的 RDMA 链后立即返回，finish 内核一条链读 CQE + 搬页 + 写 CQ 门铃；写路径复用同协议（载荷在链头）、FUA、低优先级独立队列。
+1. **全局 LRU 规划器 + GPU 驱动 I/O 引擎（§6–7）**。规划器三阶段 Resolve / Access / Emit（去重、命中搬热端并给 miss 占冷槽、产出块表与 miss 清单），256-slot 描述符冷热序避免指针追逐，generation 计数 O(1) 作废整条历史；三块表环形（一块执行、两块预规划）。全局池把最差层命中率 85.2%→89.3%（L64 达 92.9%，无限缓存上界 94.8%），忙碌层每步 3.1K 块（P99 4.3K），比隔离分区少 30%。I/O 引擎每队列对五段 RDMA 区域（SQ/CQ/暂存/两门铃），depth-256 队列 = 1 MiB 载荷 + 20 KiB SQ/CQ；issue 内核发「写 SQ 命令 → 8 字节读回 → 栅栏写门铃」的 RDMA 链后立即返回，finish 内核一条链读 CQE + 搬页 + 写 CQ 门铃；写路径复用同协议（载荷在链头）、FUA、低优先级独立队列。
 
 ![论文 Figure 10：四种 exact-LRU 池化范围与无限缓存的逐层命中率——全局池把最差层从 85.2% 提到 89.3%](img/paper-fig10-hit-rate.png)
 
-_论文图源：Figure 10 · 原文第 16 页（papers/mflashkv-minimax.pdf）_
-
 ![论文 Figure 11：缓存预热——(a) 前 20 步命中率爬坡（稳态 91.5%）；(b) step-1 命中率对预加载量的曲线，Top-k union 512 MiB 达 84%](img/paper-fig11-warmup.png)
-
-_论文图源：Figure 11 · 原文第 18 页（papers/mflashkv-minimax.pdf）_
 
 架构上还有一条容易忽略的表述（§4.1）：**host DRAM 不是 KV 层**：存储端点只暴露注册过的 NVMe 队列、门铃与有界暂存槽；本地 SSD 也统一走 RDMA（经 RNIC loopback），KV 放置与消费 GPU 解耦。
 
@@ -81,8 +65,6 @@ _论文图源：Figure 11 · 原文第 18 页（papers/mflashkv-minimax.pdf）_
 - **消融（§8.3）**：配额从 64K 降至 12K，读量涨 6× 而步时只涨 ≤1.7%（8K 时 7–8%、6K 时 18–24%、4K 时步时增至 3.8–5.6×）；fetch 调度消融里 MFlashKV 将 28–31ms 的选择+规划+读隐藏于计算之后、仅暴露 2.2–2.4ms（其中 KV 读 0.6–0.9ms），无 lookahead 时同工作在关键路径、步时 1.30×（64K）/1.59×（8K），Janus 1.37×/1.64×。Janus 慢的第二个原因：预测读约占其读字节 70%，与模型核并行执行拖慢注意力 1.5×、MoE 1.3×。
 
 ![论文 Figure 15：decode 步时分解（64K/8K 配额）——无 lookahead、0.5 层、Janus(d=1/d=2)、MFlashKV 的暴露索引/暴露 KV 读/其他开销/模型计算占比](img/paper-fig15-fetch-schedule.png)
-
-_论文图源：Figure 15 · 原文第 25 页（papers/mflashkv-minimax.pdf）_
 
 - **预热（§6.3）**：随机预热几乎无用（step-1 命中 18%）；32K recent KV 只有 49%；prefill 自身选择的 64-token union 把 step-1 命中翻倍到 74%（512K 以上仍 >71%），512-token union（512 MiB）达 84%/90% 基本抹平爬坡。设计取「最后 min(L_ext, 512) prompt token 的选择」（atomicMax 记录最后选中它的 token），整轮平均命中 81.6%→90.5%、decode 期 SSD 读减 25%，代价是每请求 512 MiB 的 GPU-to-GPU RDMA 且在取数窗口外完成。
 - **I/O 微基准与扩展性（§8.5）**：单盘 64/192 批 = 单读的 2.1×/3.9×（64 读均摊 2.14μs/块，对比单读 65.6μs）；8 盘同 64 读/盘时批量 64→512、整批延迟 137.02→176.13μs，吞吐 6.1×（理想线性的 76%）；链式提交把 median 提交 55.26→16.22μs（3.4×）、整批 151.39→110.11μs（−27%）；推迟 finish 每层省 16.0–75.2μs（2.8–5.6%），估算全模型每步省 1.1–5.0ms（SSD 步时的 2.7–4.4%）；8 盘聚合带宽 7.92×（线性效率 99%）；1→32 GPU/SSD 对 P50/P99 仅 +6.6%/+4.4%（8 本地→32 跨节点 +1.6%/+1.2%）；520 万次调用零 I/O 错误、无超 5ms 服务时间。论文自己的限定原话：并发结果「demonstrate stable post-admission service latency, not linear sustained throughput or guaranteed model deadlines」。
@@ -97,8 +79,6 @@ _论文图源：Figure 15 · 原文第 25 页（papers/mflashkv-minimax.pdf）_
 论文四组件中，仓库只含 I/O 引擎与 target（MIT，45 文件约 3,000 行，HEAD `d9abc9d`）：issue/finish 内核、后端无关批描述符（IoRequest 24B、IoStatus 64B 五态）、五段 RDMA 区域协议、昇腾 UDMA 本机路径、target 接管模块。规划器三阶段、MSA2 索引器、SoftmaxPool、serving 集成不在内。论文 §7 与 CUDA 后端逐条对应（命令构造、门铃 peer-write、暂存、fenced readback 均能对到 `rdma.cuh` 与 `batch_kernels.cu`）；昇腾路径是仓库独有，论文零着墨。详见 [mflashkv-open-source.md](mflashkv-open-source.md)。
 
 ![论文 Figure 12：serving GPU 与远端 SSD 的异步 I/O 时序——issue 写命令与 SQ-tail 门铃（RDMA），SSD 独立执行，finish 一条 RDMA 链取完成与数据页并应答，attention 使用 HBM 中的 KV；I/O 绕过远端 CPU](img/paper-fig12-rdma-sequence.png)
-
-_论文图源：Figure 12 · 原文第 20 页（papers/mflashkv-minimax.pdf）；与开源解析篇的手绘图 [cuda-rdma-path](img/cuda-rdma-path.png) 互为对照_
 
 ## 六、论文没解决的（原文自己的边界）
 

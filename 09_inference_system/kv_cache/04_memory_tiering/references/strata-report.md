@@ -1,6 +1,6 @@
 # Strata（OSDI '26）精读报告
 
-> 来源：papers/strata-osdi26.pdf（本目录下的 papers/，PDF 共 17 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」——p.X 为论文印刷页码（本 PDF 第 1 页为 USENIX 封面页，印刷页 = PDF 页号 − 1，正文 pp.1–16）。只有推断/点评标「精读员注」；未核实写「未核实」。
+> 来源：papers/strata-osdi26.pdf（本目录下的 papers/，PDF 共 17 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」——p.X 为论文印刷页码（本 PDF 第 1 页为 USENIX 封面页，印刷页 = PDF 页号 − 1，正文 pp.1–16）。只有推断/点评标「本文注」；未核实写「未核实」。
 
 ## 一、速览
 
@@ -8,7 +8,7 @@
 - Venue 与页码：OSDI '26——第 20 届 USENIX Symposium on Operating Systems Design and Implementation，2026-07-13~15，Seattle，WA（p.1 封面）；本 PDF 正文印刷页码 pp.1–16。论文集连续页码：未核实（封面未标注，仅有 ISBN 978-1-939133-55-7）。
 - 作者与机构：Zhiqiang Xie（Stanford University & NVIDIA）、Ziyi Xu（上海交通大学）、Mark Zhao（University of Colorado Boulder）、Yuwei An（CMU）、Vikram Sharma Mailthody（NVIDIA）、Scott Mahlke（NVIDIA & University of Michigan）、Michael Garland（NVIDIA）、Christos Kozyrakis（NVIDIA & Stanford）（p.1）
 - 一句话贡献：给长上下文 LLM 服务的分层上下文缓存补两块短板——GPU-assisted I/O 把 KV 搬运改成「GPU 内核搬小块 + GPU/host 布局解耦」，cache-aware 调度处理 delay hit、加载停顿与 batch 失衡；集成进 SGLang 并在多家公司生产部署（p.1–2）。
-- 开源/集成情况：论文自述 "Implemented as part of SGLang and deployed in production"、"has been deployed in production environments at several leading AI companies"（p.1–2）。集成形态：Cache Controller（数据面）+ Scheduler（控制面）作为 SGLang 组件，HiRadixTree 是对 SGLang RadixTree 的扩展（p.5）；调度器保留 SGLang 的 Python 实现骨架、用 C++ 重写策略热路径以降开销（p.6）。论文未给出独立 Strata 仓库或 artifact 地址（全文无指向 Strata 本体的代码链接）→ 公开形态即 SGLang 主干。精读员注：本仓 `09_inference_system/sglang/hicache_deep_dive.md` 所述 SGLang HiCache 的 HiRadixTree、page-first、prefetch/backup 构件与本文设计同名同构，可作工程实况对照；但「生产部署涉及哪些公司、何种配置」论文未披露：未核实。
+- 开源/集成情况：论文自述 "Implemented as part of SGLang and deployed in production"、"has been deployed in production environments at several leading AI companies"（p.1–2）。集成形态：Cache Controller（数据面）+ Scheduler（控制面）作为 SGLang 组件，HiRadixTree 是对 SGLang RadixTree 的扩展（p.5）；调度器保留 SGLang 的 Python 实现骨架、用 C++ 重写策略热路径以降开销（p.6）。论文未给出独立 Strata 仓库或 artifact 地址（全文无指向 Strata 本体的代码链接）→ 公开形态即 SGLang 主干。本文注：仓内 `09_inference_system/sglang/hicache_deep_dive.md` 所述 SGLang HiCache 的 HiRadixTree、page-first、prefetch/backup 构件与本文设计同名同构，可作工程实况对照；但「生产部署涉及哪些公司、何种配置」论文未披露：未核实。
 
 ## 二、问题与动机
 
@@ -85,7 +85,7 @@
 
 前提条件：评测依赖大容量 host pinned memory（1 TB；GH200 上 400 GB）（p.9）；Strata/SGLang 用 page size 1（SGLang 默认），基线 SGLang-HiCache 用 32（p.8）；写策略需按部署形态选档（§4.4）。基准负载为 Poisson 到达、在途请求上限 128、ShareGPT 限 GPU 内存约 500K token（p.8–9）。
 
-精读员注（疑点）：
+本文注（疑点）：
 
 - 测试平台全部为 NVIDIA（H200 / H20-storage / GH200）；ROCm/AMD 兼容仅口头声明。
 - 「最高」增益跨度大：vs vLLM-LMCache 在 LooGLE 上 2.1×–5×、vs TRT-LLM-HiCache 1.9×–3.75×，ReviewMT 只有 1.7×/2.3×——增益强依赖「长缓存前缀 + 少量新 token」的负载形态（p.9）。
@@ -102,9 +102,9 @@
   - **NEO（MLSys 2025）**：计算下移（attention 连同 KV 放 CPU 算）；Strata 反向——数据拉回 GPU、让 GPU 顺便干搬运。对「PCIe/NVLink 带宽 vs CPU 算力谁是瓶颈」的判断相反，是系列内最标准的正反论证。
   - **eLLM（DAC 2026）**：虚拟化/弹性抽象（ballooning、Virtual Tensor）；Strata 是显式三级缓存 + 策略化写回 + LRU。对照「容量决策该交给 OS 式抽象，还是应用级策略」。
   - 统一分析框架候选：Little's Law X = C·S/L（Strata 用它论证抬 S；DirectKV 减拷贝次数；NEO 换 C 的来源，值得在总纲里统一成一张表）。
-- **与本仓已有文章可勾连处（候选）**：
-  - `09_inference_system/sglang/hicache_deep_dive.md`：HiRadixTree / page-first / 零拷贝 / prefetch-backup 与本文同线；Strata「已集成进 SGLang」的工程形态可用它作实况对照（注意区分论文的自实现基线 SGLang-HiCache 与发行版 HiCache，见 §五精读员注）。
-  - `09_inference_system/kv_cache/02_systems/01_lmcache/`（lmcache_overview.md、local_cpu_backend.md、local_disk_backend.md、gds_backend.md 等）：论文头号基线 vLLM-LMCache 即 LMCache 社区版（v0.2.1，chunk 256，p.8）——「被超越方」的机制细节在本仓。
+- **与仓内已有文章可勾连处（候选）**：
+  - `09_inference_system/sglang/hicache_deep_dive.md`：HiRadixTree / page-first / 零拷贝 / prefetch-backup 与本文同线；Strata「已集成进 SGLang」的工程形态可用它作实况对照（注意区分论文的自实现基线 SGLang-HiCache 与发行版 HiCache，见 §五本文注）。
+  - `09_inference_system/kv_cache/02_systems/01_lmcache/`（lmcache_overview.md、local_cpu_backend.md、local_disk_backend.md、gds_backend.md 等）：论文头号基线 vLLM-LMCache 即 LMCache 社区版（v0.2.1，chunk 256，p.8）——「被超越方」的机制细节在仓内。
   - `09_inference_system/kv_cache/03_fast26/`：Bidaw（多轮对话复用）、CacheSlide（agent 复用）与 delay hit 问题同题不同解；solidattention.md 的「块粒度 vs 传输效率」两难是其端侧 batch=1 版本，可与本文「页大小两难」并读；fast26-kv-storage-five-scenarios.md 可作本系列总纲的写法范式。
   - `09_inference_system/kv_cache/01_concepts/07_offloading/`（01_kv_offloading.md、02_layerwise_pipeline.md、03_kv_cache_prefetching.md）：layer-wise overlap 正是 Strata 要超越的假设（「层 N+1 加载被层 N 计算盖住」），可作「旧方案」锚点。
   - `09_inference_system/kv_cache/02_systems/04_mooncake/01_mooncake_architecture.md`：delay hit 的 38% 数据来自 Mooncake agent trace；Mooncake 也是远端 KV 池代表。

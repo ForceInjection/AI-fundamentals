@@ -1,6 +1,6 @@
 # eLLM（DAC 2026）精读报告
 
-> 来源：papers/ellm-arxiv-2506.15155.pdf（本目录下的 papers/；arXiv 版 v2，PDF 共 8 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」。只有推断/点评标「精读员注」；未核实写「未核实」。
+> 来源：papers/ellm-arxiv-2506.15155.pdf（本目录下的 papers/；arXiv 版 v2，PDF 共 8 页）。核对方式：全文抽取逐条对照，数字标页码「p.X」。只有推断/点评标「本文注」；未核实写「未核实」。
 
 ## 一、速览
 
@@ -24,7 +24,7 @@
 - **存量优化为何不够（p.2）**：调度层方案被逐一指出局限。Chunked Prefill 有 read amplification（每 chunk 需重读之前全部 KV，内存开销随序列长度超线性）；PD 分离方面，论文援引 semi-PD 的总结——原文写「they also exhibit four limitations [8]」，但正文实列三条：(1) Model Replication Overhead、(2) Memory Utilization Skew、(3) Inter-instance Communication Cost。论文明确自己的定位：「we directly address the space-wise internal fragmentation at the memory management level, avoiding their limitations and remaining orthogonal to them.」
 - **两条 naive 统一路线被否（p.3 §2.1）**：把 KV 交给框架级细粒度管理会引入大量元数据开销、破坏 KV 的 sharing 结构；做类型无关的统一虚拟化会忽略 activation 与 KV 访问模式的本质差异。
 
-精读员注：20% 这个数字在论文里出现两次、含义不同——摘要的 20% 是「碎片造成的吞吐损失」（问题量化），§1 与 Figure 2 的 ~20%/1.2× 是「弹性互借带来的吞吐收益」（机制演示）。引用时须写明是哪一侧。
+本文注：20% 这个数字在论文里出现两次、含义不同——摘要的 20% 是「碎片造成的吞吐损失」（问题量化），§1 与 Figure 2 的 ~20%/1.2× 是「弹性互借带来的吞吐收益」（机制演示）。引用时须写明是哪一侧。
 
 ## 三、核心机制
 
@@ -73,7 +73,7 @@
 | ---- | ---- | ------------- | ---- |
 | 解码吞吐（离线） | **最高 2.32×** | vLLM 为基线，128k-4k 配置，Jamba-Mini 2 GPU（实测） | p.6 §4.4、Figure 7（p.6） |
 | 总吞吐（离线） | 最高 1.82× | 同上条件（实测） | p.6 §4.4、Figure 7 |
-| Max batch size（离线） | ≈3× | 128k/4k，Jamba-Mini 2 GPU，归一化 vLLM；**读图值，正文未给数字** | Figure 7（p.6），精读员注 |
+| Max batch size（离线） | ≈3× | 128k/4k，Jamba-Mini 2 GPU，归一化 vLLM；**读图值，正文未给数字** | Figure 7（p.6），本文注 |
 | Max batch size（单卡） | ≈2× | Llama3-8B-262K 1 GPU，8k/2k–32k/4k 各配置均为 ~2（读图） | Figure 7 右图（p.6） |
 | TTFT（在线单卡） | 最高快 **295×**（vs vLLM）、**140×**（vs vLLM-CP） | 1×A100，Llama3-8B-262K，2K-2K 与 ShareGPT 两个负载取最大（实测） | p.5 §4.2 |
 | Goodput（在线单卡） | 最高 **2.5×**（vs vLLM）、**2.26×**（vs vLLM-CP） | 90% SLO attainment 口径（实测） | p.5 §4.2、Figure 5c/5g |
@@ -103,7 +103,7 @@
 - **PCIe 是不可绕过的账单**：消融显示 intra-GPU 与 GPU-CPU 两种弹性组合后，吞吐有时反而低于仅 intra-GPU，原因是 decoding 阶段的 PCIe 传输无法完全重叠（p.6 §4.5）；单靠 intra-GPU 弹性又挡不住高负载下的 prefill-phase 瓶颈、goodput 退化（p.6 §4.5 尾）。eLLM 的解法是「动态双机制编排」（dual-mechanism orchestration）来平衡两者的收益/成本（p.6）。
 - **前提条件**：GPU-CPU 弹性的收益建立在 CPU DRAM 容量（测试台给了 1TB）与 PCIe 带宽之上；论文引用的「offloading overhead 完全隐藏」给出前提是 A100 + LLaMA-3-8B 这一组真实负载（p.4）。
 
-精读员注（推断与疑点）：
+本文注（推断与疑点）：
 
 1. **295× 是高负载排队场景的极值口径**。其来源是 vLLM 在请求速率升高后 TTFT 崩溃（Figure 5a/5e 的对数轴曲线），比值不等于低负载下的稳态差距。引用必须带负载条件，否则严重误导。
 2. **≈3× batch 是我从 Figure 7 读图所得**，正文只写「maintains larger batch sizes than vLLM」；且该最优值是 Jamba-Mini（高 activation-to-KV 比的 Mamba-MoE 混合架构、2 GPU、128k/4k）配置，不是通用保证。系列总纲里「128K batch 扩 3×」的表述建议补「Jamba 配置、读图值」限定。

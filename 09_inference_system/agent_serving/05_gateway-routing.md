@@ -117,7 +117,7 @@ router 还多覆盖了两个拓扑：EPD 三段编排（`--epd-config`，编码�
 
 三个观察点：CS2680 的 routing 与 load balancing 讲次（2026-11-23）slide 截至核对时尚未挂出，挂出后可与本文对照；llm-d 的 EPP 把 session-affinity 路由列为社区议题（总纲 3.3 节口径），进展值得跟踪；sgl-kv-indexer 目前自述 experimental、进程内内存态、重启即失，从软状态走向生产可用的持久化与分片，是 SGLang 侧第二代路线的下一个里程碑。
 
-折扣清单：本文全部结论来自静态源码核对，无负载实测；gateway 的 `--backend vllm/trtllm/anthropic` 为占位未实现，「跨引擎」讨论以 llm-d 为准；两边的 cache_aware 各有 CLI 与库内两层默认值，本文表格分别标注，引用时注意口径；program_scheduling 为 opt-in 模块，默认关闭；Bedrock 数字为 AWS 厂商口径。
+适用边界：本文全部结论来自静态源码核对，无负载实测；gateway 的 `--backend vllm/trtllm/anthropic` 为占位未实现，「跨引擎」讨论以 llm-d 为准；两边的 cache_aware 各有 CLI 与库内两层默认值，本文表格分别标注，引用时注意口径；program_scheduling 为 opt-in 模块，默认关闭；Bedrock 数字为 AWS 厂商口径。
 
 ## 源文件索引
 

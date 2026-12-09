@@ -52,7 +52,7 @@ RPDC 的正式定义（§3.3）：一类 KV 复用场景，上下文由多段组
 
 ## 六、生态关联
 
-放进 KV 复用的谱系：位置固定（PDC：Kimi Context Cache、PromptCache、vLLM APC、SGLang radix cache）→ 位置无关（PIC：CacheBlend、EPIC，选择性重算恢复）→ **相对位置保持（CacheSlide：改位置编码把漂移抹平）**，第三代把重算比例定在稳健的约 26%，优势在精度稳定性并配上存储侧协同。与同会论文的分工：SolidAttention 压缩单请求 I/O（端侧），Bidaw 优化多用户分层调度（服务端），CacheSlide 消除复用的重算（智能体）——见[系列总纲](01_fast26-kv-storage-five-scenarios.md)。与 LMCache/Mooncake 的分层存储属同一问题域的存储侧延伸（SLIDE 的 SSD 溢写与脏页管理与 LMCache 的 KV 下沉正交可叠加，精读员注）。
+放进 KV 复用的谱系：位置固定（PDC：Kimi Context Cache、PromptCache、vLLM APC、SGLang radix cache）→ 位置无关（PIC：CacheBlend、EPIC，选择性重算恢复）→ **相对位置保持（CacheSlide：改位置编码把漂移抹平）**，第三代把重算比例定在稳健的约 26%，优势在精度稳定性并配上存储侧协同。与同会论文的分工：SolidAttention 压缩单请求 I/O（端侧），Bidaw 优化多用户分层调度（服务端），CacheSlide 消除复用的重算（智能体）——见[系列总纲](01_fast26-kv-storage-five-scenarios.md)。与 LMCache/Mooncake 的分层存储属同一问题域的存储侧延伸（SLIDE 的 SSD 溢写与脏页管理与 LMCache 的 KV 下沉正交可叠加，本文注）。
 
 ## 论文结构索引
 

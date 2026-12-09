@@ -1,6 +1,6 @@
 # DroidSpeak（NSDI '26）精读报告
 
-> 来源：papers/droidspeak-nsdi26.pdf（本目录下 papers/，PDF 共 21 页，含 1 页 USENIX 封面页）。**版本判断**：首页封面写明 "This paper is included in the Proceedings of the 23rd USENIX Symposium on Networked Systems Design and Implementation. May 4–6, 2026 • Renton, WA, USA"（ISBN 978-1-939133-54-0），并给出 usenix.org/conference/nsdi26 论文页链接；正文页脚 319–338——**NSDI '26 正式论文集版**，不是 arXiv 预印本（arXiv:2411.02820 最新 v4 仍用旧题 "DroidSpeak: KV Cache Sharing for Cross-LLM Communication and Multi-LLM Serving"，见 §五注 8）。**页码约定**：数字标「p.X」为论文印刷页码（PDF 第 1 页封面无页码；印刷页 = PDF 页号 + 317，已用 319/320/325/326/327/328/329/338 等处页脚抽样核对）。**核对方式**：`pdftotext -layout` 全文抽取、逐条对照英文原句；Fig.7–16、18–20 关键图以 110–440 dpi 渲染目读（Fig.3–6、17 仅经文本抽取核对，未渲染），读图值单独标注。只有推断/点评标「精读员注」；未核实写「未核实」。
+> 来源：papers/droidspeak-nsdi26.pdf（本目录下 papers/，PDF 共 21 页，含 1 页 USENIX 封面页）。**版本判断**：首页封面写明 "This paper is included in the Proceedings of the 23rd USENIX Symposium on Networked Systems Design and Implementation. May 4–6, 2026 • Renton, WA, USA"（ISBN 978-1-939133-54-0），并给出 usenix.org/conference/nsdi26 论文页链接；正文页脚 319–338——**NSDI '26 正式论文集版**，不是 arXiv 预印本（arXiv:2411.02820 最新 v4 仍用旧题 "DroidSpeak: KV Cache Sharing for Cross-LLM Communication and Multi-LLM Serving"，见 §五注 8）。**页码约定**：数字标「p.X」为论文印刷页码（PDF 第 1 页封面无页码；印刷页 = PDF 页号 + 317，已用 319/320/325/326/327/328/329/338 等处页脚抽样核对）。**核对方式**：`pdftotext -layout` 全文抽取、逐条对照英文原句；Fig.7–16、18–20 关键图以 110–440 dpi 渲染目读（Fig.3–6、17 仅经文本抽取核对，未渲染），读图值单独标注。只有推断/点评标「本文注」；未核实写「未核实」。
 
 ## 一、速览
 
@@ -90,7 +90,7 @@
 5. **不保证所有模型对**："it may not work for all model pairs, even those sharing the same foundation model."（依赖"只有少数层敏感"这一经验结论）
 6. （§5.5 附带承认）带宽越高，流水化相对收益越小："as networking speed increases, the advantage of loading KV caches in parallel with recomputation decreases"（p.329）。
 
-**精读员注（疑点与空白）：**
+**本文注（疑点与空白）：**
 
 1. **图例遗留旧名**：Fig.10 图例系统名写作 "DroidSync"（p.327）、Fig.20 写作 "CacheSync"（p.338），正文一律 DroidSpeak；Fig.20 题注 "DroidSpeak reduces SLO violation rate over DroidSpeak without adaptation and full prefill" 证实 CacheSync= 带自适应版 DroidSpeak。
 2. **§5.2 一句主语混乱**："In contrast to full KV reuse, DroidSpeak has a longer prefill latency because it does not perform prefill at all."（p.328）——按上下文应为"full KV reuse 因不做 prefill 而最快但质量差"，引用该句需按语义校正。

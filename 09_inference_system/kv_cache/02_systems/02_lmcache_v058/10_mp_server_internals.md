@@ -284,7 +284,7 @@ HTTP 模式的 lifespan 收尾（`http_server.py:244-263`）：取消注册任�
 
 ## 十、总评与深读发现
 
-总评：v0.5.8 的 server 是一个「微内核 + 声明式模块」结构——组合器本体不到 90 行（`server.py:85-175`，含 docstring），真正的装配逻辑全部压在模块发现、拓扑定序和 create 门里；传输端点不承载业务，只按 `HandlerType` 把 handler 调度到三种线程池。判断的折扣清单：
+总评：v0.5.8 的 server 是一个「微内核 + 声明式模块」结构——组合器本体不到 90 行（`server.py:85-175`，含 docstring），真正的装配逻辑全部压在模块发现、拓扑定序和 create 门里；传输端点不承载业务，只按 `HandlerType` 把 handler 调度到三种线程池。判断的适用边界：
 
 - **模块数比直觉多**：主 worker 面最多 7 个内置模块 + 1 个隐藏 plugin router，`report_status` 的合并顺序（后建覆盖先建）意味着排查状态字段时要先知道构建序，而构建序由拓扑排序决定，不完全等于包名顺序。
 - **「engine_type 三种装配」的预期不成立**：`engine_type` 只有 `default`/`blend` 两档生效（`config.py:84-86`），且只影响 BlendModule 的 create 门和 `full_sw_kv`；没有 `p2p` engine_type——P2P 是 `p2p_config.enabled` 控制的**第二个 gRPC 监听器**，靠 `rpc_service` 字段从同一份模块列表里切出 `P2PController`。

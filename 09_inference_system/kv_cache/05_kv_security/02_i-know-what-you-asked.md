@@ -96,7 +96,7 @@ Table II（p.11）的整体结果。SR 为"完全 + 部分复原"的合并成功
 
 ### 3.5 换 GQA：成功率升到 100%
 
-换用 Llama3-8B-GQA（默认 8 个 KV head）在 role 数据集上复测：三个场景各 153 条全部完全复原，SR 与 RR 均为 100%（Table III，p.12）。论文的解释是 GQA 压缩了 KV 尺寸，"allowing the attacker to send more requests before the target prompt is flushed"（p.12）。精读员注：GQA 行的每 token 请求数反而更高（306 / 148 / 35，对 Llama2-13B 的 126 / 68 / 21），论文没有解释这一成本上升。
+换用 Llama3-8B-GQA（默认 8 个 KV head）在 role 数据集上复测：三个场景各 153 条全部完全复原，SR 与 RR 均为 100%（Table III，p.12）。论文的解释是 GQA 压缩了 KV 尺寸，"allowing the attacker to send more requests before the target prompt is flushed"（p.12）。本文注：GQA 行的每 token 请求数反而更高（306 / 148 / 35，对 Llama2-13B 的 126 / 68 / 21），论文没有解释这一成本上升。
 
 ## 四、边界与讨论
 

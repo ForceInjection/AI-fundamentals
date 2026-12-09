@@ -202,7 +202,7 @@ FAST '26（2026-02）的「AI and LLMs」两个 session 用九篇论文回答了
 
 - **[当 KV Cache 装不进内存：FAST'26 五篇论文给出的五个不同答案](03_fast26/01_fast26-kv-storage-five-scenarios.md)**：五象限全景（端侧 batch=1 / 智能体 RPDC 复用 / 多轮对话两级存储 / 分离式数据中心 / MaaS 冷启动），按「数据放不对 / 复用算不对 / 调度看不见」三类矛盾归并拆解，附选型对号表与共同边界（特征不可复现时的退化）。含 1 张手绘全景图
 - 单篇精读：[SolidAttention](03_fast26/02_solidattention.md) · [CacheSlide](03_fast26/03_cacheslide.md) · [Bidaw](03_fast26/04_bidaw.md) · [AITURBO](03_fast26/05_aiturbo.md)
-- 精读报告（Agent 按统一框架产出，数字标注论文出处，推断标「精读员注」）：[SolidAttention](03_fast26/references/solidattention-report.md) · [CacheSlide](03_fast26/references/cacheslide-report.md) · [Bidaw](03_fast26/references/bidaw-report.md) · [AITURBO](03_fast26/references/aiturbo-report.md)
+- 精读报告（Agent 按统一框架产出，数字标注论文出处，推断标「本文注」）：[SolidAttention](03_fast26/references/solidattention-report.md) · [CacheSlide](03_fast26/references/cacheslide-report.md) · [Bidaw](03_fast26/references/bidaw-report.md) · [AITURBO](03_fast26/references/aiturbo-report.md)
 - 关联：[可编程页缓存（PPC/modelFS）单篇精读](../deployment/fast26-programmable-page-cache.md)（五象限中的 MaaS 冷启动篇）
 
 ---

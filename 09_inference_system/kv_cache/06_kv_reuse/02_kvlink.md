@@ -79,7 +79,7 @@ Table 2 显示 KVLink 与"同数据微调版"几乎持平（8B：GSM8K 75.7 对 
 
 论文在 A.9 自认两条（p.28）：压缩后 "there is still some performance degradation"；更硬的是工程问题——KV cache 尺寸随文档长度变化，"it will be hard to store these cache in the vector database. Efficiently organizing and storing the pre-computed KV cache remains a challenge for large-scale deployment"。
 
-精读员注补充几条论文没展开的：
+本文注补充几条论文没展开的：
 
 - **复用换来了训练**。link token 与模型联合 fine-tune，这不是训练无关的缓存机制；对无法微调的开源/闭源模型不能直接套用。与 prefix caching 类"零训练"机制的这笔交换，论文没有正面讨论。
 - **没有系统实测**。TTFT 是单请求、单卡测量（A.7 口径 A100 80GB），没有 batching、吞吐、缓存命中率、SSD 分层或与 vLLM/SGLang 的集成数据；"negligible latency" 是对载入、重编码、link token 三项的定性描述（p.7），没有逐项分解。

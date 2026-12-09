@@ -64,7 +64,7 @@
 
 ## 六、生态关联与同会分工
 
-Bidaw 的直接基线是 CachedAttention 与 FlashGen；论文的根因分析正是指出二者「计算-存储互盲」，并沿用了 FlashGen 的包容式缓存与跳过式准入。与 Mooncake 的关系是定位互补：Mooncake 式 KV 池化分离架构面向 RDMA 集群，Bidaw 明确自己的场景是无 RDMA 网卡、低成本本地部署（架构对比为精读员注，正文未展开）。
+Bidaw 的直接基线是 CachedAttention 与 FlashGen；论文的根因分析正是指出二者「计算-存储互盲」，并沿用了 FlashGen 的包容式缓存与跳过式准入。与 Mooncake 的关系是定位互补：Mooncake 式 KV 池化分离架构面向 RDMA 集群，Bidaw 明确自己的场景是无 RDMA 网卡、低成本本地部署（架构对比为本文注，正文未展开）。
 
 放进 FAST'26 的「KV Cache × 存储」全景里，三篇 KV 论文各占一个象限、机制互不重叠：CacheSlide 消除复用的计算（位置漂移），SolidAttention 压缩单请求的 I/O（端侧稀疏化），Bidaw 优化多用户服务端的分层调度与逐出——场景与机制均不同，见[系列总纲](01_fast26-kv-storage-five-scenarios.md)。
 

@@ -29,13 +29,13 @@ CacheSlide 三组件(Figure 6,p.88;§4.1):
 
 ## 四、评估
 
-**评估(§5)**:vLLM 0.8.5 扩展,Mistral-7B/MPT-30B/Llama-3-70B 三模型 × Reflexion/MemGPT/SWE-Agent 三 agent,落在精度–TTFT 的 Pareto frontier:对比 ContextCache TTFT 降 2.4–3.3× 且精度损失可忽略;对比 CacheBlend 再降 1.21–2.11×;对比 PromptCache 降 1.97–2.88× 且 accuracy 提升 1.41–3.95×。总口径延迟降 3.11–4.3×、吞吐升 3.5–5.8×、写放大降 3.11–3.62×;吞吐稳定性(标准差)比 CacheBlend/EPIC 低 58.6–77.4%。注意:动机实验(CKSim、window padding、Figures 3–5)用的是 MemGPT+ShareGPT,属 motivation 实验,不能当作端到端评估证据(精读员注)。
+**评估(§5)**:vLLM 0.8.5 扩展,Mistral-7B/MPT-30B/Llama-3-70B 三模型 × Reflexion/MemGPT/SWE-Agent 三 agent,落在精度–TTFT 的 Pareto frontier:对比 ContextCache TTFT 降 2.4–3.3× 且精度损失可忽略;对比 CacheBlend 再降 1.21–2.11×;对比 PromptCache 降 1.97–2.88× 且 accuracy 提升 1.41–3.95×。总口径延迟降 3.11–4.3×、吞吐升 3.5–5.8×、写放大降 3.11–3.62×;吞吐稳定性(标准差)比 CacheBlend/EPIC 低 58.6–77.4%。注意:动机实验(CKSim、window padding、Figures 3–5)用的是 MemGPT+ShareGPT,属 motivation 实验,不能当作端到端评估证据(本文注)。
 
 ## 五、局限与适用边界
 
 论文承认的:reused chunk 内小规模重算「继承了与 PIC 类似的系统级挑战」(§3.3 末段);window padding 单独使用不可行(更新段长度大且不可预测,[18,54,6])。
-我发现的(精读员注):(1) CCPE「基于学习到的任务特定模式」切分 chunk——学习开销、跨 agent 泛化未交代;实现上经 LoRA 继续预训练学得(backbone 不动、可切回 RoPE),新任务类别需重做,这是最大适用边界。(2) RPDC 之外的收益不明:纯前缀重复场景 PDC(如 vLLM APC)零重算已近最优;真正乱序插入(RAG 多文档任意排列)不满足「相对顺序固定」前提,可能落到 PIC 原路——论文未验证。(3) 精度损失可忽略已有 Pareto 实验支撑(相对 PromptCache accuracy 反升 1.41–3.95×)。(4) PMKD 量化仅在 MemGPT/ShareGPT/RoPE-vs-CoPE 一个设置上做过。
+我发现的(本文注):(1) CCPE「基于学习到的任务特定模式」切分 chunk——学习开销、跨 agent 泛化未交代;实现上经 LoRA 继续预训练学得(backbone 不动、可切回 RoPE),新任务类别需重做,这是最大适用边界。(2) RPDC 之外的收益不明:纯前缀重复场景 PDC(如 vLLM APC)零重算已近最优;真正乱序插入(RAG 多文档任意排列)不满足「相对顺序固定」前提,可能落到 PIC 原路——论文未验证。(3) 精度损失可忽略已有 Pareto 实验支撑(相对 PromptCache accuracy 反升 1.41–3.95×)。(4) PMKD 量化仅在 MemGPT/ShareGPT/RoPE-vs-CoPE 一个设置上做过。
 
 ## 六、关联
 
-KV 复用谱系可排成:位置固定(PDC:ContextCache、PromptCache,以及 vLLM APC/SGLang radix cache 这类前缀缓存——同族,精读员注)→ 位置无关(PIC:CacheBlend、EPIC,靠选择性重算恢复)→ 相对位置保持(CacheSlide:改编码本身把漂移抹平,重算比例取稳健值 top-k ≈ 0.26,优势在精度稳定性与存储侧协同)。论文明确把 vLLM/SGLang/TensorRT-LLM 点名为层内串行读写的问题来源,并直接扩展 vLLM 实现。SLIDE 处理的 SSD 溢写、脏页感知淘汰、读写解耦,与 LMCache 的 KV 分层下沉、Mooncake 的 KVCache 中心化池化属同一问题域(精读员注)——可视为把「KV 分层存储」从容量优化推进到为位置漂移复用服务的并行 I/O 设计。
+KV 复用谱系可排成:位置固定(PDC:ContextCache、PromptCache,以及 vLLM APC/SGLang radix cache 这类前缀缓存——同族,本文注)→ 位置无关(PIC:CacheBlend、EPIC,靠选择性重算恢复)→ 相对位置保持(CacheSlide:改编码本身把漂移抹平,重算比例取稳健值 top-k ≈ 0.26,优势在精度稳定性与存储侧协同)。论文明确把 vLLM/SGLang/TensorRT-LLM 点名为层内串行读写的问题来源,并直接扩展 vLLM 实现。SLIDE 处理的 SSD 溢写、脏页感知淘汰、读写解耦,与 LMCache 的 KV 分层下沉、Mooncake 的 KVCache 中心化池化属同一问题域(本文注)——可视为把「KV 分层存储」从容量优化推进到为位置漂移复用服务的并行 I/O 设计。

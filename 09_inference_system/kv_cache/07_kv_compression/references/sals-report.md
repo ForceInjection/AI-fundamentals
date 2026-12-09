@@ -29,7 +29,7 @@
 
 - 标定：C4 随机抽 "512 sequences of length 4096"，收集 pre-RoPE key；把每个 token 的头数与头维拼成 `nd` 维（"reshaped by merging the head number with head dimension"）；经验协方差 `C = K^T K` → 特征分解 `C = UΣU^T` → 取前 `r` 个特征向量 `U_r ∈ R^{nd×r}`，所有头共享（multi-head joint projection），产出 "a compact single-head latent space"（§4.1，p.5）。键压缩率 `d/r`。
 - Lemma 1（p.6）：逐头分块投影集 `B_r = {diag(U_1,…,U_n) | U_i^T U_i = I_{r'}}`（`r' = r/n`）是联合投影集 `U_r = {U ∈ R^{nd×r} | U^T U = I_r}` 的子集，故 `max_{U∈U_r} E(U) ≥ max_{U∈B_r} E(U)`。证明即集合包含（`B_r ⊆ U_r`）。
-- 精读员注：Lemma 1 的"联合不低于逐头"是平凡结论（超集上的最大化）；其唯一数学内容是排除"联合反而更差"的可能。论文没有证明"跨头冗余"之类的经验命题——联合投影的精度依据来自 Palu 的观察，重建代价由 §4.3 的稀疏选择摊薄。
+- 本文注：Lemma 1 的"联合不低于逐头"是平凡结论（超集上的最大化）；其唯一数学内容是排除"联合反而更差"的可能。论文没有证明"跨头冗余"之类的经验命题——联合投影的精度依据来自 Palu 的观察，重建代价由 §4.3 的稀疏选择摊薄。
 
 ### 3.2 潜空间内选 token（§4.3 p.6）
 
@@ -87,7 +87,7 @@
 3. **秩选择留有余量**：附录末句——"the required rank varies substantially across layers, indicating that a layer–adaptive rank selection scheme could further enhance compression efficiency"（p.15）。
 4. **校准型方法**：投影来自离线标定（C4 512×4096，p.8），换模型/分布需重标定；论文未讨论标定数据敏感性。
 
-**精读员注（疑点与空白）：**
+**本文注（疑点与空白）：**
 
 1. **6.4× 无来源**：摘要（p.1）、贡献（p.2）、结论（p.11）三处写 6.4×，正文无任何推导。Table 2 的 Comp. ratio 0.28/0.15 对应约 3.6×/6.7×；与标称 25%→4×、12.5%→8× 亦对不严。1/6.4 = 0.15625 亦无法由键/值两档组合推出（键 1/8 + 值 2-bit/16-bit = 1/8 等常见组合都不是）。**引用须带"作者口径"。**
 2. **5.7× 的出处论文未写明**：可回溯到 Table 6（bs=16、4k）3.230/0.565 = 5.72 与摘要吻合（精读员推算）；bs=8、4k 同表只有 3.08×–3.71×。与之对照，调研报告（compression-report.md §6）的"6.4× + 5.7×（4K 序列）"表述与 PDF 摘要一致；引用这两个数字时带"5.7× 对应 4K、bs=16；6.4× 全文未给推导"的限定。
