@@ -856,6 +856,12 @@ AI 进入**开发流程**与**应用架构**之外，还有一条线：进入**�
 
 ---
 
+## 14. 视频生成模型
+
+- [视频生成模型地图：两篇综述的整理与导读](12_video_generation/01-video-generation-survey-map.md) - 基于 TMLR《Survey of Video Diffusion Models》（93 页）与《Controllable Video Generation: A Survey》（41 页）的地图式整理：范式演化（GAN/自回归→扩散→流匹配 DiT）、视频化三个新问题（时序一致/时空潜空间/数据算力）、VAE 演化线五阶段、可控性七类信号；第六节给出综述缺口（视频 DiT 推理成本）作为后续方向，综述 PDF 同目录归档
+
+---
+
 ## Buy Me a Coffee
 
 如果您觉得本项目对您有帮助，欢迎购买我一杯咖啡，支持我继续创作和维护。

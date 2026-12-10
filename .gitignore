@@ -208,3 +208,6 @@ Gemfile.lock
 
 # vLLM 十讲：deck 由 ppt-outline 生成、PowerPoint 本地维护，不入库
 10_ai_related_course/vllm_course/**/*.pptx
+
+# 12_video_generation：论文 PDF 只留本地，不入库（下载地址见 12_video_generation/papers/README.md）
+12_video_generation/**/*.pdf
