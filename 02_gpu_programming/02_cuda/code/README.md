@@ -39,6 +39,7 @@ done
 | `16_async_copy_bench.cu`          | 16_async_copy_pipeline.md         | Async Copy 对比：1-stage sync vs 2-stage double buffer tile 处理                    | `nvcc -arch=sm_80 -O3 -o async_copy_bench 16_async_copy_bench.cu`                  | `./async_copy_bench`                                                                              |
 | `18_debug_demo.cu`                | 18_cuda_debugging.md              | 5 种故意 Bug（SMEM 越界/Race/未初始化/NaN/NullPtr），练习 compute-sanitizer 各模式  | `nvcc -lineinfo -arch=sm_80 -o debug_demo 18_debug_demo.cu`                        | `compute-sanitizer ./debug_demo` / `compute-sanitizer --tool racecheck ./debug_demo`              |
 | `21_attention_versions.py`        | 21_write_attention_from_scratch.md | attention 四版实现（三重循环/矩阵化/减 max/分块/online softmax）与一致性、溢出验证 | 无需编译（`pip install numpy`）                                                    | `python 21_attention_versions.py`                                                                 |
+| `22_storage_access_verify.cu`     | 22_gpu_storage_access.md           | SSD→GPU 四路径对比（buffered/pageable/O_DIRECT/cuFile）+ cuFile compat 回落探测 + GDS 可用性探测 | `nvcc -O2 -o storage_verify 22_storage_access_verify.cu -lcufile` | 先 `dd if=/dev/zero of=test.bin bs=4M count=512` 生成测试文件，再 `sudo ./storage_verify ./test.bin`（drop_caches 需 root） |
 
 ## 使用 Nsight Compute 分析
 
@@ -61,3 +62,4 @@ ncu --section ComputeWorkloadAnalysis --section MemoryWorkloadAnalysis ./gemm_be
 - **09_cuda_graphs_demo**：capture stream 和 launch stream **必须分开**，否则返回 "device not ready"。
 - **10_reduction_bench**：默认 1M elements。用 `--n 2097152` 指定更大规模。数据量越大，各 kernel 之间的差异越显著。
 - **11_tensor_core_gemm_bench**：使用 WMMA API（教学级），仅能达到 ~6% 峰值。cuBLAS 可达 ~58%。不要用这个数字评估 GPU 性能。
+- **22_storage_access_verify**：需要 Linux + NVMe 数据盘与 libcufile（CUDA 11.4+ 自带）；drop_caches 需 root，会短暂清空整机 page cache，共享机器上先知会其他用户。文章的实测环境未装 `nvidia-fs.ko`，cuFile 走 compat 回落路径；GDS 直通模式需另装内核模块。CUDA 12.x 自带的 cufile.h 是旧式 API（`cuFileRead` 返回 `ssize_t`），较新头文件改返回 `CUfileError_t`，移植时注意判断方式。

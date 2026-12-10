@@ -1,6 +1,6 @@
 # CUDA 编程 (CUDA Programming)
 
-这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。21 篇文章外加 12 个可运行 benchmark，大部分配有 A100 实测验证。
+这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。22 篇文章外加 13 个可运行 benchmark，大部分配有 A100 实测验证。
 
 ## 1. [GPU 编程导论](01_gpu_programming_introduction.md)
 
@@ -140,7 +140,15 @@ _GPU Architecture and Programming — An Introduction_：
 - 数值溢出边界（fp16 分数 11.1 / fp32 分数 88.7）与四版一致性全部实测验证；含 6 张手绘图。
 - 与第 20 篇和 [TileLang FlashAttention 拆解](../03_tilelang/02_tilelang_flash_attention.md)互为对照。
 
+## 22. [GPU 访问 SSD 的四种方式——CPU staging、GPUDirect Storage、BaM 与 MFlashKV](22_gpu_storage_access.md)
+
+- 用「谁发起读、数据经过谁、谁决定读什么」三个问题对照四条路径：CPU staging 两跳、GDS 一条 PCIe 穿越、BaM GPU 提交 NVMe 命令、MFlashKV 模型提前两层选块。
+- 每种方案一图一码：`cudaMemcpy` staging、cuFile 五步生命周期（含 compat mode 静默回落陷阱）、`bafs_ptr` 解引用、IoRequest/IoStatus 批描述符。
+- 实测：SSD→GPU 四条路径与 cuFile compat 回落（pinned 18.0 / O_DIRECT 两跳 4.80 / compat 回落 1.78–2.20 GB/s，单卡单盘 Hopper + NVMe，未装 `nvidia-fs.ko`）；GDS 直通、BaM、MFlashKV 未实测。
+- 选型建议与适用边界：性能数字区分实测口径与厂商口径（MFlashKV 论文测试床未复现），BaM 为研究原型。
+- 含 5 张手绘图（四路径总览图 + 每方案一张），前置篇为第 19 篇，MFlashKV 细节互链 `09_inference_system/minimax_m4/` 系列。
+
 ## 参考资料
 
 - [CUDA 编程简介 - 基础与实践.pdf](./references/CUDA%20%E7%BC%96%E7%A8%8B%E7%AE%80%E4%BB%8B%20-%20%E5%9F%BA%E7%A1%80%E4%B8%8E%E5%AE%9E%E8%B7%B5.pdf)
-- [FreeCodeCamp CUDA 课 · 从 C/C++ 基础到亲手写神经网络](../99_courses/freecodecamp-cuda-course.md) - 外部课程档案：11 章视频配套讲义导读 + 每课一张手绘图，本系列 21 篇的零基础入口。
+- [FreeCodeCamp CUDA 课 · 从 C/C++ 基础到亲手写神经网络](../99_courses/freecodecamp-cuda-course.md) - 外部课程档案：11 章视频配套讲义导读 + 每课一张手绘图，本系列 22 篇的零基础入口。
