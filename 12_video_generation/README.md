@@ -18,7 +18,7 @@
 
 > 全部论文的索引与 arXiv 下载地址见 **[papers/README.md](papers/README.md)**；PDF 只留本地（`.gitignore` 屏蔽），克隆后按链接下载放到对应子目录即可。
 
-- **surveys/ 综述（底座）**：VDM 综述（[arXiv:2504.16081](https://arxiv.org/abs/2504.16081)，TMLR 2025-09，93 页）· 可控综述（[arXiv:2507.16869](https://arxiv.org/abs/2507.16869)，41 页，HKUST）
+- **surveys/ 综述（底座）**：VDM 综述（[arXiv:2504.16081](https://arxiv.org/abs/2504.16081)，TMLR 2025-09，93 页）· 可控生成综述（[arXiv:2507.16869](https://arxiv.org/abs/2507.16869)，41 页，HKUST）
 - **models/ 旗舰模型报告**：Movie Gen（Meta，96 页）· HunyuanVideo（腾讯，35 页）· Wan 2.1（阿里，60 页）· Open-Sora 2.0（18 页）· CogVideoX（智谱，30 页，ICLR 2025）
 - **foundations/ 底座经典**：DDPM · DDIM · LDM · EDM · Rectified Flow · DiT · SD3 · 流匹配教程（8 篇按谱系排序）
 - **inference/ 推理优化（本目录主攻方向）**：NaviCache（测试时自校准缓存）· S²Q-VDiT（视频 DiT 量化，谱系 ViDiT-Q → Q-VDiT → S²Q-VDiT⁺ TPAMI）

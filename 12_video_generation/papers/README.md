@@ -39,7 +39,7 @@
 | NaviCache: Test-Time Self-Calibration Caching for Video Generation                                       | 2026 | [arXiv:2606.26795](https://arxiv.org/abs/2606.26795) | 测试时自校准缓存                                                                                             |
 | S²Q-VDiT: Accurate Quantized Video Diffusion Transformer with Salient Data and Sparse Token Distillation | 2025 | [arXiv:2508.04016](https://arxiv.org/abs/2508.04016) | 视频 DiT 量化（谱系：ViDiT-Q arXiv:2406.02540 → Q-VDiT ICML 2025 arXiv:2505.22167 → 本篇 → S²Q-VDiT⁺ TPAMI） |
 
-## controllable/ 可控生成代表工作（按控制信号分类，对应可控综述 §5）
+## controllable/ 可控生成代表工作（按控制信号分类，对应可控生成综述 §5）
 
 | 论文                                                                                     | 控制信号类                   | 下载                                                 |
 | ---------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------- |
