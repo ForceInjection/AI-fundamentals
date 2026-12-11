@@ -98,7 +98,7 @@ GDS 有三个容易踩的前置条件。第一，文件必须以 `O_DIRECT` 打�
 
 这条警告在单机实测里可以直接验证（Hopper 代际单卡 + 一块 NVMe 数据盘，CUDA 12.8，`nvidia-fs.ko` 未安装，2 GiB 顺序读，冷缓存）：`cuFileDriverGetProperties` 返回 NVMe 直通位 = 0、compat 允许位 = 1；用不带 `O_DIRECT` 的 fd 注册后，`cuFileRead` 照常成功执行，测得 1.78 GB/s，与手工两跳（buffered `read()` 进 pinned 再 `cudaMemcpy`）的 1.95 GB/s 同档。回落发生了，报错没有发生，性能也确实退回 staging 一档。同一段数据改 `O_DIRECT` 直读进 pinned 再拷显存是 4.80 GB/s；而带 `O_DIRECT` 打开的 cuFileRead 也照样成功执行（直通位为 0，同样只能走 compat），2.20 GB/s，两条 compat 路径都没追上手工最优路径。实测程序与编译运行方法归档在 [code/22_storage_access_verify.cu](code/22_storage_access_verify.cu)。
 
-GDS 的接口仍是「文件偏移 + 长度」的块级传输，读什么由应用在提交时静态决定。checkpoint 加载、训练数据流式喂入这类大块顺序读是它的主场；至于「先算出该读哪几块、再去读」的场景，它接不住，这正是后两个方案的空间。GDS 在 GPUDirect 家族里的位置见[《GPUDirect RDMA 与 Storage 技术详解》](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)。
+GDS 的接口仍是「文件偏移 + 长度」的块级传输，读什么由应用在提交时静态决定。checkpoint 加载、训练数据流式喂入这类大块顺序读是它的主场（vLLM 里的兑现是 `fastsafetensors`/`instanttensor` 两个加载出口，见[权重加载路径拆解](../../09_inference_system/vllm/module_analysis/weight_loading_deep_dive.md)）；至于「先算出该读哪几块、再去读」的场景，它接不住，这正是后两个方案的空间。GDS 在 GPUDirect 家族里的位置见[《GPUDirect RDMA 与 Storage 技术详解》](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)。
 
 ## 四、BaM：GPU 自己提交 NVMe 命令
 
@@ -121,7 +121,7 @@ __global__ void scan(bafs_ptr<uint64_t> adj, int n) {
 
 `bafs_ptr` 的解引用先经过一层 GPU 软件缓存（仓库里的 `page_cache`）：miss 时由 GPU 线程把细粒度请求合并成 NVMe 命令提交，数据从 SSD 直达显存再填进缓存。数千个线程各自解引用各自的偏移，天然形成线程级的随机访问模式。这与 GDS 的分工由此清晰：GDS 是 CPU 提交的块级顺序传输，BaM 是 GPU 提交的细粒度数据依赖访问。
 
-代价分两层。环境上，BaM 依赖 P2P 物理地址直通，开源仓库的运行前提是 IOMMU 关闭、Tesla 级 GPU、BIOS 开 Above 4G Decoding，这排除了相当一部分生产环境。算法上，BaM 的同步接口让发起读的线程在整次读期间自旋等待，SM 在等待期间不干活。MFlashKV 论文测过这条路线的上限（论文口径）：GPU 发起可达 28.2 MIOPS，但同步自旋让线程占住算力。后续工作（AGILE、CAM 等）围绕异步化与算力释放继续改进，BaM 本体仍是研究原型。
+代价分两层。环境上，BaM 依赖 P2P 物理地址直通，开源仓库的运行前提是 Tesla/Datacenter 级 GPU（Volta+ 代际，依赖 Volta 起的内存同步原语；T4 因 BAR 空间仅 256M 不可用）、BIOS 开 Above 4G Decoding，CUDA P2P 路径下 IOMMU 需关闭（Linux 对 P2P 的 IOMMU 支持尚不稳定），这排除了相当一部分生产环境。算法上，BaM 的同步接口让发起读的线程在整次读期间自旋等待，SM 在等待期间不干活。MFlashKV 论文测过这条路线的上限（论文口径）：GPU 发起可达 28.2 MIOPS，但同步自旋让线程占住算力。后续工作（AGILE、CAM 等）围绕异步化与算力释放继续改进（谱系见[GPU-SSD 研究地图](../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)），BaM 本体仍是研究原型。
 
 ## 五、MFlashKV：模型提前两层预告读什么
 
@@ -165,7 +165,7 @@ I/O 引擎与 BaM 的关键差异在读的等待方式上：BaM 的线程原地�
 ### 适用边界
 
 1. 本文的性能对比引用了 MFlashKV 论文的测试床数字，全部为厂商口径且未复现；论文未标注测试床硬件，按开源 CUDA 后端推断为 NVIDIA 生态，昇腾路径无公开数字，两侧证据不互证。
-2. GDS 的生产可用性以 NVIDIA 文档为准；BaM 的前提（IOMMU 关闭、Tesla 级 GPU、Above 4G Decoding）与自旋语义按其开源仓库口径。
+2. GDS 的生产可用性以 NVIDIA 文档为准；BaM 的前提（Tesla/Datacenter 级 GPU，Volta+ 代际；Above 4G Decoding；CUDA P2P 下 IOMMU 需关闭）与自旋语义按其开源仓库口径。
 3. MFlashKV 的吞吐数字是特定负载口径（如 768 会话 99.3%），不是任意负载承诺；其模型质量依赖续训，开源范围只有 I/O 引擎层，复现完整栈需要自补规划器与索引器。
 4. 四个方案都在快速演进，MFlashKV 开源与论文均为 2026 年 12 月的状态，引用前建议复核上游仓库。
 5. 第二、三节的实测是单卡单盘一次性测量（Hopper 代际，单块 NVMe 数据盘）：H2D 上限、多盘并发、更高端 NVMe 的数字会随硬件变化。GDS 直通模式因实测环境未装 `nvidia-fs.ko` 未测，第三节对比的 GDS 数字是 compat 回落路径。
@@ -175,7 +175,8 @@ I/O 引擎与 BaM 的关键差异在读的等待方式上：BaM 的线程原地�
 仓内：
 
 - [GPU 访问系统内存：MMU、IOMMU、MMIO、mmap、ioremap 五种机制对照](19_gpu_system_memory_access.md)：本文的地址机制前置篇。
-- [GPUDirect RDMA 与 Storage 技术详解](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)、[GPUDirect P2P 技术详解](../../01_hardware_architecture/gpudirect/02_gpudirect_p2p.md)：GDS 在 GPUDirect 家族中的位置。
+- [GPUDirect RDMA 与 Storage 技术详解](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)、[GPUDirect P2P 技术详解](../../01_hardware_architecture/gpudirect/02_gpudirect_p2p.md)、[GDS 基础](../../01_hardware_architecture/gpudirect/03_gds_basics.md)：GDS 在 GPUDirect 家族中的位置。
+- [GPUDirect Storage 与 cuFile：NVMe 直达显存的数据面](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)：本文第三节 cuFile 部分的展开篇（生命周期、运维清单、cuFile 开源生态）；同目录的 [GPUDirect Async 深拆](../../03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md)是同一家族网络侧控制面的对称拆解。
 - [MFlashKV 论文解读](../../09_inference_system/minimax_m4/mflashkv-paper.md)、[MFlashKV 开源解析](../../09_inference_system/minimax_m4/mflashkv-open-source.md)：第五节的事实来源，含代码走读与数字复核。
 - [MSA2 + MFlashKV 与 memory tiering 的路线对照](../../09_inference_system/minimax_m4/mflashkv-vs-tiering.md)、[KV 分层缓存学术系列](../../09_inference_system/kv_cache/04_memory_tiering/01_memory-tiering-overview.md)：系统侧对照面。
 

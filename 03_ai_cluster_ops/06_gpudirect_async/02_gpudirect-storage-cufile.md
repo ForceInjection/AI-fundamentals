@@ -106,3 +106,4 @@ Step 5  Deregister → DriverClose          # 逆序清理
 - cuFile 开源报道：[NVIDIA Opens cuFile（igorslab，FMS 2026）](https://www.igorslab.de/en/nvidia-opens-cufile-ssd-storage-closer-to-gpu-for-ai/)
 - 第三方实现：[uGDS（arXiv 2610.30868）](https://arxiv.org/abs/2610.30868)
 - 姊妹篇：[GPUDirect Async 深拆：控制面](01_gpudirect-async-deep-dive.md)
+- 四路径对照：[GPU 访问 SSD 的四种方式](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)（02_cuda 系列，含 compat 回落量化实测与 BaM/MFlashKV 拆解）

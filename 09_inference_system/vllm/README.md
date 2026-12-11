@@ -11,6 +11,7 @@
 - [Native KV Offloading 解析](./module_analysis/native_kv_offloading.md)：详细分析了 vLLM 原生的 KV Cache 卸载机制，探讨其如何在 GPU 显存受限的情况下，利用主机内存提升吞吐量。
 - [Hybrid KV Cache Manager 深度解析](./module_analysis/hybrid_kv_cache_manager_deep_dive.md)：探讨混合 KV 缓存管理器的设计原理与实现，分析其如何优化多层级存储资源分配。
 - [CUDA Graphs 深度解析](./module_analysis/cuda_graph_deep_dive.md)：探讨 vLLM 在解码阶段如何利用 CUDA Graphs 技术大幅降低 CPU 调度开销及其底层内存固化机制。
+- [权重加载慢在哪：vLLM 加载路径全链拆解](./module_analysis/weight_loading_deep_dive.md)：默认路径逐帧慢放（mmap 流式 + 裸 copy_，TP 每 rank 读全量靠 page cache 兜底）、16 个 load_format 分发、四条加速插件线（含 vLLM 里仅有的两条 GDS 出口 fastsafetensors/instanttensor）、weight_cache 零拷贝重启与 reload 热重载，两套计时口径不可混用（HEAD `2f5d8a2b14`）。
 - [注意力机制演进与 vLLM 支持全景（MHA / MLA / NSA）](./module_analysis/attention_mha_mla_nsa.md)：系统梳理 **MHA / MQA / GQA**、**DeepSeek 风格 MLA**、**DeepSeek-V3.2 / GLM-5 稀疏 MLA（NSA 语义）** 三类机制的理论演进与 vLLM 代码层适配现状，覆盖 CUDA / ROCm / CPU 跨平台兼容性、Sparse MLA 后端与 Indexer 机制、以及 Hybrid KV Cache Manager 场景下 OffloadingConnector / LMCacheConnectorV1 的支持边界。
   - [注意力机制演进讲稿](./module_analysis/attention_mha_mla_nsa.pptx)：配套幻灯片，可用于内部培训或方案评审。
 - [DeepSeek V4 长上下文注意力支持解析](./module_analysis/deepseek_v4_attention_support.md)：深入探讨 vLLM 对 DeepSeek V4 模型高效注意力机制的底层实现与算子优化。

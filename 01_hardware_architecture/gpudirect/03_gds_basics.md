@@ -172,3 +172,4 @@ chmod +x test_gds.sh
 - [GPUDirect P2P 技术详解](02_gpudirect_p2p.md)
 - [PCIe P2PDMA 技术介绍](../pcie/02_p2pdma_technology.md)
 - [GPU 内存管理 — GDS 原理与排查](../../02_gpu_programming/02_cuda/12_gpu_memory_management.md)（§5: GPUDirect Storage 的 DMA 链条与 cuFile err=5030 排查）
+- [GPU 访问 SSD 的四种方式](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)：GDS 在 CPU staging / BaM / MFlashKV 四条路径中的定位与 compat 回落实测
