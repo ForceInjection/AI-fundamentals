@@ -6,20 +6,24 @@
 
 ---
 
+CUDA Graph 是把一组 GPU 操作及其依赖关系显式描述成的有向图：kernel、memcpy、event 等操作是节点（node），节点间的执行顺序与并行关系是边（edge）。图有两种形态：`cudaGraph_t` 是描述结构的蓝图，经 `cudaGraphInstantiate` 实例化得到的 `cudaGraphExec_t` 才是可执行实体，launch 接口接受的是后者。蓝图从哪来（第 3 节的两种创建方式）、实例化为什么贵、launch 为什么便宜，后文依次展开。
+
 ## 1. CUDA Graph 解决什么问题
 
 [`08_kernel_launch_latency.md`](08_kernel_launch_latency.md) 的实测结论：每个 CUDA kernel launch 有 ~2.6 μs（RTX 5090）/ ~2.3 μs（A100）的固定开销。当你的程序需要 launch 数千次小 kernel 时，launch 开销本身可能超过计算时间：
 
 ```text
-1000 次空 kernel launch:  1000 × 2.6 μs = 2.6 ms   ← 提交开销
+1000 次空 kernel launch:  1000 × 2.3 μs = 2.3 ms   ← 提交开销
 1000 次 1 MB H2D 传输:    1000 × 11 μs  = 11.0 ms   ← 大头是 DMA 传输本身，graph 省不掉
 ```
 
-CUDA Graph 的思路是录制一次、重放多次：把整个 kernel 调用序列预录制为一个 graph，之后每次 launch 只需要一次 CPU→GPU 提交。
+先看不带 graph 时，CPU 在这 1000 次 launch 里每次都在做什么。每一次 launch，CPU 侧的用户态驱动要走完一套固定流程：校验参数与资源绑定，把函数句柄、网格尺寸、kernel 参数编码成 GPU 命令描述符，写入本 context 的命令环形缓冲（pushbuffer），最后敲门铃通知 GPU 来取。这套流程单次 2-3 μs（08 篇口径：RTX 5090 ~2.6 / A100 ~2.3），1000 次 launch 就是 1000 轮「CPU 编码提交 → GPU 取命令执行」的交替；小 kernel 本身微秒级就执行完了，GPU 供给跟不上就空转，时间线里的那些 bubble 就是 GPU 在等 CPU 的下一次提交。此时流水线的节拍器是 CPU 的提交速率，不是 GPU 的算力。
+
+CUDA Graph 的思路是录制一次、重放多次：把上面的 1000 次调用录制为一个 graph，命令编码与依赖解析在实例化时一次做完；之后每次 launch 只需要一次 CPU→GPU 提交，节点间的推进由 GPU 按图内依赖自主完成，CPU 不再逐个编码逐个提交。参数要变的场景走第 4 节的 Update 路径。
 
 | 方式        | 1000 次调用的提交开销              | 开销来源                      |
 | ----------- | ----------------------------------- | ----------------------------- |
-| 传统 launch | ~2.6 ms                             | 每个 kernel 一次 CPU→GPU 往返 |
+| 传统 launch | ~2.3 ms                             | 每个 kernel 一次 CPU→GPU 往返 |
 | CUDA Graph  | ~2-3 μs（复用已实例化的 graph）     | 录制和实例化只在首次发生      |
 | + Update    | ~数 μs                              | 仅替换参数，无需重新录制      |
 
@@ -64,7 +68,7 @@ _图 1：Capture → Instantiate → Launch 的生命周期与各阶段开销；
 
 ```text
 传统 launch (100 次 kernel):
-  CPU:  [L][L][L][L][L][L][L]...[L]   ← 每次 L = ~2.6 μs
+  CPU:  [L][L][L][L][L][L][L]...[L]   ← 每次 L = ~2.3 μs
   GPU:    [K][K][K][K][K][K][K]...[K]  ← 每次 K 之间有 bubble
 
 Graph launch (100 次 kernel):
@@ -245,8 +249,8 @@ A100 实测输出（CSV 首行解析）：
 
 **关键数字解读**：
 
-- Instantiation（33 μs）≈ 12 个 kernel 的 launch 开销（12 × 2.6 μs）。如果你的程序重复执行超过 12 次，graph 就开始回本
-- Repeat Launch API（2.27 μs）vs 传统的单 kernel launch（2.6 μs）—— graph 将 7 个 nodes 的提交压缩到比 1 个 kernel 还便宜
+- Instantiation（33 μs）≈ 14 个 kernel 的 launch 开销（33 ÷ 2.3 μs ≈ 14）。如果你的程序重复执行超过 14 次，graph 就开始回本
+- Repeat Launch API（2.27 μs）vs 传统的单 kernel launch（~2.3 μs）—— graph 将 7 个 nodes 的提交压缩到比 1 个 kernel 还便宜
 - Device 执行时间（24.48 μs）在不同 run 之间极其稳定——graph 消除了单次 launch 带来的 CPU→GPU 抖动
 
 ---
@@ -269,7 +273,7 @@ A100 实测输出（CSV 首行解析）：
 | --------------------------------- | -------------------------- | ----------------------------------------------------- |
 | 推理服务（固定 shape）            | **用**                     | pipeline 高度重复，录制一次无限重放                   |
 | 训练循环（变长 sequence）         | 部分用                     | 每 step 用 update 替换参数，但 shape 变需要重新实例化 |
-| 单次大 kernel（毫秒级）           | 不用                       | launch 开销 ~2.6 μs，以毫秒级的 kernel 时间来看可忽略 |
+| 单次大 kernel（毫秒级）           | 不用                       | launch 开销 ~2.3 μs，以毫秒级的 kernel 时间来看可忽略 |
 | 少于 10 个 kernel 的简单 pipeline | 效果有限                   | graph 加速比与 kernel 数量成正比                      |
 | 迭代求解器（100+ 次重复）         | **用**                     | 迭代开销从 O(N×launch) 降为 O(instantiate+N×replay)   |
 | 动态控制流（if/else 在 GPU 侧）   | 需 `graphConditionalNodes` | 进阶功能，CUDA 12+ 支持                               |
@@ -292,7 +296,7 @@ Graph：  每 iter 1 × ~2.3 μs（cudaGraphsPerfScaling 的 Repeat Launch API �
 
 ## 9. 相关文档
 
-- [`08_kernel_launch_latency.md`](08_kernel_launch_latency.md)：2.6 μs 的 launch 开销是本文的起点
+- [`08_kernel_launch_latency.md`](08_kernel_launch_latency.md)：launch 开销实测是本文的起点
 - [`07_cuda_streams_concurrency.md`](07_cuda_streams_concurrency.md)：graph 与 stream 可以组合，同一实例的多次 launch 之间串行排队
 - [`06_nsight_compute_cli.md`](../04_profiling/06_nsight_compute_cli.md)：用 `ncu` profile graph 中的单个 kernel，不影响 graph 结构
 - [`simpleCudaGraphs`](https://github.com/NVIDIA/cuda-samples/tree/master/Samples/3_CUDA_Features/simpleCudaGraphs) / [`cudaGraphsPerfScaling`](https://github.com/NVIDIA/cuda-samples/tree/master/Samples/6_Performance/cudaGraphsPerfScaling)：本文使用的官方示例
