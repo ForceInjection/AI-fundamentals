@@ -110,8 +110,13 @@ __global__ void reduce2(float *g_idata, float *g_odata, unsigned int n) {
 __global__ void reduce3(float *g_idata, float *g_odata, unsigned int n) {
     extern __shared__ float sdata[];
     unsigned int tid = threadIdx.x;
-    unsigned int i = blockIdx.x * blockDim.x + threadIdx.x;
-    sdata[tid] = (i < n) ? g_idata[i] : 0.0f;
+    unsigned int i = blockIdx.x * (blockDim.x * 2) + threadIdx.x;
+    float mySum = 0.0f;
+    if (i < n) {
+        mySum = g_idata[i];
+        if (i + blockDim.x < n) mySum += g_idata[i + blockDim.x];   /* ×2 寻址两元素装载，对齐官方实现 */
+    }
+    sdata[tid] = mySum;
     __syncthreads();
 
     for (unsigned int s = blockDim.x / 2; s > 32; s >>= 1) {
@@ -120,12 +125,14 @@ __global__ void reduce3(float *g_idata, float *g_odata, unsigned int n) {
     }
 
     if (tid < 32) {
-        sdata[tid] += sdata[tid + 32];
-        sdata[tid] += sdata[tid + 16];
-        sdata[tid] += sdata[tid + 8];
-        sdata[tid] += sdata[tid + 4];
-        sdata[tid] += sdata[tid + 2];
-        sdata[tid] += sdata[tid + 1];
+        /* 最后 5 层无 __syncthreads 保护，volatile 防止编译器把共享内存读写缓存进寄存器 */
+        volatile float* smem = sdata;
+        smem[tid] += smem[tid + 32];
+        smem[tid] += smem[tid + 16];
+        smem[tid] += smem[tid + 8];
+        smem[tid] += smem[tid + 4];
+        smem[tid] += smem[tid + 2];
+        smem[tid] += smem[tid + 1];
     }
     if (tid == 0) g_odata[blockIdx.x] = sdata[0];
 }
@@ -137,8 +144,12 @@ __global__ void reduce3(float *g_idata, float *g_odata, unsigned int n) {
 __global__ void reduce4(float *g_idata, float *g_odata, unsigned int n) {
     extern __shared__ float sdata[];
     unsigned int tid = threadIdx.x;
-    unsigned int i = blockIdx.x * blockDim.x + threadIdx.x;
-    float mySum = (i < n) ? g_idata[i] : 0.0f;
+    unsigned int i = blockIdx.x * (blockDim.x * 2) + threadIdx.x;
+    float mySum = 0.0f;
+    if (i < n) {
+        mySum = g_idata[i];
+        if (i + blockDim.x < n) mySum += g_idata[i + blockDim.x];
+    }
     sdata[tid] = mySum;
     __syncthreads();
 
@@ -169,8 +180,13 @@ template <unsigned int blockSize>
 __global__ void reduce5(float *g_idata, float *g_odata, unsigned int n) {
     extern __shared__ float sdata[];
     unsigned int tid = threadIdx.x;
-    unsigned int i = blockIdx.x * blockSize + tid;
-    sdata[tid] = (i < n) ? g_idata[i] : 0.0f;
+    unsigned int i = blockIdx.x * (blockSize * 2) + tid;
+    float mySum = 0.0f;
+    if (i < n) {
+        mySum = g_idata[i];
+        if (i + blockSize < n) mySum += g_idata[i + blockSize];
+    }
+    sdata[tid] = mySum;
     __syncthreads();
 
     if (blockSize >= 512) { if (tid < 256) sdata[tid] += sdata[tid + 256]; __syncthreads(); }
@@ -178,12 +194,14 @@ __global__ void reduce5(float *g_idata, float *g_odata, unsigned int n) {
     if (blockSize >= 128) { if (tid <  64) sdata[tid] += sdata[tid +  64]; __syncthreads(); }
 
     if (tid < 32) {
-        if (blockSize >=  64) sdata[tid] += sdata[tid + 32];
-        if (blockSize >=  32) sdata[tid] += sdata[tid + 16];
-        if (blockSize >=  16) sdata[tid] += sdata[tid +  8];
-        if (blockSize >=   8) sdata[tid] += sdata[tid +  4];
-        if (blockSize >=   4) sdata[tid] += sdata[tid +  2];
-        if (blockSize >=   2) sdata[tid] += sdata[tid +  1];
+        /* 同 K3：模板展开后的最后几层也无 sync，volatile 防编译器重排 */
+        volatile float* smem = sdata;
+        if (blockSize >=  64) smem[tid] += smem[tid + 32];
+        if (blockSize >=  32) smem[tid] += smem[tid + 16];
+        if (blockSize >=  16) smem[tid] += smem[tid +  8];
+        if (blockSize >=   8) smem[tid] += smem[tid +  4];
+        if (blockSize >=   4) smem[tid] += smem[tid +  2];
+        if (blockSize >=   2) smem[tid] += smem[tid +  1];
     }
     if (tid == 0) g_odata[blockIdx.x] = sdata[0];
 }
@@ -247,7 +265,7 @@ typedef void (*reduce_fn_shared)(float*, float*, unsigned int);
 typedef void (*reduce_fn_tmpl)(float*, float*, unsigned int);
 
 double bench_kernel(int kernel_id, int blockSize, float *d_idata, float *d_odata,
-                    int numBlocks, int n, int iters, int sharedMem) {
+                    int numBlocks, int numBlocks1, int n, int iters, int sharedMem) {
     cudaEvent_t start, stop;
     checkCuda(cudaEventCreate(&start));
     checkCuda(cudaEventCreate(&stop));
@@ -255,9 +273,9 @@ double bench_kernel(int kernel_id, int blockSize, float *d_idata, float *d_odata
     // warmup
     for (int i = 0; i < 3; i++) {
         switch (kernel_id) {
-            case 0: reduce0<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
-            case 1: reduce1<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
-            case 2: reduce2<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
+            case 0: reduce0<<<numBlocks1, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
+            case 1: reduce1<<<numBlocks1, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
+            case 2: reduce2<<<numBlocks1, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
             case 3: reduce3<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
             case 4: reduce4<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
             case 5: reduce5<256><<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
@@ -269,9 +287,9 @@ double bench_kernel(int kernel_id, int blockSize, float *d_idata, float *d_odata
     checkCuda(cudaEventRecord(start));
     for (int i = 0; i < iters; i++) {
         switch (kernel_id) {
-            case 0: reduce0<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
-            case 1: reduce1<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
-            case 2: reduce2<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
+            case 0: reduce0<<<numBlocks1, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
+            case 1: reduce1<<<numBlocks1, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
+            case 2: reduce2<<<numBlocks1, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
             case 3: reduce3<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
             case 4: reduce4<<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
             case 5: reduce5<256><<<numBlocks, blockSize, sharedMem>>>(d_idata, d_odata, n); break;
@@ -296,7 +314,8 @@ int main(int argc, char **argv) {
     int N = 1048576;  // default 1M elements
     if (argc > 1 && strcmp(argv[1], "--n") == 0 && argc > 2) N = atoi(argv[2]);
     int maxThreads = (prop.maxThreadsPerBlock > 256) ? 256 : prop.maxThreadsPerBlock;
-    int numBlocks = (N + maxThreads * 2 - 1) / (maxThreads * 2);
+    int numBlocks = (N + maxThreads * 2 - 1) / (maxThreads * 2);   /* K3-K6：×2 寻址，N/512 个块覆盖全量 */
+    int numBlocks1 = (N + maxThreads - 1) / maxThreads;            /* K0-K2：×1 寻址，需要 N/256 个块覆盖全量 */
     if (numBlocks > prop.maxGridSize[0]) numBlocks = prop.maxGridSize[0];
     int sharedMem = maxThreads * sizeof(float);
     int iters = 100;
@@ -310,7 +329,7 @@ int main(int argc, char **argv) {
     float *h_idata = (float*)malloc(N * sizeof(float));
     float *d_idata, *d_odata;
     checkCuda(cudaMalloc(&d_idata, N * sizeof(float)));
-    checkCuda(cudaMalloc(&d_odata, numBlocks * sizeof(float)));
+    checkCuda(cudaMalloc(&d_odata, numBlocks1 * sizeof(float)));   /* 两种块数取大者 */
 
     for (int i = 0; i < N; i++) h_idata[i] = 1.0f;  // 所有元素 = 1，结果应为 N
     checkCuda(cudaMemcpy(d_idata, h_idata, N * sizeof(float), cudaMemcpyHostToDevice));
@@ -328,9 +347,16 @@ int main(int argc, char **argv) {
     printf("  ----------------------|------------|------------\n");
 
     for (int k = 0; k < 7; k++) {
-        times[k] = bench_kernel(k, maxThreads, d_idata, d_odata, numBlocks, N, iters, sharedMem);
+        times[k] = bench_kernel(k, maxThreads, d_idata, d_odata, numBlocks, numBlocks1, N, iters, sharedMem);
         if (k == 0) baseline = times[0];
         printf("  %-20s | %8.4f   | %7.2fx\n", names[k], times[k], baseline / times[k]);
+        /* 逐 kernel 验证部分和（修复前 K0-K5 只覆盖半量数组且仅验证 K6） */
+        int vb = (k < 3) ? numBlocks1 : numBlocks;   /* K0-K2 写 numBlocks1 项，K3-K6 写 numBlocks 项 */
+        float *h_odata = (float*)malloc(vb * sizeof(float));
+        cudaMemcpy(h_odata, d_odata, vb * sizeof(float), cudaMemcpyDeviceToHost);
+        float sum = 0; for (int j = 0; j < vb; j++) sum += h_odata[j];
+        printf("  verify %-14s: sum = %.1f (expected %d)%s\n", names[k], sum, N, (sum == (float)N ? " [ok]" : " [FAIL]"));
+        free(h_odata);
     }
 
     // Verify correctness (K6)

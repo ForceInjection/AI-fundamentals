@@ -2,7 +2,7 @@
 
 > 基于 A100-SXM4-80GB (CC 8.0) + CUDA 13.1 实测。Reduction 是 GPU 并行编程的经典教学案例：几行核心逻辑，能依次触发 coalescing、shared memory、divergence、shuffle 等几乎所有优化点。本文沿 NVIDIA 官方 cuda-samples 的 7 个 kernel 变体，展示从 0.048 ms 到 0.022 ms 的逐级优化过程。
 >
-> **验证代码**：本文所有实测数据来自配套 Benchmark：[10_reduction_bench.cu](code/10_reduction_bench.cu)（包含 K0-K6 共 7 个 kernel 变体）。
+> **验证代码**：主表（int）来自 NVIDIA 官方 reduction sample 的 `--shmoo` 输出；配套 Benchmark [10_reduction_bench.cu](code/10_reduction_bench.cu)（K0-K6 七变体，float 口径，逐 kernel sum 验证）用于机制讲解与交叉复验。
 
 ---
 
@@ -26,7 +26,7 @@ Reduction 将数组中所有元素通过二元结合操作合并为单个值：
 
 **为什么 Reduction 是经典教学案例**：
 
-Reduction 只有几行核心逻辑，但每改一行就能触及一个硬件特性：global memory coalescing → shared memory → warp divergence → warp shuffle → template unroll → Cooperative Groups。搞懂这 7 个优化，就掌握了"我的 kernel 为什么慢"的绝大多数场景。
+Reduction 只有几行核心逻辑，但每改一行就能触及一个硬件特性：global memory coalescing → shared memory → warp divergence → warp shuffle → template unroll → Cooperative Groups。搞懂这 7 个优化，就掌握了「我的 kernel 为什么慢」的绝大多数场景。
 
 ---
 
@@ -47,7 +47,7 @@ for (unsigned int s = 1; s < blockDim.x; s *= 2) {
 
 1. **Warp Divergence**：当 `s=1` 时只有偶数线程活跃（50%），`s=2` 时只有 4 的倍数活跃（25%），`s=4` 时仅 12.5%... 在 warp 级别（32 线程），divergence 让 SIMT 执行效率不断降低。
 
-2. **无效工作**：随 `s` 增大，绝大多数线程被 mask 掉（`s=16` 时仅 6% 的线程活跃），SIMT 单元仍要为这些 warp 发射指令和同步；`%` 取模本身也是额外指令。（注：这里的寻址是加法 `tid + s`，Bank 分布只是轮转，**不会**产生 Bank Conflict——"stride 是 2 的幂就冲突"是乘法寻址（`tid * s`）才有的问题，常见误解，见 [#13](13_shared_memory_bank_conflict.md) 第 6.3 节。）
+2. **无效工作**：随 `s` 增大，绝大多数线程被 mask 掉（`s=16` 时仅 6% 的线程活跃），SIMT 单元仍要为这些 warp 发射指令和同步；`%` 取模本身也是额外指令。（注：这里的寻址是加法 `tid + s`，Bank 分布只是轮转，**不会**产生 Bank Conflict——「stride 是 2 的幂就冲突」是乘法寻址（`tid * s`）才有的问题，常见误解，见[Bank Conflict 一文](13_shared_memory_bank_conflict.md)第 6.3 节。）
 
 ---
 
@@ -70,7 +70,7 @@ for (unsigned int s = 1; s < blockDim.x; s *= 2) {
 
 ### Kernel 2：Sequential Addressing
 
-**核心 rewrite**：从 "stride 从小到大" 改为 "stride 从大到小"，让活跃线程始终在前半部分连续排列：
+**核心 rewrite**：从「stride 从小到大」改为「stride 从大到小」，让活跃线程始终在前半部分连续排列：
 
 ```c
 for (unsigned int s = blockDim.x / 2; s > 0; s >>= 1) {
@@ -132,7 +132,7 @@ if (cta.thread_rank() < 32) {
 }
 ```
 
-**为什么 shuffle 更快**：shared memory 一次访问 ~20-30 cycles 且每层迭代要付一次 `__syncthreads()`，shuffle 是单指令寄存器交换（~1 cycle、无 sync）。最后 6 层迭代的开销差一个数量级以上。
+**为什么 shuffle 更快**：shared memory 一次访问 ~20-30 cycles 且每层迭代要付一次 `__syncthreads()`，shuffle 是单指令寄存器交换（~1 cycle、无 sync）。warp 收尾的 6 步（合并 2nd warp + 5 轮 shuffle）开销差一个数量级以上。
 
 ### Kernel 5：Template 编译期展开
 
@@ -171,11 +171,11 @@ __global__ void reduce6(T *g_idata, T *g_odata, unsigned int n) {
 
 **关键思想**：让每个线程处理多个元素，减少需要的 block 数量 → 减少 block 之间的 `__syncthreads` 开销。
 
-### 关于"单 Kernel 全局归约"
+### 关于「单 Kernel 全局归约」
 
 Kernel 0-6 都需要两阶段：kernel 把数组归约为 per-block 结果，再由第二个 kernel（或 CPU）做最终归约。要在单个 kernel 内跨 block 归约，需要 Cooperative Groups 的 grid sync（`cg::this_grid().sync()`，要求 cooperative launch），或改用原子操作的 single-pass 方案——两者都不在官方 reduction sample 与配套 bench 的 K0-K6 之列，本文不给未实测的数字。
 
-顺带说明：A100 的硬件归约指令 `__reduce_add_sync` 只支持整型（见 [#14](14_warp_level_programming.md) 第 7 节）。上面各 kernel 是 float 数据，warp 内归约用 shuffle 循环实现。
+顺带说明：A100 的硬件归约指令 `__reduce_add_sync` 只支持整型（见[Warp Level 一文](14_warp_level_programming.md)第 7 节）。上面各 kernel 是 float 数据，warp 内归约用 shuffle 循环实现。
 
 ---
 
@@ -200,6 +200,8 @@ nvcc -arch=sm_80 -I../../../Common -o reduction reduction.cpp reduction_kernel.c
 | 8,388,608 | 0.199            | 0.130        | 0.109    | 0.065       | 0.046        | **0.045** | 0.141        |
 
 > K0-K2 在 16M elements 时返回 -1——这是 sample 自身的时间上限约定（这些 kernel 的 block 数量无法支撑大规模数据），不是硬件 watchdog 触发。
+>
+> 表内两处异常值（4M 行 K3 = 0.096 慢于 K1/K2；8M 行 K6 = 0.141 为 K5 的 3 倍）在另一台同型号 Ampere 数据中心卡上用修复后的配套 bench 复测（float 口径、cudaEvent 100 次迭代均值、CUDA 12.8）：两处均未复现——4M 全核健康，8M 行 K6 = 0.030 ms 为行内最快。结合 --shmoo 宿主计时协议对环境抖动的敏感性（复跑时曾观测到 ~1 ms 计时底噪），判定两处异常值大概率为主表运行环境的偶发值，成因未定。首次复测所用的 bench 自身存在覆盖面缺陷（K0-K5 只覆盖半量数组）与 K3/K5 缺 volatile 的编译重排问题，已一并修复并加逐 kernel sum 验证；修复前的 bench 数字不可信。
 
 **1M elements 加速比**：
 
@@ -216,7 +218,7 @@ K6 (CG+grid):      0.022 ms  ██████████████▊      
 **关键发现**：
 
 - K0→K2 (addressing 优化)：+37%，改的只是索引计算方式
-- K2→K4 (warp shuffle)：+46%，这是单次改动中收益最大的
+- K2→K4 合并两步 +46%；其中 shuffle 一步（K3→K4）+25%，是单步最大收益
 - K4→K6 (template + grid loop)：+9%，接近零开销的工程完善
 - 总计 K0→K6：2.18×，没有任何算法层面的改变，全部是工程优化
 
@@ -269,7 +271,7 @@ hardware    __reduce_add_sync (A100+, 整型)  求和 reduce
 - 先消除 global memory 瓶颈（coalesced access），再优化 shared memory（sequential addressing）
 - warp shuffle 用一行代码替换 5+ 层循环 + sync
 - template block size 让编译器替你 unroll——编译期常量是 CUDA 性能的关键
-- 不要过早优化：先写对的（K0），再写快的（K6）。K0 的代码 20 行就能读懂；K6 的优化版 80 行，但要读懂 K0 才能看懂
+- 不要过早优化：先写对的（K0），再写快的（K6）。K0 的代码 15 行就能读懂；K6 的完整实现 36 行（配套 bench 实数），但要读懂 K0 才能看懂
 - Reduction 是基础原语：softmax、layer norm、attention score 归一化、所有 `all_reduce` 都依赖它
 
 ---
