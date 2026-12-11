@@ -20,7 +20,7 @@ __global__ void kernel(bafs_ptr<float> kv) {
 
 A 是大多数程序的第一版写法；B 把数据路径压成一次 PCIe 穿越；C 把「发起读」这件事也挪进了 GPU。MFlashKV 走的也是 GPU 发起的路径，多出来的一层是：读哪些块，由模型提前两层给出。
 
-四种方案的分野可以压缩成三个问题：谁发起读，数据经过谁，谁决定读什么。本文按这三个问题过一遍，最后给一份选型建议。前置的地址机制（GPU 如何建立对系统内存的 DMA 视图）见[《GPU 访问系统内存》](19_gpu_system_memory_access.md)，本文不重复。
+把四种方案区分开的是三个问题：谁发起读，数据经过谁，谁决定读什么。本文按这三个问题过一遍，最后给一份选型建议。前置的地址机制（GPU 如何建立对系统内存的 DMA 视图）见[《GPU 访问系统内存》](19_gpu_system_memory_access.md)，本文不重复。
 
 ## 一、四个方案不在一个层次
 
@@ -125,7 +125,7 @@ __global__ void scan(bafs_ptr<uint64_t> adj, int n) {
 
 ## 五、MFlashKV：模型提前两层预告读什么
 
-![MFlashKV：lookahead 索引器在层 ℓ−2 选出层 ℓ 的读集，缓存规划器去重并分配槽位，GPU I/O 引擎以 issue/finish 两段式内核执行；底部为四种方案的分野与演进线](assets/storage-04-mflashkv.png)
+![MFlashKV：lookahead 索引器在层 ℓ−2 选出层 ℓ 的读集，缓存规划器去重并分配槽位，GPU I/O 引擎以 issue/finish 两段式内核执行；底部为四种方案的对照与演进线](assets/storage-04-mflashkv.png)
 
 长上下文稀疏注意力把 KV 卸载到 SSD 后，出现了前三种方案都不覆盖的访问模式：读什么由注意力索引决定，每个 token 只需要 256 B 的 KV 条目，而 SSD 的最小传输单元是 4 KiB 页；读集散布在整份 KV 里，整块顺序读会把大量不需要的块也读进来，而下一层马上就要用。MFlashKV 论文把粒度损失量化过（论文口径）：每 token 256 B 条目传整个 4 KiB 页，93.8% 的字节是浪费的；把散块打包成页对齐批量后，每块延迟从 50.1 μs 降到 2.1 μs。
 
