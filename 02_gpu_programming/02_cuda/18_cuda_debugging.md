@@ -1,6 +1,6 @@
 # CUDA 调试实战——从 cuda-gdb 到 compute-sanitizer
 
-总有那么一刻：kernel 跑完了，结果全 NaN。没有 error code，没有 crash，只有一片安静的 `nan`。或者更糟：有时正确有时错误，多跑几次才复现——典型的 race condition。
+调试 GPU 程序时经常遇到两类问题。一类是 kernel 跑完，结果全 NaN，却没有 error code，也没有 crash。另一类更糟：有时正确有时错误，多跑几次才复现，是典型的 race condition。
 
 CUDA 的调试工具链不像 CPU 侧那么成熟——没有 `printf` 那么方便的断点内省（实际上有 `printf` 但 thread 间输出乱序）、没有 IDE 一键 debug。但一旦掌握 `cuda-gdb` + `compute-sanitizer` + 正确的错误处理模式，定位 GPU Bug 的效率不输 CPU。
 
@@ -8,7 +8,7 @@ CUDA 的调试工具链不像 CPU 侧那么成熟——没有 `printf` 那么方
 
 > **前置要求**：你已写过 CUDA kernel，知道 Shared Memory、Warp、`__syncthreads` 的基本概念。
 >
-> **验证代码**：本文所有命令已在 A100 (CUDA 12.8) 上验证。配套验证程序：[18_debug_demo.cu](code/18_debug_demo.cu)——故意引入 5 种常见 Bug（SMEM 越界、Race、未初始化、NaN、Null Pointer），可用于练习 `compute-sanitizer` 的各种模式。
+> **验证代码**：本文所有命令已在 A100 (CUDA 12.8) 上验证。配套验证程序 [18_debug_demo.cu](code/18_debug_demo.cu)——故意引入 5 种常见 Bug（SMEM 越界、Race、未初始化、NaN、Null Pointer），可用于练习 `compute-sanitizer` 的各种模式。
 
 ---
 
@@ -41,7 +41,7 @@ cuda-gdb ./my_program
 (cuda-gdb) cuda block
 
 # 切换到特定线程
-(cuda-gdb) cuda thread (0,0,0)  # threadIdx = (0,0,0)
+(cuda-gdb) cuda thread 0  # 切到当前 warp 的 lane 0
 
 # 查看寄存器
 (cuda-gdb) info registers
@@ -80,7 +80,7 @@ cuda-gdb ./my_program
 
 # 检查上一个操作的输入
 (cuda-gdb) p a_val
-# $3 = inf  ← 输入是 inf，导致 sum = 0 + inf → nan
+# $3 = inf  ← 输入是 inf，后续 inf - inf、0 * inf 才产生 nan
 ```
 
 **排查 NaN 的 SOP**：
@@ -151,7 +151,7 @@ A100 实测输出（Null Pointer deref）：
 =========     cudaDeviceSynchronize.
 ```
 
-> **边界条件**：memcheck 对 Shared Memory 的标准报错是 "Invalid __shared__ write ... out of bounds"，检测的是访问**越过 kernel 的 Shared Memory 分配窗口**的情况。实测中 `sdata[62]`（数组声明 32 个元素，但 kernel 的动态 SMEM 窗口更大）这类仍在分配窗口内的数组级越界可能不报——越界覆盖的是本 kernel 自己的其他 SMEM 空间。所以 Shared Memory 的数组级越界要靠代码审查（检查所有 `threadIdx.x * stride + offset` 的上限），不能只靠 sanitizer。
+> **边界条件**：memcheck 对 Shared Memory 的标准报错是 "Invalid __shared__ write ... out of bounds"，检测的是访问**越过 kernel 的 Shared Memory 分配窗口**的情况。实测中 `sdata[62]`（demo 的 `sdata` 静态声明 32 个元素，SMEM 分配按粒度向上取整，窗口比单个数组声明更大）这类仍在分配窗口内的数组级越界可能不报——越界落在本 kernel 自己的 SMEM 分配空间内。所以 Shared Memory 的数组级越界要靠代码审查（检查所有 `threadIdx.x * stride + offset` 的上限），不能只靠 sanitizer。
 
 Global Memory 越界同理——越出分配且落在未映射地址会被报；写进恰好合法的其他分配则很难区分。
 
@@ -208,12 +208,12 @@ compute-sanitizer --tool initcheck ./my_program
 
 ### 2.5 性能代价
 
-| 工具                             | 速度下降（经验值，随驱动/负载浮动） | 何时用                                   |
-| -------------------------------- | ------------------------------------ | ---------------------------------------- |
-| memcheck（默认）                 | ~2-5×                                | 每次提 PR 前跑一次                       |
-| `--tool racecheck`               | ~5-20×                               | 怀疑有 race 时、Shared Memory 代码变更后 |
-| `--tool initcheck`               | ~10-50×                              | 出现随机正确/错误时                      |
-| `cuda-gdb` (-G debug build)      | ~10-100×                             | 精确定位 NaN、单步排查逻辑               |
+| 工具                        | 速度下降（经验值，随驱动/负载浮动） | 何时用                                   |
+| --------------------------- | ----------------------------------- | ---------------------------------------- |
+| memcheck（默认）            | 通常一个数量级以上                  | 每次提 PR 前跑一次                       |
+| `--tool racecheck`          | ~5-20×                              | 怀疑有 race 时、Shared Memory 代码变更后 |
+| `--tool initcheck`          | ~10-50×                             | 出现随机正确/错误时                      |
+| `cuda-gdb` (-G debug build) | ~10-100×                            | 精确定位 NaN、单步排查逻辑               |
 
 ---
 
@@ -263,13 +263,13 @@ err = cudaGetLastError();  // ← 现在才能捕获 kernel 内部错误
 
 ### 3.3 常见错误码速查
 
-| 错误码                           | 含义                      | 常见原因                          |
-| -------------------------------- | ------------------------- | --------------------------------- |
-| `cudaErrorInvalidConfiguration`  | 非法 grid/block 配置      | 每维线程数超过 maxThreadsPerBlock |
-| `cudaErrorMemoryAllocation`      | OOM                       | 显存不足                          |
-| `cudaErrorLaunchFailure`         | kernel 执行异常           | 整型除零、非法地址、非法指令（浮点除零得 inf/NaN，不报错） |
-| `cudaErrorIllegalAddress`        | 非法内存地址              | 解引用 null 或越界 device pointer                          |
-| `cudaErrorAssert`                | kernel 内 `assert()` 触发 | 调试模式下的断言失败                                       |
+| 错误码                           | 含义                      | 常见原因                                                                                                                        |
+| -------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `cudaErrorInvalidConfiguration`  | 非法 grid/block 配置      | 每维线程数超过 maxThreadsPerBlock                                                                                               |
+| `cudaErrorMemoryAllocation`      | OOM                       | 显存不足                                                                                                                        |
+| `cudaErrorLaunchFailure`         | kernel 执行异常           | 结果未定义（一般不触发错误）、非法指令（浮点除零得 inf/NaN，不报错）                                                            |
+| `cudaErrorIllegalAddress`        | 非法内存地址              | 解引用 null 或越界 device pointer                                                                                               |
+| `cudaErrorAssert`                | kernel 内 `assert()` 触发 | 调试模式下的断言失败                                                                                                            |
 | `cudaErrorPeerAccessUnsupported` | 硬件不支持 P2P            | 在不支持 P2P 的硬件上调 enable；未启用 peer access 的拷贝不返回此码（回退 host staging，见 [#15](15_multi_gpu_programming.md)） |
 
 ---

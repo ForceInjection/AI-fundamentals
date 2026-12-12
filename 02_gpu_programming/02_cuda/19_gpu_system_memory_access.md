@@ -23,7 +23,7 @@ kernel<<<blocks, threads>>>(p);
 
 A 能跑，是因为驱动会先把 pageable 数据变成 DMA 能访问的形式：常见做法是 stage 到 pinned 缓冲，或者临时 pin 相关页；B 能跑，是因为 host 页被映射进了 GPU 的地址空间；C 能跑，是因为 GPU 缺页后驱动迁移页面，或者在硬件一致的平台上直接共享页表。
 
-三种写法都叫“GPU 访问系统内存”，但地址经过的翻译层、映射层和同步层并不一样。本文不覆盖 API 调参，聚焦 Linux 五个内存机制与 GPU 侧的对应结构。读完你应该能回答：一个地址从 CPU 或 GPU 发出，到最终落到物理内存，中间经过了谁。
+三种写法都叫「GPU 访问系统内存」，但地址经过的翻译层、映射层和同步层并不一样。本文不覆盖 API 调参，聚焦 Linux 五个内存机制与 GPU 侧的对应结构。读完应该能回答：一个地址从 CPU 或 GPU 发出，到最终落到物理内存，中间经过了谁。
 
 ## 一、五个词不在一个层次
 
@@ -39,11 +39,9 @@ MMU、IOMMU、MMIO、mmap、ioremap 经常被并列，但它们解决的不是�
 
 这里有两个翻译单元、一个总线访问方式、两个软件映射接口。它们共同回答一个问题：地址从谁发出，由谁翻译，被谁映射，最后靠什么同步。
 
-把它们当成五个可以互换的 API，是很多误解的起点。比如“GPU DMA 不经过 MMU”这句话，漏掉了 GPU 自己的页表，也漏掉了系统 IOMMU；“mmap 就是零拷贝”则把建立映射和搬运数据混成了一件事。
+把它们当成五个可以互换的 API，是很多误解的起点。比如「GPU DMA 不经过 MMU」这句话，漏掉了 GPU 自己的页表，也漏掉了系统 IOMMU；「mmap 就是零拷贝」则把建立映射和搬运数据混成了一件事。
 
 ![五种机制不在一个层次](assets/gpu-sysmem-01-five-layers.png)
-
-_图 1：MMU/IOMMU 是硬件翻译，MMIO 是总线访问，mmap/ioremap 是软件映射。_
 
 ## 二、Linux 侧：五种机制各自解决什么
 
@@ -55,13 +53,13 @@ CPU 侧的 MMU 是地址翻译硬件。程序读写一个虚拟地址，MMU 查�
 
 页越大，TLB 覆盖的范围越大，缺页和页表遍历的次数越少；代价是内部碎片和迁移成本更高。大页的取舍在 CPU 和 GPU 上都存在，只是页面大小和 TLB 结构不同。
 
-GPU 也有自己的地址翻译硬件和页表。区别在于，GPU 页表可以把一个 GPU 虚拟地址翻译到显存，也可以翻译到系统内存。后者就是“GPU 访问系统内存”的起点。
+GPU 也有自己的地址翻译硬件和页表。区别在于，GPU 页表可以把一个 GPU 虚拟地址翻译到显存，也可以翻译到系统内存。后者就是「GPU 访问系统内存」的起点。
 
 ### 2.2 IOMMU：把设备发出的地址翻译成物理地址
 
 CPU 有 MMU，设备不跑 CPU 的 MMU。设备发起 DMA 时，它拿到的是驱动建立好的 DMA 地址，通常叫 IOVA。IOMMU 把 IOVA 翻译成物理地址，同时检查这个设备有没有权限访问这段内存。
 
-Linux 的 IOMMU 支持覆盖 Intel VT-d、AMD-Vi 和 ARM SMMU。隔离不是“有 IOMMU 就自动成立”：它按 IOMMU group 和 domain 组织，PCIe 拓扑、ACS 配置、桥设备都会影响隔离粒度。一个 group 里的设备，可能无法单独分配给不同的虚拟机。
+Linux 的 IOMMU 支持覆盖 Intel VT-d、AMD-Vi 和 ARM SMMU。隔离不是「有 IOMMU 就自动成立」：它按 IOMMU group 和 domain 组织，PCIe 拓扑、ACS 配置、桥设备都会影响隔离粒度。一个 group 里的设备，可能无法单独分配给不同的虚拟机。
 
 `iommu.passthrough=1` 会把 DMA 做成 1:1 映射，也就是 IOVA 基本等于物理地址。这样开销最低，但设备失去了翻译层的保护。x86 的老参数 `iommu=pt` 效果接近（按需直通），两者并存，新内核更推荐通用参数 `iommu.passthrough=1`。
 
@@ -71,7 +69,7 @@ Linux 的 IOMMU 支持覆盖 Intel VT-d、AMD-Vi 和 ARM SMMU。隔离不是“�
 
 MMIO 是把一部分 CPU 物理地址空间解释成设备访问。CPU 对这段地址做 load/store，总线把它变成 PCIe Memory Read/Write TLP，落到设备的寄存器或显存窗口上。PCIe 的 BAR 就是这些窗口的地址资源。
 
-MMIO 写有一个容易忽略的性质：PCIe MMIO 写是 posted。CPU 的 store retire 了，不代表事务已经到了设备。要确认写完成，驱动通常从同一个设备读回一个寄存器，用这次读的完成来“冲刷”前面的写。只加 CPU 侧屏障不够，屏障约束的是 CPU 的访存顺序，不是 PCIe 事务的完成。
+MMIO 写有一个容易忽略的性质：PCIe MMIO 写是 posted。CPU 的 store retire 了，不代表事务已经到了设备。要确认写完成，驱动通常从同一个设备读回一个寄存器，用这次读的完成来「冲刷」前面的写。只加 CPU 侧屏障不够，屏障约束的是 CPU 的访存顺序，不是 PCIe 事务的完成。
 
 MMIO 适合控制面：写门铃、读状态、配置寄存器。它不适合搬大块数据。逐字节通过 BAR 读显存，延迟和带宽都会被 PCIe 事务开销吃掉。
 
@@ -86,9 +84,9 @@ MMIO 适合控制面：写门铃、读状态、配置寄存器。它不适合搬
 - `remap_pfn_range()` 或 `vm_insert_page()`：在 `mmap()` 系统调用期间就把 PTE 装好。前者把内核物理页映射给用户，后者把驱动分配的页插入用户 VMA。
 - `vm_operations_struct->fault`：`mmap()` 只建立 VMA，第一次访问时缺页，驱动在 fault 回调里决定映射哪一页。`vmf_insert_pfn()` 是这条路径常用的辅助函数。
 
-所以“mmap 一定靠缺页建立映射”并不准确。设备 mmap 可能在建映射时就把 PTE 装好了；只有 fault 回调路径才是按需缺页。
+所以「mmap 一定靠缺页建立映射」并不准确。设备 mmap 可能在建映射时就把 PTE 装好了；只有 fault 回调路径才是按需缺页。
 
-mmap 也不等于零拷贝。它省掉的是“用户态缓冲区和内核/设备缓冲区之间的一次复制”，但页表建立、缺页、PCIe 传输、TLB 失效仍然存在。映射只是地址空间的契约，不是数据搬运本身。
+mmap 也不等于零拷贝。它省掉的是「用户态缓冲区和内核/设备缓冲区之间的一次复制」，但页表建立、缺页、PCIe 传输、TLB 失效仍然存在。映射只是地址空间的契约，不是数据搬运本身。
 
 ### 2.5 ioremap：把设备物理地址映射进内核虚拟地址
 
@@ -101,15 +99,15 @@ mmap 也不等于零拷贝。它省掉的是“用户态缓冲区和内核/设�
 - `dma_alloc_coherent()` 分配一致性内存，同时返回 CPU 虚拟地址和 DMA 地址。设备和 CPU 的读写不需要额外的 cache 维护。
 - `dma_map_single()` / `dma_map_page()` 把已有的 buffer 临时映射给设备，属于流式 DMA。方向、同步和 unmap 都要成对处理。
 
-`ioremap` 和 DMA API 的分工可以这样记：ioremap 管“CPU 怎么访问设备内存”，DMA API 管“设备怎么访问内存”。两者都属于内核驱动，用户态看不到。
+`ioremap` 和 DMA API 的分工可以这样记：ioremap 管「CPU 怎么访问设备内存」，DMA API 管「设备怎么访问内存」。两者都属于内核驱动，用户态看不到。
 
 ## 三、GPU 侧：五面镜子
 
 ### 3.1 GPU 的 MMU：页表、UVA 与缺页
 
-GPU 有自己的页表。CUDA 文档里常把它写成“GPU page tables”，驱动源码里则常出现 GMMU 这个词。一个 GPU 虚拟地址可以被翻译到显存，也可以被翻译到系统内存；NVIDIA 的 UVM 代码里，系统内存走 `UVM_APERTURE_SYS` 这条地址窗口。
+GPU 有自己的页表。CUDA 文档里常把它写成「GPU page tables」，驱动源码里则常出现 GMMU 这个词。一个 GPU 虚拟地址可以被翻译到显存，也可以被翻译到系统内存；NVIDIA 的 UVM 代码里，系统内存走 `UVM_APERTURE_SYS` 这条地址窗口。
 
-64 位 Linux 上，CUDA 使用统一虚拟地址空间（UVA）：一个进程里，CPU 和所有 GPU 共享同一个虚拟地址空间，CPU 和每张 GPU 各占一段范围。`cudaPointerGetAttributes()` 能告诉你这个指针是 host、device 还是 managed，但它只说明“内存是怎么分配的”，不说明“数据现在在哪”。官方文档的原话是：指针属性不表示内存驻留位置，只表示分配或注册方式。
+64 位 Linux 上，CUDA 使用统一虚拟地址空间（UVA）：一个进程里，CPU 和所有 GPU 共享同一个虚拟地址空间，CPU 和每张 GPU 各占一段范围。`cudaPointerGetAttributes()` 能区分这个指针是 host、device 还是 managed，但它只说明「内存是怎么分配的」，不说明「数据现在在哪」。官方文档的原话是：指针属性不表示内存驻留位置，只表示分配或注册方式。
 
 GPU 访问系统内存有两条一致性路径：
 
@@ -118,13 +116,11 @@ GPU 访问系统内存有两条一致性路径：
 
 `cudaMallocManaged()` 在软件一致平台上走这套缺页和迁移逻辑：分配时不一定建立物理页，第一次访问才填充；驱动可以在显存和系统内存之间迁移，也可以在显存不足时把页换出到 host。在硬件一致平台上，它可以利用共享页表直接访问。`cudaMemAdvise()` 和 `cudaMemPrefetchAsync()` 是给驱动的放置提示和预取手段，不是强制命令。
 
-页大小在这里很关键。CUDA 文档的分配器表里，`cudaMallocManaged` 的 GPU 常驻页常见为 2MB，CPU 常驻页用系统页大小，常见 4KB 或 64KB。GPU 的 TLB miss 通常比 CPU 更贵，所以小页随机访问在 GPU 上更容易被 TLB 拖慢。64KB 是 UVM 内部的 big page 或 Arm CPU 页大小，不能简单说成“Unified Memory 固定 64KB 页”。
+页大小在这里很关键。CUDA 文档的分配器表里，`cudaMallocManaged` 的 GPU 常驻页常见为 2MB，CPU 常驻页用系统页大小，常见 4KB 或 64KB。GPU 的 TLB miss 通常比 CPU 更贵，所以小页随机访问在 GPU 上更容易被 TLB 拖慢。64KB 是 UVM 内部的 big page 或 Arm CPU 页大小，不能简单说成「Unified Memory 固定 64KB 页」。
 
-还有一个容易混淆的点：ATS/PASID。PCIe ATS 允许设备缓存 CPU 页表的翻译，PASID 给每个进程一个地址空间标识。CUDA 文档明确提到的 ATS 可用场景，是 GPU 通过 NVLink-C2C 连接 CPU 的平台，不能推广到普通 PCIe 独显。Linux 的 HMM 框架则允许设备驱动镜像 CPU 页表；NVIDIA 的 UVM 代码里确实有 HMM 支持，并在缺页路径调用 `hmm_range_fault()`。这两条都属于“页表共享/镜像”的路线，不是所有 GPU、所有平台都默认开启。
+还有一个容易混淆的点：ATS/PASID。PCIe ATS 允许设备缓存 CPU 页表的翻译，PASID 给每个进程一个地址空间标识。CUDA 文档明确提到的 ATS 可用场景，是 GPU 通过 NVLink-C2C 连接 CPU 的平台，不能推广到普通 PCIe 独显。Linux 的 HMM 框架则允许设备驱动镜像 CPU 页表；NVIDIA 的 UVM 代码里确实有 HMM 支持，并在缺页路径调用 `hmm_range_fault()`。这两条都属于「页表共享/镜像」的路线，不是所有 GPU、所有平台都默认开启。
 
 ![硬件一致与软件一致](assets/gpu-sysmem-02-coherence.png)
-
-_图 2：硬件一致平台共享页表；软件一致平台各有一张页表，靠缺页和迁移。_
 
 ### 3.2 系统 IOMMU：GPU DMA 到系统内存的翻译层
 
@@ -137,11 +133,9 @@ _图 2：硬件一致平台共享页表；软件一致平台各有一张页表�
 
 GPUDirect RDMA 是例外。它的数据路径是 NIC 直接读写 GPU 的 BAR 地址，NIC 和 GPU 都假设彼此看到的物理地址一致。NVIDIA 文档要求 IOMMU 关闭或 1:1 passthrough；否则地址翻译会让 peer 访问落到错误的位置。`iommu.passthrough=1` 是满足这个要求的常见配置，但不是唯一写法。
 
-不要把“GPU 页表”和“系统 IOMMU”混成一层。前者管 GPU 虚拟地址到设备/总线地址，后者管总线地址到物理地址。两层可以同时存在，也可以在某些平台或配置下绕过其中一层。
+不要把「GPU 页表」和「系统 IOMMU」混成一层。前者管 GPU 虚拟地址到设备/总线地址，后者管总线地址到物理地址。两层可以同时存在，也可以在某些平台或配置下绕过其中一层。
 
 ![GPU 访问系统内存的地址栈](assets/gpu-sysmem-03-address-stack.png)
-
-_图 3：一个 GPU 地址先过 GPU 页表，再过系统 IOMMU；BAR1/MMIO 是 CPU 看显存的控制面。_
 
 ### 3.3 BAR 与 MMIO：CPU 看 GPU 的窗口
 
@@ -152,7 +146,7 @@ GPU 通过 PCIe BAR 暴露两类窗口：
 
 消费级显卡的 BAR1 往往只有 256MB，数据中心 GPU 可以大得多；开启 ReBAR 后，BAR1 可以扩到接近整块显存。NVIDIA 驱动会检查 BAR1 的 ReBAR 能力，并尝试把它调整到支持的最大尺寸。`nvidia-smi -q` 能看到 BAR1 的 Total / Used / Free。
 
-但 BAR1 不是“GPU 访问系统内存”的通道。它的方向是 CPU → GPU 显存，属于控制面或小数据面。GPU 读系统内存走的是另一条路：GPU 页表把系统内存页映射进 GPU 地址空间，SM 发起 PCIe 读写，或者 copy engine 发起 DMA。两者都经过 PCIe，但发起者、地址翻译和访问语义不同。
+但 BAR1 不是「GPU 访问系统内存」的通道。它的方向是 CPU → GPU 显存，属于控制面或小数据面。GPU 读系统内存走的是另一条路：GPU 页表把系统内存页映射进 GPU 地址空间，SM 发起 PCIe 读写，或者 copy engine 发起 DMA。两者都经过 PCIe，但发起者、地址翻译和访问语义不同。
 
 一个实用的判断：CPU 通过 BAR1 读 GPU 显存，落在 MMIO 窗口里，访问是非缓存、按事务计的；GPU kernel 读 host 内存，走 GPU 页表加 PCIe 读写，不是 CPU 的 MMIO。
 
@@ -173,7 +167,7 @@ cuMemSetAccess(va, size, &desc, 1);        // 最后授予访问权限
 
 这四步对应 mmap 的地址保留、建立映射和设置权限三个动作，外加一次物理分配，只是对象换成了 GPU 物理内存。`cuMemCreate()` 创建的分配没有任何 device 或 host 映射；`cuMemMap()` 才把它挂到保留的 VA 上；`cuMemSetAccess()` 决定哪些设备能访问这段 VA。官方文档没有说明 `cudaMalloc()` 内部一定走这套 API，所以文章只说公开的 VMM 语义，不猜 `cudaMalloc` 的实现。
 
-设备节点上的 `mmap` 也能把 BAR 映射到用户态。NVIDIA 驱动的 `nv-mmap.c:574` 就把设备节点的 mmap 落到 BAR 内存上。UVM 的 mmap 更特殊：`uvm.c:745` 的注释说，`UVM_VA_RANGE_TYPE_MANAGED` 支持 mmap，但 mmap 本身会创建 managed VA range，而不是对已有 range 做映射。用户态看到的 mmap 是入口，背后创建的是 UVM 管理的地址区间，不是“把一块已经分配的 managed memory 再映射一次”。
+设备节点上的 `mmap` 也能把 BAR 映射到用户态。NVIDIA 驱动的 `nv-mmap.c:574` 就把设备节点的 mmap 落到 BAR 内存上。UVM 的 mmap 更特殊：`uvm.c:745` 的注释说，`UVM_VA_RANGE_TYPE_MANAGED` 支持 mmap，但 mmap 本身会创建 managed VA range，而不是对已有 range 做映射。用户态看到的 mmap 是入口，背后创建的是 UVM 管理的地址区间，不是「把一块已经分配的 managed memory 再映射一次」。
 
 `cudaHostRegister()` 则把已有的 host 内存注册给 CUDA，包括 `malloc` 或 `mmap` 出来的内存。注册后，这块内存可以被 GPU DMA 访问；如果还要在 kernel 里直接解引用，需要 `cudaHostRegisterMapped`。在 64 位 UVA 下，`cudaHostAlloc()` / `cudaMallocHost()` 返回的指针本身就可以直接在 kernel 里用，`cudaHostGetDevicePointer()` 主要留给 `cudaHostRegister()` 注册的内存。
 
@@ -183,7 +177,7 @@ cuMemSetAccess(va, size, &desc, 1);        // 最后授予访问权限
 
 驱动在 probe 阶段会 `request_mem_region()` 申请 BAR 资源，再用 ioremap 把 BAR0 映射到内核虚拟地址，之后通过 MMIO 读写寄存器。BAR1 也会被驱动记录到 `nv->bars[]`，用于显存窗口和 peer 访问。
 
-`nvidia-peermem` 是另一条线。它把 GPU 注册成 RDMA 的 peer memory 客户端，让 NIC 可以通过 PCIe 直接读写 GPU 显存。底层要用 `nvidia_p2p_get_pages()` 拿到 GPU 页表，用 `nvidia_p2p_dma_map_pages()` 把 GPU BAR 页映射到 peer 设备的 I/O 地址空间。这条路径和 ioremap 的“CPU 访问设备”是反方向：peer 设备访问 GPU 显存。
+`nvidia-peermem` 是另一条线。它把 GPU 注册成 RDMA 的 peer memory 客户端，让 NIC 可以通过 PCIe 直接读写 GPU 显存。底层要用 `nvidia_p2p_get_pages()` 拿到 GPU 页表，用 `nvidia_p2p_dma_map_pages()` 把 GPU BAR 页映射到 peer 设备的 I/O 地址空间。这条路径和 ioremap 的「CPU 访问设备」是反方向：peer 设备访问 GPU 显存。
 
 ## 四、五条端到端路径
 
@@ -199,9 +193,7 @@ cuMemSetAccess(va, size, &desc, 1);        // 最后授予访问权限
 
 ![五条端到端路径](assets/gpu-sysmem-04-five-paths.png)
 
-_图 4：五条路径的发起者、数据流向和典型 API。_
-
-### 4.1 pageable copy：驱动先帮你 staging
+### 4.1 pageable copy：驱动代为 staging
 
 `cudaMemcpy()` 从 `malloc` 的缓冲区拷贝时，pageable 内存不能直接给 DMA 用。CUDA Runtime 的同步行为文档写得很清楚：对于 pageable 的 H2D 拷贝，调用可能在数据被复制到 staging memory 之后就返回，真正的 DMA 传输还在后面。如果驱动需要先把 pageable 内存 stage 到 pinned 内存，它可能同步流，再做这次 staging 拷贝。
 
@@ -211,7 +203,7 @@ _图 4：五条路径的发起者、数据流向和典型 API。_
 
 `cudaMallocHost()` / `cudaHostAlloc()` 分配 page-locked 内存。页被锁定，不会被换出，驱动可以直接把它的物理页交给 DMA 引擎。`cudaHostRegister()` 可以把已有的 `malloc` 或 `mmap` 内存补注册成 pinned。
 
-pinned 不等于物理连续。它只保证页面不会被换出或移动，DMA 引擎仍然通过 scatter-gather list（或 IOMMU 映射）访问分散的物理页。把 pinned 理解成“物理连续的大块内存”，会在排查 IOMMU、NUMA 和 BAR 问题时得出错误结论。
+pinned 不等于物理连续。它只保证页面不会被换出或移动，DMA 引擎仍然通过 scatter-gather list（或 IOMMU 映射）访问分散的物理页。把 pinned 理解成「物理连续的大块内存」，会在排查 IOMMU、NUMA 和 BAR 问题时得出错误结论。
 
 pinned 的代价是占用系统 RAM，分配太多会让其他进程可用内存变少，内核开始回收或换出。经验口径是 pinned 控制在总内存的 10%–20% 以内（按内存压力调整），并尽量在 GPU 所在的 NUMA 节点上分配。`cudaMemcpyAsync()` 配合 pinned 内存，可以把 H2D 拷贝和 kernel 执行重叠起来。
 
@@ -225,7 +217,7 @@ zero-copy 没有显式的 `cudaMemcpy`，但每次访问都要穿过 PCIe。CUDA
 
 ### 4.4 managed memory：缺页驱动，或者共享页表
 
-`cudaMallocManaged()` 分配的是一块“受管理”的地址范围。它不等于“分配时就在显存里”：在支持并发管理的 GPU 上，内存可能到第一次访问才填充，之后可以随时在 host 和 device 之间迁移；显存不够时，驱动还可以把其他 managed 分配的页换出到 host。
+`cudaMallocManaged()` 分配的是一块「受管理」的地址范围。它不等于「分配时就在显存里」：在支持并发管理的 GPU 上，内存可能到第一次访问才填充，之后可以随时在 host 和 device 之间迁移；显存不够时，驱动还可以把其他 managed 分配的页换出到 host。
 
 硬件一致的平台（Grace Hopper / Grace Blackwell）走另一条路：CPU 和 GPU 共享页表，GPU 访问系统内存不需要缺页和迁移。CUDA 文档把这类平台叫 hardware coherent；普通 PCIe 平台则是 software coherent，靠缺页和迁移维持一致性。
 
@@ -237,7 +229,7 @@ GPUDirect RDMA 让 NIC 直接读写 GPU 显存。NIC 和 GPU 必须共享同一�
 
 NVLink-C2C 是另一条路。Grace Hopper 通过 C2C 把 CPU 和 GPU 连成硬件一致的系统，GPU 可以使用 CPU 建立的页表项访问系统内存，不需要把数据来回拷贝。NVIDIA 给的数字是 900 GB/s 的 coherent interface 带宽，这是厂商口径的互连总量，不适合直接和 PCIe 的单向带宽做一一对比。
 
-这两条路径都不是“普通 GPU 访问系统内存”的默认方式。它们需要特定硬件、拓扑和软件栈，选型时要先确认平台能力，再谈 API。
+这两条路径都不是「普通 GPU 访问系统内存」的默认方式。它们需要特定硬件、拓扑和软件栈，选型时要先确认平台能力，再谈 API。
 
 ### 4.6 性能边界
 
@@ -253,25 +245,25 @@ NVLink-C2C 是另一条路。Grace Hopper 通过 C2C 把 CPU 和 GPU 连成硬�
 | NVLink P2P                     | ~249 GB/s           | 仓库 A100 实测，NVLink 3.0                            |
 | NVLink-C2C                     | 900 GB/s            | NVIDIA Grace Hopper 厂商口径，coherent interface 总量 |
 
-这些数字只用来判断“哪条路值得测”，不能直接当容量规划的依据。实际选型时，要在自己的拓扑、模型和负载上测。
+这些数字只用来判断「哪条路值得测」，不能直接当容量规划的依据。实际选型时，要在自己的拓扑、模型和负载上测。
 
 ## 五、常见误解
 
-“GPU DMA 不经过 MMU。” GPU 有自己的页表，DMA 地址也可能经过系统 IOMMU。准确说法是：DMA 引擎不跑 CPU 的 MMU，但它不等于没有地址翻译。
+「GPU DMA 不经过 MMU。」 GPU 有自己的页表，DMA 地址也可能经过系统 IOMMU。准确说法是：DMA 引擎不跑 CPU 的 MMU，但它不等于没有地址翻译。
 
-“pinned 就是物理连续。” pinned 只保证页面被锁定、不会被换出或移动；物理页仍然可以是分散的，DMA 用 scatter-gather list 访问。
+「pinned 就是物理连续。」 pinned 只保证页面被锁定、不会被换出或移动；物理页仍然可以是分散的，DMA 用 scatter-gather list 访问。
 
-“mmap 就是零拷贝。” mmap 省掉一次用户态和内核/设备之间的复制，但页表建立、缺页、PCIe 传输仍然存在。映射不是搬运。
+「mmap 就是零拷贝。」 mmap 省掉一次用户态和内核/设备之间的复制，但页表建立、缺页、PCIe 传输仍然存在。映射不是搬运。
 
-“BAR1 就是全部显存。” BAR1 是一个窗口，大小受 GPU 型号、固件和 ReBAR 影响。消费卡常见 256MB，数据中心卡可以大得多，但不是“整块显存随便访问”。
+「BAR1 就是全部显存。」 BAR1 是一个窗口，大小受 GPU 型号、固件和 ReBAR 影响。消费卡常见 256MB，数据中心卡可以大得多，但不是「整块显存随便访问」。
 
-“Unified Memory 就是共享显存。” managed memory 是一种迁移和一致性模型，物理页可能在 host、device 或 peer 上。`cudaPointerGetAttributes()` 只看分配方式，不看当前驻留位置。
+「Unified Memory 就是共享显存。」 managed memory 是一种迁移和一致性模型，物理页可能在 host、device 或 peer 上。`cudaPointerGetAttributes()` 只看分配方式，不看当前驻留位置。
 
-“MMIO 是 GPU 读系统内存的方式。” MMIO 是 CPU 访问设备寄存器/窗口的方式。GPU 读系统内存走的是 GPU 页表 + PCIe 读写或 DMA，发起者和语义都不同。
+「MMIO 是 GPU 读系统内存的方式。」 MMIO 是 CPU 访问设备寄存器/窗口的方式。GPU 读系统内存走的是 GPU 页表 + PCIe 读写或 DMA，发起者和语义都不同。
 
-“ATS / PASID 是所有 GPU 的默认路径。” CUDA 文档明确提到的 ATS 场景是 NVLink-C2C 平台；普通 PCIe 独显不走这条路。Linux 的 HMM 是另一套页表镜像框架，是否启用取决于驱动、内核版本和平台。
+「ATS / PASID 是所有 GPU 的默认路径。」 CUDA 文档明确提到的 ATS 场景是 NVLink-C2C 平台；普通 PCIe 独显不走这条路。Linux 的 HMM 是另一套页表镜像框架，是否启用取决于驱动、内核版本和平台。
 
-“GPU 缺页固定 10µs。” NVIDIA 官方只把缺页描述为“expensive”，没有给固定的微秒数。具体延迟取决于页大小、迁移量、拓扑和驱动版本，不要拿一个网络数字做容量规划。
+「GPU 缺页固定 10µs。」 NVIDIA 官方只把缺页描述为「expensive」，没有给固定的微秒数。具体延迟取决于页大小、迁移量、拓扑和驱动版本，不要拿一个网络数字做容量规划。
 
 ## 六、诊断与选择
 
@@ -279,7 +271,7 @@ NVLink-C2C 是另一条路。Grace Hopper 通过 C2C 把 CPU 和 GPU 连成硬�
 
 1. 谁发起访问：CPU、GPU SM，还是 copy engine / NIC？
 2. 数据方向是什么：host→device、device→host，还是 device↔device？
-3. 你优化的是延迟还是带宽：小数据偶发访问，和大块流式传输，选型完全不同。
+3. 优化目标是延迟还是带宽：小数据偶发访问，和大块流式传输，选型完全不同。
 
 常用命令：
 
@@ -322,21 +314,20 @@ GPU 访问系统内存的复杂度集中在地址经过的翻译、映射和同�
 
 ### Linux
 
-| 文件 / 文档                                           | 关键内容                                                         | 引用点                             |
-| ----------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------- |
-| `Documentation/mm/page_tables.rst`                    | MMU、TLB、page fault 的总体说明                                  | `:157-168`、`:181-183`、`:231-244` |
-| `mm/memory.c`                                         | `handle_mm_fault()`、`__handle_mm_fault()`                       | `:6470`、`:6245`                   |
-| `Documentation/core-api/dma-api.rst`                  | coherent / streaming DMA、`dma_alloc_coherent`、`dma_map_single` | DMA API 章节                       |
-| `Documentation/driver-api/vfio.rst`                   | IOMMU group、设备隔离、VFIO                                      | `:7`                               |
-| `Documentation/admin-guide/kernel-parameters.txt`     | `iommu.passthrough=`                                             | `:2553-2557`                       |
-| `Documentation/ABI/testing/sysfs-kernel-iommu_groups` | identity domain 的语义                                           | `:48-50`                           |
-| `Documentation/driver-api/device-io.rst`              | MMIO、posted write、ioremap / ioremap_wc                         | device-io 章节                     |
-| `Documentation/PCI/pci.rst`                           | PCI MMIO 写与读回刷新                                            | `:541-571`                         |
-| `mm/memory.c`                                         | `vm_insert_page()`、`remap_pfn_range()`、fault 路径              | `:2472`、`:3020`、`:2903-2952`     |
-| `arch/x86/mm/ioremap.c`                               | ioremap 不允许映射 System RAM                                    | `:212-219`                         |
-| `kernel/iomem.c`                                      | `memremap()` 与 System RAM                                       | `:42-58`                           |
-| `Documentation/mm/hmm.rst`                            | HMM 地址空间镜像、`hmm_range_fault()`                            | `:136-166`                         |
-| `Documentation/arch/x86/sva.rst`                      | ATS / PASID / SVA                                                | SVA 章节                           |
+| 文件 / 文档                                           | 关键内容                                                                                        | 引用点                                           |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `Documentation/mm/page_tables.rst`                    | MMU、TLB、page fault 的总体说明                                                                 | `:157-168`、`:181-183`、`:231-244`               |
+| `mm/memory.c`                                         | `handle_mm_fault()`、`__handle_mm_fault()`、`vm_insert_page()`、`remap_pfn_range()`、fault 路径 | `:6470`、`:6245`、`:2472`、`:3020`、`:2903-2952` |
+| `Documentation/core-api/dma-api.rst`                  | coherent / streaming DMA、`dma_alloc_coherent`、`dma_map_single`                                | DMA API 章节                                     |
+| `Documentation/driver-api/vfio.rst`                   | IOMMU group、设备隔离、VFIO                                                                     | `:7`                                             |
+| `Documentation/admin-guide/kernel-parameters.txt`     | `iommu.passthrough=`                                                                            | `:2553-2557`                                     |
+| `Documentation/ABI/testing/sysfs-kernel-iommu_groups` | identity domain 的语义                                                                          | `:48-50`                                         |
+| `Documentation/driver-api/device-io.rst`              | MMIO、posted write、ioremap / `ioremap_wc`                                                      | device-io 章节                                   |
+| `Documentation/PCI/pci.rst`                           | PCI MMIO 写与读回刷新                                                                           | `:541-571`                                       |
+| `arch/x86/mm/ioremap.c`                               | ioremap 不允许映射 System RAM                                                                   | `:212-219`                                       |
+| `kernel/iomem.c`                                      | `memremap()` 与 System RAM                                                                      | `:42-58`                                         |
+| `Documentation/mm/hmm.rst`                            | HMM 地址空间镜像、`hmm_range_fault()`                                                           | `:136-166`                                       |
+| `Documentation/arch/x86/sva.rst`                      | ATS / PASID / SVA                                                                               | SVA 章节                                         |
 
 ### NVIDIA
 

@@ -8,7 +8,7 @@
  *   2. Shuffle Prefix Sum (Scan) — __shfl_up_sync
  *   3. Ballot + popc — Warp 内 Filter / Compact
  *   4. Match — Warp 内去重
- *   5. A100 Hardware Reduce — __reduce_add_sync vs 手写 shuffle
+ *   5. Hardware Reduce (CC 8.0+) — __reduce_add_sync vs 手写 shuffle
  *   6. Cooperative Groups vs 原始 _sync 原语
  *
  * 编译: nvcc -arch=sm_80 -O3 -o warp_bench 14_warp_level_bench.cu
@@ -52,7 +52,7 @@ __device__ inline float shuffleWarpReduce(float val) {
     return val;
 }
 
-// A100 硬件 Reduce (CC 8.0+) — 仅支持 int/unsigned, float 需 reinterpret cast
+// 硬件 Reduce (CC 8.0+) — 仅支持 int/unsigned, float 需 reinterpret cast
 __device__ inline float hwWarpReduce(float val) {
     int ival = __float_as_int(val);
     int result = __reduce_add_sync(0xffffffff, ival);

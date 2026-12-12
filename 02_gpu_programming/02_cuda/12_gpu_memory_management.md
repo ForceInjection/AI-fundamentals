@@ -4,7 +4,7 @@
 
 这些问题有一个共同点：答案不在 CUDA API 手册里，而在**操作系统和硬件层面的内存管理机制**中。幸运的是，CPU (Linux) 和 GPU (CUDA) 在这些机制上有着惊人的对称性——虚拟内存、缺页中断、DMA、大页、NUMA 拓扑——你只需要一个翻译层，把 Linux 的知识映射到 GPU 世界。
 
-本文就是这个翻译层。每一节从一个你在部署中实际遇到的困惑出发，先用 Linux 的对应概念建立直觉，再展开 GPU 侧的原理，最后回到"这对我意味着什么"。建议按顺序阅读——后面章节的概念建立在前面的基础上，但也可以直接跳到感兴趣的问题。
+本文就是这个翻译层。每一节从一个你在部署中实际遇到的困惑出发，先用 Linux 的对应概念建立直觉，再展开 GPU 侧的原理，最后回到「这对我意味着什么」。建议按顺序阅读——后面章节的概念建立在前面的基础上，但也可以直接跳到感兴趣的问题。
 
 机制层的五种 Linux 映射（MMU、IOMMU、MMIO、mmap、ioremap）见 [GPU 访问系统内存](19_gpu_system_memory_access.md)；本文侧重这些机制在部署和调优里的表现。
 
@@ -16,7 +16,7 @@
 
 ## 先理解一个基础概念：虚拟内存 vs 物理内存
 
-无论 CPU 还是 GPU，程序看到的"内存地址"都不是真实的物理地址。操作系统（或 GPU 驱动）维护一张**页表**，把程序使用的虚拟地址映射到物理内存的某个位置。这个映射工作由 **MMU**（Memory Management Unit，内存管理单元）完成。
+无论 CPU 还是 GPU，程序看到的「内存地址」都不是真实的物理地址。操作系统（或 GPU 驱动）维护一张**页表**，把程序使用的虚拟地址映射到物理内存的某个位置。这个映射工作由 **MMU**（Memory Management Unit，内存管理单元）完成。
 
 ```text
 程序:  "我要读写地址 0x7f000000"
@@ -26,11 +26,11 @@ MMU:   查页表 → 0x7f000000 映射到物理地址 0x12345000
 硬件:   访问物理内存 0x12345000
 ```
 
-有了这个基础，后续所有概念——碎片化、DMA 需要物理地址、页锁定、大页——都围绕"虚拟地址如何映射到物理地址"展开。
+有了这个基础，后续所有概念——碎片化、DMA 需要物理地址、页锁定、大页——都围绕「虚拟地址如何映射到物理地址」展开。
 
 ---
 
-## 1. 加载模型——"70GB 的模型怎么放进一张卡？"
+## 1. 加载模型——「70GB 的模型怎么放进一张卡？」
 
 你在 8×H100 上跑 vLLM，模型权重 70GB。启动后，`RuntimeError: CUDA out of memory`——但 `nvidia-smi` 的 `memory.free` 明明还有 10GB。为什么？
 
@@ -68,7 +68,7 @@ malloc(20GB) → OK                     cudaMalloc(20GB) → OOM
 
 ---
 
-## 2. 数据传输——"为什么 pageable 不随 PCIe 升级而变快？"
+## 2. 数据传输——「为什么 pageable 不随 PCIe 升级而变快？」
 
 你在两台机器上测试 CPU→GPU 传输。A100（PCIe Gen4 x16，AMD EPYC）上 pageable ~22 GB/s，pinned ~26 GB/s——差别只有 1.2 倍。同样的程序在 H100（PCIe Gen5 x16，Intel Xeon）上，pageable 还是 ~22 GB/s，pinned 却飙到 ~55 GB/s——2.5 倍的差距。
 
@@ -129,7 +129,7 @@ cudaFreeHost(pinned_buf);
 
 ---
 
-## 3. 多 GPU——"NVLink 和 PCIe 到底差多少？"
+## 3. 多 GPU——「NVLink 和 PCIe 到底差多少？」
 
 你有 8 张 H100，做 TP=4 推理。GPU 0 算完一个 layer 后，需要把结果传给 GPU 1。传输走 NVLink、PCIe P2P、还是经由 CPU？差别有多大？
 
@@ -197,7 +197,7 @@ cudaMemcpy(dst_gpu_ptr, cpu_buf, size, cudaMemcpyHostToDevice);
 
 ---
 
-## 4. 跨进程共享——"两个 vLLM 实例能不能共享显存里的 KV cache？"
+## 4. 跨进程共享——「两个 vLLM 实例能不能共享显存里的 KV cache？」
 
 你做 8 实例、TP=1 部署。实例 A 计算了 prompt 的 KV cache 存到 HBM，实例 B 处理相同的 prompt——能不能直接读实例 A 的显存？
 
@@ -215,11 +215,11 @@ cudaMemcpy(dst_gpu_ptr, cpu_buf, size, cudaMemcpyHostToDevice);
   (完全不同)                          (完全不同)
 ```
 
-### 4.2 先理解"缺页"：当程序访问一块还不存在的内存时
+### 4.2 先理解「缺页」：当程序访问一块还不存在的内存时
 
 无论是 CPU 的 MMU 还是 GPU 的页表，程序访问一个虚拟地址时，如果发现这个地址还没有对应的物理页，就会触发一个**缺页中断**（page fault）。操作系统（或 GPU 驱动）的 page fault handler 被唤醒，建立或更新映射，必要时分配或迁移物理页，然后程序继续执行。
 
-这个过程对程序透明，但**不是免费的**：CPU 缺页通常在微秒量级，GPU 缺页还可能涉及页表更新和整页迁移。官方文档只把这种迁移描述为“expensive”，没有给固定的微秒数；具体代价取决于页大小、迁移量和拓扑。
+这个过程对程序透明，但**不是免费的**：CPU 缺页通常在微秒量级，GPU 缺页还可能涉及页表更新和整页迁移。官方文档只把这种迁移描述为「expensive」，没有给固定的微秒数；具体代价取决于页大小、迁移量和拓扑。
 
 ### 4.3 Unified Memory：按需迁移
 
@@ -256,7 +256,7 @@ cudaIpcOpenMemHandle(&remote_ptr, handle, cudaIpcMemLazyEnablePeerAccess);
 // 现在 remote_ptr 指向的就是进程 A 的同一块物理 HBM
 ```
 
-**为什么不用于 LMCache？** IPC 共享是"真共享"——零拷贝，延迟最低。但它要求**进程间协调**：进程 B 必须知道进程 A 的 handle，必须在使用期间保持 handle 有效。如果进程 A 崩溃或释放了内存，进程 B 立即出现 segfault。LMCache 选择磁盘而非 IPC 的根本原因不是性能——是**故障隔离**。8 实例共享一块 IPC 显存，一个实例的 OOM 或 crash 会连锁影响其他 7 个实例。磁盘方案天然隔离——每个实例读自己的文件，一个崩溃不影响其他。
+**为什么不用于 LMCache？** IPC 共享是「真共享」——零拷贝，延迟最低。但它要求**进程间协调**：进程 B 必须知道进程 A 的 handle，必须在使用期间保持 handle 有效。如果进程 A 崩溃或释放了内存，进程 B 立即出现 segfault。LMCache 选择磁盘而非 IPC 的根本原因不是性能——是**故障隔离**。8 实例共享一块 IPC 显存，一个实例的 OOM 或 crash 会连锁影响其他 7 个实例。磁盘方案天然隔离——每个实例读自己的文件，一个崩溃不影响其他。
 
 ### 4.5 GPU Memory Pool：预分配 + Sub-allocation
 
@@ -284,7 +284,7 @@ CPU 类比：`jemalloc` 或 `tcmalloc`——替代系统的 `malloc`，通过预
 
 ---
 
-## 5. 绕过 CPU——"能不能让 NVMe 直接把数据写到 GPU？"
+## 5. 绕过 CPU——「能不能让 NVMe 直接把数据写到 GPU？」
 
 接上一节：LMCache L3 的 KV cache 存在磁盘上。传统路径是：
 
@@ -317,37 +317,37 @@ NVMe 控制器 ──PCIe── PCIe Switch ──PCIe── GPU
 2. **内核层面**：`nvidia-fs.ko` 模块加载，NVMe 块设备注册到 nvidia-fs 驱动
 3. **用户层面**：cuFile 库能通过 udev 查询块设备属性（`/dev/nvme1n1p1` 的 `ID_FS_USAGE` 等）
 
-其中第 3 条就是我们在 H100 上排查了 2 小时的 `cuFile err=5030` 的根因——容器内缺少 `/run/udev` 挂载。
+其中第 3 条就是我们在 H100 上排查了 2 小时的 `cuFile err=5030` 的根因——容器内缺少 `/run/udev` 挂载。注意前置缺失的情形有的走显式报错（如容器缺 udev），有的走静默回落（见 [GPU 访问 SSD 的四种方式](22_gpu_storage_access.md) 第三节），取决于失败发生的阶段。
 
 ```bash
 # 确认 GDS 可用
 /usr/local/cuda/gds/tools/gdscheck -p  # 平台检查
 /usr/local/cuda/gds/tools/gdscheck -f /mnt/nvme/test  # 文件注册测试
 
-# 实时查看 PCIe 吞吐（p=PCIe, u=util, c=cpu, v=显存）
-nvidia-smi dmon -s pucv
+# 实时查看 PCIe 吞吐（p=功耗/温度, u=利用率, c=时钟频率, t=PCIe 吞吐, v=violations）
+nvidia-smi dmon -s pucvt
 # NVLink 吞吐用 nvidia-smi nvlink stats 或 DCGM 查看
 ```
 
 CPU 类比：`sendfile()` 系统调用——数据从磁盘文件描述符直接传到 socket 文件描述符，不经过用户态缓冲区。GDS 是 GPU 版本的 `sendfile`。
 
-**代价**：GDS 对硬件有严格要求——需要 NVIDIA 认证的 NVMe 驱动器、特定的 PCIe 拓扑（GPU 和 NVMe 必须在同一 PCIe 交换机下）、以及 nvidia-fs 内核模块。不是所有系统都能用。
+**代价**：GDS 对硬件有严格要求——需要 NVIDIA 认证的 NVMe 驱动器、特定的 PCIe 拓扑（GPU 和 NVMe 需在同一 root complex 下，且 ACS 关闭以放行 P2P 流量）、以及 nvidia-fs 内核模块。不是所有系统都能用。
 
 ---
 
-## 6. 大页——"2MB 的页和 4KB 的页，对 GPU 有什么影响？"
+## 6. 大页——「2MB 的页和 4KB 的页，对 GPU 有什么影响？」
 
 在 CPU 上启用 2MB 大页后，你发现 CPU→GPU 传输快了约 5%。为什么 GPU 传输受 CPU 页面大小影响？
 
-### 6.1 先理解 TLB：MMU 的"快捷键"
+### 6.1 先理解 TLB：MMU 的「快捷键」
 
-MMU 每次查页表都要访问内存（页表本身存在 RAM 里），这太慢了。所以 CPU 和 GPU 都有一个 **TLB**（Translation Lookaside Buffer，旁路转换缓冲），相当于 MMU 的 Cache——把最近用过的"虚拟→物理"映射缓存起来。
+MMU 每次查页表都要访问内存（页表本身存在 RAM 里），这太慢了。所以 CPU 和 GPU 都有一个 **TLB**（Translation Lookaside Buffer，旁路转换缓冲），相当于 MMU 的 Cache——把最近用过的「虚拟→物理」映射缓存起来。
 
 TLB 的条目数有限（通常几十到几百条）。如果访问的内存分散在太多小页面中，TLB 不够用，MMU 就得频繁去 RAM 里查页表——这叫 **TLB miss**，每次多花几十个 CPU 周期。大页的意义就是：一个 2MB 的页只需要 1 个 TLB 条目，覆盖同样 2MB 范围如果用 4KB 页则需要 512 个条目。
 
 ### 6.2 DMA 传输需要遍历页表
 
-GPU DMA 引擎发起传输时，内核必须锁定所有涉及的物理页面（pin），然后构建一个 **scatter-gather list**（散聚列表）给 DMA 引擎——因为 DMA 引擎需要知道"从物理地址 A 读 4KB，跳到物理地址 B 再读 4KB，跳到物理地址 C..."。页越大，这个列表越短：
+GPU DMA 引擎发起传输时，内核必须锁定所有涉及的物理页面（pin），然后构建一个 **scatter-gather list**（散聚列表）给 DMA 引擎——因为 DMA 引擎需要知道「从物理地址 A 读 4KB，跳到物理地址 B 再读 4KB，跳到物理地址 C...」。页越大，这个列表越短：
 
 ```text
 4KB 页（传输 1GB）：
@@ -381,16 +381,16 @@ mmap(NULL, size, PROT_READ|PROT_WRITE,
 
 ---
 
-## 7. 内存层级——"这一路的延迟差了多少？"
+## 7. 内存层级——「这一路的延迟差了多少？」
 
 把前面所有概念串起来，从最快的寄存器到最慢的磁盘：
 
-| 层级 | CPU              | 延迟             | 类比 | GPU                   | 延迟                |
+| 层级 | CPU              | 延迟             | 类比 | GPU (A100)            | 延迟                |
 | ---- | ---------------- | ---------------- | :--: | --------------------- | ------------------- |
 | 最快 | L1 Cache (32KB)  | ~1 ns            |  ←   | Register (256KB/SM)   | ~0 ns               |
-|      | L2 Cache (256KB) | ~4 ns            |  ←   | Shared Mem (228KB/SM) | ~5 ns               |
-|      | L3 Cache (32MB)  | ~12 ns           |  ←   | L1 Cache (256KB/SM)   | ~28 ns              |
-|      | RAM (512GB)      | ~100 ns          |  ←   | L2 Cache (50MB)       | ~200 ns             |
+|      | L2 Cache (256KB) | ~4 ns            |  ←   | Shared Mem (164KB/SM) | ~5 ns               |
+|      | L3 Cache (32MB)  | ~12 ns           |  ←   | L1 Cache (192KB/SM)   | ~28 ns              |
+|      | RAM (512GB)      | ~100 ns          |  ←   | L2 Cache (40MB)       | ~200 ns             |
 |      |                  |                  |      | HBM (80GB)            | ~400 ns             |
 | 最慢 | swap / NVMe      | ~10 μs / ~100 μs |  ←   | UM / GDS              | ~10 μs / ~50-100 μs |
 
@@ -402,7 +402,7 @@ mmap(NULL, size, PROT_READ|PROT_WRITE,
 
 ---
 
-## 8. 性能诊断——"我怎么知道瓶颈在哪？"
+## 8. 性能诊断——「我怎么知道瓶颈在哪？」
 
 推理慢了。是 HBM 带宽不够？是 PCIe 拥塞？还是 GPU 在等 page fault？
 
@@ -412,7 +412,7 @@ mmap(NULL, size, PROT_READ|PROT_WRITE,
 | ------------ | ---------------------------- | ------------------------------------------------- |
 | 实时内存占用 | `free -h`, `vmstat 1`        | `nvidia-smi`, `nvidia-smi dmon -s mu`             |
 | 进程内存细项 | `pmap -x <pid>`              | `nvidia-smi --query-compute-apps=pid,used_memory` |
-| 带宽/吞吐    | `perf stat -e bus-cycles`    | `nvidia-smi dmon -s pucv`                         |
+| 带宽/吞吐    | `perf stat -e bus-cycles`    | `nvidia-smi dmon -s pucvt`                        |
 | 缺页         | `perf stat -e page-faults`   | `nsys profile --stats=true`                       |
 | 拓扑         | `numactl --hardware`         | `nvidia-smi topo -m`                              |
 | 长期趋势     | Prometheus + `node_exporter` | Prometheus + `dcgm-exporter`                      |
@@ -423,7 +423,7 @@ mmap(NULL, size, PROT_READ|PROT_WRITE,
 # 一行实时监控：显存 + 利用率 + PCIe 吞吐
 nvidia-smi dmon -s mucp -d 2
 
-# 输出列（mucp 组合）：
+# 输出列（mucp 组合；列名为示意，实际随 -s 参数组合变化）：
 #  sm   mem   enc   dec    pci_rx    pci_tx
 #  65   45G     0     0     1024     2048
 #  ↑    ↑                     ↑
@@ -440,12 +440,12 @@ nvidia-smi dmon -s mucp -d 2
 | TP 通信慢                            | GPU 间经 PCIe 而非 NVLink              | `nvidia-smi topo -m`，核对 TP 组内 GPU 连接类型                         |
 | GPU 利用率低，但 CPU 闲着            | GPU 在等 HBM —— 带宽瓶颈               | `nvidia-smi dmon -s mucp`，若 SM 低但 HBM 读写饱和，则是带宽瓶颈        |
 | GPU 利用率低，CPU 繁忙               | CPU 端是瓶颈（tokenization、请求调度） | `htop` 看 CPU 核心使用率；`perf top` 看热点函数                         |
-| cudaMalloc OOM 但 nvidia-smi 有 free | 显存碎片化，无连续大块可用             | 重启进程并先分配 max tensor；降 GPU_MEM_UTIL                            |
-| cudaMemcpy 比预期慢                  | 未使用 pinned memory                   | 改用 `cudaMallocHost`；`nvidia-smi dmon -s pucv` 查看 PCIe 吞吐是否打满 |
+| cudaMalloc OOM 但 nvidia-smi 有 free | 显存碎片化，无连续大块可用             | 重启进程并先分配 max tensor；降 `GPU_MEM_UTIL`                          |
+| cudaMemcpy 比预期慢                  | 未使用 pinned memory                   | 改用 `cudaMallocHost`；`nvidia-smi dmon -s pucvt` 查看 PCIe 吞吐是否打满 |
 
 ---
 
-## 9. 决策树——"什么时候该操心这些？"
+## 9. 决策树——「什么时候该操心这些？」
 
 ```text
 你在做推理部署，GPU 内存相关的问题：
@@ -490,10 +490,10 @@ nvidia-smi dmon -s mucp -d 2
 | 查看内存空闲       | `free -h`                       | `nvidia-smi --query-gpu=memory.free` |
 | 进程内存详情       | `pmap -x <pid>`                 | `nvidia-smi --query-compute-apps`    |
 | 分配不可换出的内存 | `mlock`                         | `cudaMallocHost`                     |
-| 大页分配           | `mmap(MAP_HUGETLB)`             | 对用户透明（64KB UM 页）             |
+| 大页分配           | `mmap(MAP_HUGETLB)`             | 对用户透明（粒度随架构/驱动变化）    |
 | 进程间共享内存     | `shm_open` / `mmap(MAP_SHARED)` | `cudaIpcGetMemHandle`                |
 | 查看拓扑           | `numactl --hardware`            | `nvidia-smi topo -m`                 |
 | DMA 直通存储       | `sendfile()`（文件→socket）     | GDS / cuFile（NVMe→GPU）             |
 | Page fault 统计    | `perf stat -e page-faults`      | `nsys profile --stats=true`          |
-| 带宽监控           | `perf stat -e bus-cycles`       | `nvidia-smi dmon -s pucv`            |
+| 带宽监控           | `perf stat -e bus-cycles`       | `nvidia-smi dmon -s pucvt`           |
 | OOM 时怎么办       | 减小 batch / 增加 swap          | 减小 batch / TP 分片                 |

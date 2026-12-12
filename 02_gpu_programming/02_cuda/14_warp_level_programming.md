@@ -1,6 +1,6 @@
 # Warp-level Programming——从 Shuffle 到 Cooperative Groups
 
-你已经在 [Reduction](10_reduction.md) 里见过 `__shfl_down_sync`，在 [Shared Memory 与 Bank Conflict](13_shared_memory_bank_conflict.md) 里理解了 `__syncthreads()` 的代价——每次 barrier 都是几十个 cycle 的 stall。但你可能还没有系统地回答这些问题：
+你已经在 [Reduction](10_reduction.md) 里见过 `__shfl_down_sync`，在 [Shared Memory 与 Bank Conflict](13_shared_memory_bank_conflict.md) 里反复写过 `__syncthreads()`——每次 barrier 约 10-30 个 cycle 的 stall。但你可能还没有系统地回答这些问题：
 
 - `__shfl_down_sync` 的 `_sync` 后缀是什么意思？那个 `0xffffffff` 参数可以改吗？
 - 除了 Reduction 的 `shfl_down`，还有 `shfl_up`、`shfl_xor`——它们分别用于什么场景？
@@ -38,11 +38,9 @@ GPU 的 SIMT（Single Instruction, Multiple Threads）模型：一个 Warp 执�
     在 Volta 后都必须重新审视。
 ```
 
-Shuffle 这类原语不依赖 lockstep：`_sync` 版本用显式 mask 声明"哪些线程参与这次通信"，参与线程集体等待，语义与调度方式解耦。真正的约束是参与集合的一致性，见 1.2 与 1.3 节。
+Shuffle 这类原语不依赖 lockstep：`_sync` 版本用显式 mask 声明「哪些线程参与这次通信」，参与线程集体等待，语义与调度方式解耦。真正的约束是参与集合的一致性，见 1.2 与 1.3 节。
 
 ![Warp 执行模型](assets/warp-01-execution-model.png)
-
-_图 1：Volta 前后 Warp 执行模型的差异，以及 `_sync` mask 的参与集合约定。_
 
 CPU 类比：SIMD（如 AVX-512）在一个 core 上操作 512-bit 寄存器（16 个 float）。GPU 的 Warp 可以看作把 32 个 scalar 线程映射到一个 SIMD 单元的 32 条 lane 上，只是 GPU 的分支模型更灵活。
 
@@ -159,11 +157,11 @@ offset=4:  t0←t0+t4  t1←t1+t5  t2←t2+t6  t3←t3+t7
 offset=2:  t0←t0+t2  t1←t1+t3
 offset=1:  t0←t0+t1
 
-最终 t0 = sum(all 8 threads)，共 3 次 shuffle (log₂8 = 3)
-对于 32 线程：5 次 shuffle (log₂32 = 5) → 共 ~5 cycles
+最终 t0 = sum(all 8 threads)，共 3 条 shuffle 指令 (log₂8 = 3)
+对于 32 线程：5 条 shuffle 指令 (log₂32 = 5)——串行依赖链的实际延迟高于指令条数
 ```
 
-对比 Shared Memory 版：每个 `sdata[tid] += sdata[tid + s]` 都需要一次 SMEM 读（~20 cycles）+ `__syncthreads()`（~10 cycles）→ 总共 ~150 cycles。Shuffle 版节省了 **~145 cycles**。
+对比 Shared Memory 版：每个 `sdata[tid] += sdata[tid + s]` 都需要一次 SMEM 读（~20 cycles）+ `__syncthreads()`（~10-30 cycles）→ 以 5 步计总共 ~150-250 cycles。Shuffle 版节省了 **~145-245 cycles**。
 
 ### 2.3 实战：Warp-level Prefix Sum (Scan) with `__shfl_up_sync`
 
@@ -205,11 +203,11 @@ for (int mask = 16; mask > 0; mask >>= 1) {
 
 ### 2.5 Shuffle vs Shared Memory 性能实测
 
-| 通信方式                        | 延迟          | 何时用             |
-| ------------------------------- | ------------- | ------------------ |
-| Shuffle (`__shfl_down_sync`)    | ~1 cycle      | Warp 内数据交换    |
-| Shared Memory (无 conflict)     | ~20-30 cycles | Block 内任意线程间 |
-| Shared Memory (32-way conflict) | ~600+ cycles  | 需要优化（见 #13） |
+| 通信方式                        | 延迟          | 何时用                                                                        |
+| ------------------------------- | ------------- | ----------------------------------------------------------------------------- |
+| Shuffle (`__shfl_down_sync`)    | ~1 cycle      | Warp 内数据交换                                                               |
+| Shared Memory (无 conflict)     | ~20-30 cycles | Block 内任意线程间                                                            |
+| Shared Memory (32-way conflict) | ~600+ cycles  | 需要优化（见 [Bank Conflict 一文](13_shared_memory_bank_conflict.md) 第 5 节） |
 
 > Warp 内的数据交换优先用 Shuffle；Shared Memory 的价值在跨 Warp 场景。
 
@@ -232,7 +230,7 @@ unsigned mask = __ballot_sync(0xffffffff, (lane_id % 2) == 0);
 unsigned mask = __ballot_sync(0xffffffff, val > threshold);
 ```
 
-**用法一：知道"还有哪些线程需要处理"：**
+**用法一：知道「还有哪些线程需要处理」：**
 
 分批处理不规则数据——FlashAttention 用 ballot 来确定哪些 query 需要继续 causal mask 检查：
 
@@ -261,7 +259,7 @@ CPU 类比：`__ballot_sync` 相当于 32 个 bit 的 SIMD compare + movemask。
 
 ### 3.2 `__all_sync` / `__any_sync`：Warp 级 AND / OR
 
-这两个是 ballot 的简化版——只需知道"全部为真"还是"存在为真"，不需要知道具体哪些线程：
+这两个是 ballot 的简化版——只需知道「全部为真」还是「存在为真」，不需要知道具体哪些线程：
 
 ```cuda
 // 所有线程都完成了它们的工作？
@@ -305,7 +303,7 @@ hist += __popc(mask);  // 这个类别在 warp 内的计数
 
 ## 4. Match——Warp 内去重与分组
 
-### 4.1 `__match_any_sync`：找出"谁和我的值相同"
+### 4.1 `__match_any_sync`：找出「谁和我的值相同」
 
 ```cuda
 // 线程 i 想知道 warp 内哪些线程和它有相同的 key
@@ -313,7 +311,7 @@ unsigned mask = __match_any_sync(0xffffffff, key);
 // mask 中所有 key == key[i] 的线程的 bit 被置位
 ```
 
-用途：哈希表 conflict resolution。如果多个线程哈希到同一个 slot，用 match_any 检查 warp 内是否有冲突。
+用途：哈希表 conflict resolution。如果多个线程哈希到同一个 slot，用 `match_any` 检查 warp 内是否有冲突。
 
 ### 4.2 `__match_all_sync`：检查全 warp 的值是否一致
 
@@ -361,7 +359,7 @@ unsigned active = __activemask();
 
 ### 5.2 为什么不能用 `__activemask()` 当 shuffle 的 mask
 
-直觉上"在 if 分支里用 `__activemask()` 做 mask"最保险，但官方文档明确不推荐：
+直觉上「在 if 分支里用 `__activemask()` 做 mask」最保险，但官方文档明确不推荐：
 
 - 返回值只保证在**调用瞬间**有效。Volta 之后的硬件可以在指令边界重新收敛线程，几行代码之后，实际活跃集合可能已经和快照不同。
 - `_sync` 原语要求**mask 里的所有线程执行同一条原语、传同一个 mask**。快照里的线程如果已经走到别处，这条指令永远等不到它们——未定义行为。
@@ -424,7 +422,9 @@ float res = tile32.shfl_down(val, offset);    // ← mask 自动推导，永远�
 | `tile32.any(pred)`              | `__any_sync(0xffffffff, pred)`              |
 | `tile32.all(pred)`              | `__all_sync(0xffffffff, pred)`              |
 | `tile32.match_any(val)`         | `__match_any_sync(0xffffffff, val)`         |
-| `tile32.match_all(val, &mask)`  | `__match_all_sync(0xffffffff, val, &mask)`  |
+| `tile32.match_all(val, &pred)`  | `__match_all_sync(0xffffffff, val, &pred)`  |
+
+> 两侧 `match_all` 都返回 mask（全组值一致时为全 1，否则 0），`&pred` 是出参。
 
 ### 6.3 CG vs 原语的性能差距
 
@@ -464,31 +464,31 @@ int sum_i = __reduce_add_sync(0xffffffff, my_int);
 
 支持的硬件 reduce 操作：
 
-| 指令                           | 操作     | 支持类型                       |
-| ------------------------------ | -------- | ------------------------------ |
-| `__reduce_add_sync(mask, val)` | 求和     | `int` / `unsigned`             |
-| `__reduce_min_sync(mask, val)` | 最小值   | `int` / `unsigned`（PTX 另有 `.f32` 形式，需内联 PTX） |
-| `__reduce_max_sync(mask, val)` | 最大值   | 同 min                         |
-| `__reduce_and_sync(mask, val)` | 按位与   | `unsigned`                     |
-| `__reduce_or_sync(mask, val)`  | 按位或   | `unsigned`                     |
-| `__reduce_xor_sync(mask, val)` | 按位异或 | `unsigned`                     |
+| 指令                           | 操作     | 支持类型                                              |
+| ------------------------------ | -------- | ----------------------------------------------------- |
+| `__reduce_add_sync(mask, val)` | 求和     | `int` / `unsigned`                                    |
+| `__reduce_min_sync(mask, val)` | 最小值   | `int` / `unsigned`（PTX `.f32` 形式需 sm_90a+，见下） |
+| `__reduce_max_sync(mask, val)` | 最大值   | 同 min                                                |
+| `__reduce_and_sync(mask, val)` | 按位与   | `unsigned`                                            |
+| `__reduce_or_sync(mask, val)`  | 按位或   | `unsigned`                                            |
+| `__reduce_xor_sync(mask, val)` | 按位异或 | `unsigned`                                            |
 
-PTX `redux.sync.add` 只有 `.u32/.s32` 类型（`.f32` 仅用于 `.min/.max`），所以求 float 的和没有硬件指令，只能手写 shuffle 循环。
+PTX `redux.sync.add` 只有 `.u32/.s32` 类型（`.f32` 仅用于 `.min/.max`，且是 sm_90a+ 引入的形式——A100 上没有 `.f32` 的 redux），所以求 float 的和没有硬件指令，只能手写 shuffle 循环。
 
 ### 7.2 性能差异
 
 ```text
-Warp Reduce 32 ints (A100):
+Warp Reduce 32 ints (A100)（按指令条数口径）：
 
-  Shuffle loop (__shfl_down_sync):    ~5 cycles  (5 次 shuffle)
-  Hardware reduce (__reduce_add_sync): ~1 cycle   (1 条 redux.sync 指令)
+  Shuffle loop (__shfl_down_sync):     5 条 shuffle 指令（串行依赖链实际延迟高于 5）
+  Hardware reduce (__reduce_add_sync): 1 条 redux.sync 指令（硬件单指令，延迟与吞吐优势以实测为准）
 
-  差异: 5x，但绝对值仅 4 cycles → 对于大 kernel，差距可忽略
+  指令条数 5 对 1 → 对于大 kernel，差距可忽略
 ```
 
 ### 7.3 局限
 
-1. **仅整型**：float 求和无硬件指令（min/max 可走 PTX `.f32` 形式）
+1. **仅整型**：float 求和无硬件指令（min/max 可走 PTX `.f32` 形式，该形式 sm_90a+ 才有，A100 无）
 2. **仅固定操作**：不能做自定义 combiner（如 `fmaxf(fabs(x), fabs(y))`）
 3. **仅 CC ≥ 8.0**：V100 (CC 7.0) 不可用
 4. **按全 warp 使用**：PTX 语义按 membermask 定义，子集 mask 理论可行，但官方示例与常见实现都以全 warp 为前提，依赖子集行为前先实测
@@ -532,17 +532,17 @@ if (some_condition) {
 }
 ```
 
-mask 与实际参与集合不一致是未定义行为，症状是"有时对有时错"，很难排查。判断标准只有一条：你能不能在编译期（或通过 CG 类型）说出哪些线程参与。
+mask 与实际参与集合不一致是未定义行为，症状是「有时对有时错」，很难排查。判断标准只有一条：你能不能在编译期（或通过 CG 类型）说出哪些线程参与。
 
 ### 8.3 Cooperative Groups 的取舍
 
-|                | 原始 `_sync` 原语 | Cooperative Groups       |
-| -------------- | ----------------- | ------------------------ |
-| 代码量         | 少                | 多一行 `tiled_partition` |
-| 正确性保证     | 手动管理 mask     | 编译器自动               |
-| 可移植性       | 假设 warp_size=32 | 类型系统保护             |
-| 灵活 tile 大小 | 不支持            | 支持任意 2 的幂次        |
-| 性能           | 完全一样          | 完全一样                 |
+|                | 原始 `_sync` 原语   | Cooperative Groups       |
+| -------------- | ------------------- | ------------------------ |
+| 代码量         | 少                  | 多一行 `tiled_partition` |
+| 正确性保证     | 手动管理 mask       | 编译器自动               |
+| 可移植性       | 假设 `warp_size`=32 | 类型系统保护             |
+| 灵活 tile 大小 | 不支持              | 支持任意 2 的幂次        |
+| 性能           | 完全一样            | 完全一样                 |
 
 **建议**：新代码用 CG。只有面向 CC < 7.0 的旧 GPU 时才用不带 `_sync` 的原始原语（`__shfl_down` 等）；`_sync` 版本本身就要求 CC ≥ 7.0。
 
@@ -569,7 +569,7 @@ mask 与实际参与集合不一致是未定义行为，症状是"有时对有�
 | 本文涉及的                              | 详见                                                                        |
 | --------------------------------------- | --------------------------------------------------------------------------- |
 | Reduction 中的 shuffle 用法             | [Reduction](10_reduction.md) 第 5 节                                        |
-| Shared Memory 与 `__syncthreads` 的开销 | [Shared Memory 与 Bank Conflict](13_shared_memory_bank_conflict.md) 第 1 节 |
+| Shared Memory 与 `__syncthreads` 的用法 | [Shared Memory 与 Bank Conflict](13_shared_memory_bank_conflict.md) 第 1 节 |
 | Global Memory coalesced access          | [GPU 内存管理](12_gpu_memory_management.md) 第 1 节                         |
 | Tensor Core 与 Warp 的关系              | [Tensor Core GEMM](11_tensor_core_gemm.md)                                  |
 

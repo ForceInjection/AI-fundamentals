@@ -26,7 +26,7 @@ In this section, we explore the architecture of a typical GPU. While each GPU ge
 
 At the core level, each **_thread_** operates on individual scalar values with private registers. While running thousands of threads simultaneously is impractical, individual threads are not efficient on their own either. Instead, threads are organized into small groups called **_warps or wavefronts_**, typically consisting of 32 threads. Each warp executes a single instruction across 32 data points. For example, in matrix multiplication, a warp might process a row and column from two matrices, performing multiplication and accumulation to generate results as shown in the figure below.
 
-在核心层面，每个 **_thread_** 使用私有寄存器对单个标量值进行操作。虽然同时运行数千个线程是不切实际的，但单个线程本身也效率不高。相反，线程被组织成称为 **_warps 或 wavefronts_** 的小组（NVIDIA warp 为 32 线程；AMD 的 wavefront 通常为 64）。每个 warp 跨 32 个数据点执行单个指令。例如，在矩阵乘法中，warp 可能会处理两个矩阵的行和列，执行乘法和累加以生成结果，如下图所示。
+在核心层面，每个 **_thread_** 使用私有寄存器对单个标量值进行操作。虽然同时运行数千个线程是不切实际的，但单个线程本身也效率不高。相反，线程被组织成称为 **_warps 或 wavefronts_** 的小组（NVIDIA warp 为 32 线程；AMD 的 wavefront 在 GCN/CDNA 架构为 64 线程，RDNA 起为 32）。每个 warp 跨 32 个数据点执行单个指令。例如，在矩阵乘法中，warp 可能会处理两个矩阵的行和列，执行乘法和累加以生成结果，如下图所示。
 
 ![thread warp](assets/thread_warp.png)
 
@@ -80,7 +80,7 @@ In this section we will briefly show how to run a hello world program on multipl
 
 The entry point of a GPU program is called a kernel. The global ID of a thread can be calculated using three built-in variables — _blockIdx, blockDim, and threadIdx,_ representing the id of the block, the total number of threads in a block, and the thread id within the thread block, respectively. A kernel is defined by the `__global__` qualifier as shown in the listing below. To launch a kernel the `<<<numBlocks, blockSize>>>` syntax is used. The kernel is executed asynchronously, i.e., the host code will continue to run right after making the kernel call. To sync memory between the host and the GPU device the _cudaDeviceSynchronize_ function is called, which blocks the execution on the host until the kernel finishes its work.
 
-GPU 程序的入口点称为内核。可以使用三个编译器内部函数（_blockIdx、blockDim 和 threadIdx_）计算线程的全局 ID，它们分别表示块的 ID、块中的线程总数以及线程块内的线程 ID。内核由 \_\_global\_\_ 限定符定义，如下面的列表所示。要启动内核，请使用 _<<<numBlocks, blockSize>>>_。内核是异步执行的，即主机代码将在进行内核调用后继续运行。要同步主机和 GPU 设备之间的内存，请调用 _cudaDeviceSynchronize_ 函数，该函数会阻止主机上的执行，直到内核完成其工作。
+GPU 程序的入口点称为内核。可以使用三个内置变量（`blockIdx`、`blockDim` 和 `threadIdx`）计算线程的全局 ID，它们分别表示块的 ID、块中的线程总数以及线程块内的线程 ID。内核由 `__global__` 限定符定义，如下面的列表所示。要启动内核，请使用 `<<<numBlocks, blockSize>>>`。内核是异步执行的，即主机代码将在进行内核调用后继续运行。要同步主机和 GPU 设备之间的内存，请调用 `cudaDeviceSynchronize` 函数，该函数会阻止主机上的执行，直到内核完成其工作。
 
 ```cpp
 #include <cuda_runtime.h>
@@ -148,4 +148,4 @@ While this example provides a straightforward implementation of matrix multiplic
 
 虽然此示例提供了矩阵乘法的直接实现，但它并未针对性能进行优化。在实际应用中，实现高效计算需要仔细考虑内存访问模式和缓存利用率。分块（tiling）和共享内存使用等技术可以通过减少内存访问延迟和改善数据局部性来显著提高性能。适当的缓存规划和优化策略对于扩展这些算法以有效处理更大的数据集和更复杂的计算至关重要。
 
-> 进阶阅读：如何通过分块（tiling）技术深度优化矩阵乘法、从传统 SIMT 到 Tile-Based 编程范式的演进，见 [SIMT vs Tile-Based：CUDA 编程范式的演进与对比](04_simt_vs_tile_based.md)。
+> 进阶阅读：如何通过分块（tiling）技术深度优化矩阵乘法、从传统 SIMT 到 Tile-Based 编程范式的演进，见 [从 SIMT 到 Tile-Based：GPU 编程范式的演进与实战解析](04_simt_vs_tile_based.md)。

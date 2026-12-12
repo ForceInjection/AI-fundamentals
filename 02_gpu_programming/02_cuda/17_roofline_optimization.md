@@ -4,15 +4,15 @@
 
 但现在你面对一个新的 kernel——它慢了，你不知道为什么。加 Shared Memory、改 block size、上 Warp Shuffle 都是手段；诊断要先知道天花板在哪里。Roofline Model 给的就是这个：在动任何一行代码之前，先知道最多能快多少、瓶颈在算力还是带宽。
 
-本文提供一个分级诊断框架。第一层：Roofline Model（确定天花板）。第二层：ncu 关键指标（定位瓶颈）。第三层：逐级优化 checklist（从 occupancy 到 arithmetic intensity，6 级递进）。最后用一个朴素 kernel 从头到尾走一遍完整调优。
+本文提供一个分级诊断框架。第一层是 Roofline Model（确定天花板），第二层是 ncu 关键指标（定位瓶颈），第三层是逐级优化 checklist（从 occupancy 到 arithmetic intensity，6 级递进）。最后用一个朴素 kernel 从头到尾走一遍完整调优。
 
 > **前置要求**：你已理解此系列的前置概念——Shared Memory、Warp、Stream、Global Memory 延迟。建议阅读 [#10](10_reduction.md)（Reduction 逐级优化展示）、[#13](13_shared_memory_bank_conflict.md)（Bank Conflict 诊断 SOP）。
 >
-> **验证代码**：本文为方法论文章，不依赖单一配套 benchmark。建议在任意 GPU 上对现有 kernel 按照 §6.1 的分级诊断 SOP 实操一遍。ncu 命令参考：[ncu 诊断示例](https://docs.nvidia.com/nsight-compute/NsightComputeCli/index.html)。
+> **验证代码**：本文为方法论文章，不依赖单一配套 benchmark。建议在任意 GPU 上对现有 kernel 按照 §6.1 的分级诊断 SOP 实操一遍。ncu 命令参考 [ncu 诊断示例](https://docs.nvidia.com/nsight-compute/NsightComputeCli/index.html)。
 
 ---
 
-## 1. Roofline Model——"你的天花板在哪里"
+## 1. Roofline Model——「你的天花板在哪里」
 
 ### 1.1 两层天花板
 
@@ -34,7 +34,7 @@ GPU kernel 的性能最终由两个硬上限约束：
 
 **算术强度**（Arithmetic Intensity）= FLOP / Byte——每从 HBM 读 1 字节数据，能做多少次浮点运算。它是连接算力和带宽两个维度的桥梁。
 
-CPU 类比：Roofline Model 最早由 UC Berkeley 的 Williams 等人提出，是 HPC 社区的标准分析工具。GPU 版本的区别在于：GPU 的 Compute Roof 远比 CPU 高，但 Memory Roof 相对窄——大多数 kernel 被带宽限制，而非算力。
+CPU 类比：Roofline Model 最早由 UC Berkeley 的 Williams 等人提出，是 HPC 社区的标准分析工具。GPU 版本的区别在于 GPU 的 Compute Roof 远比 CPU 高，但 Memory Roof 相对窄——大多数 kernel 被带宽限制，而非算力。
 
 ### 1.2 你的 kernel 站在哪里
 
@@ -81,7 +81,7 @@ CPU 类比：Roofline Model 最早由 UC Berkeley 的 Williams 等人提出，�
 
 ---
 
-## 2. ncu 关键指标——"数据告诉你瓶颈在哪里"
+## 2. ncu 关键指标——「数据告诉你瓶颈在哪里」
 
 Roofline 告诉你方向，ncu（Nsight Compute）告诉你具体问题。
 
@@ -96,8 +96,8 @@ ncu --section ComputeWorkloadAnalysis \
 
 | 指标                                                 | 含义                              | 怎么解读                                  |
 | ---------------------------------------------------- | --------------------------------- | ----------------------------------------- |
-| `sm__throughput.avg.pct_of_peak_sustained_elapsed`   | SM 算力利用率                     | > 80% → Compute-Bound                     |
-| `dram__throughput.avg.pct_of_peak_sustained_elapsed` | HBM 带宽利用率                    | > 80% → Memory-Bound                      |
+| `sm__throughput.avg.pct_of_peak_sustained_elapsed`   | SM 算力利用率                     | > 70% 预警，> 80% → Compute-Bound         |
+| `dram__throughput.avg.pct_of_peak_sustained_elapsed` | HBM 带宽利用率                    | > 70% 预警，> 80% → Memory-Bound          |
 | `achieved_occupancy`                                 | 实际每 SM 驻留 warp 数 / 理论最大 | < 50% → Latency-Bound（优先提 occupancy） |
 
 三者全低（< 60%）→ **Latency-Bound**——GPU 在等数据、等 barrier、等同步。
@@ -148,7 +148,7 @@ FLOP / (bytes_read + bytes_write) = 实测算术强度
 
 ## 3. 逐级优化 Checklist——6 级递进
 
-从"最粗"到"最细"逐级排查，每一级的收益通常比下一级大一个数量级，不要跳级。
+从「最粗」到「最细」逐级排查，每一级的收益通常比下一级大一个数量级，不要跳级。
 
 ### Level 0: 确认 GPU 在做事
 
@@ -156,7 +156,7 @@ FLOP / (bytes_read + bytes_write) = 实测算术强度
 - CPU 侧：确认 kernel launch 时间 vs 数据准备时间（`perf top` 或 `nsys` timeline）
 - 如果 GPU 大部分时间在空转：检查 data pipeline、stream 是否真正并发（[#07](07_cuda_streams_concurrency.md)）
 
-### Level 1: Occupancy——"够不够 warp 切换"
+### Level 1: Occupancy——「够不够 warp 切换」
 
 Occupancy 决定了 GPU 在等待 HBM 时有足够 warp 可以切换。这是**一切优化的前提**——如果 occupancy < 50%，后面所有优化都可能被延迟隐藏不足所掩盖。
 
@@ -178,7 +178,7 @@ __global__ void __launch_bounds__(256, 2)  // 256 threads, 至少 2 blocks/SM
 my_kernel(...) { ... }
 ```
 
-### Level 2: Global Memory Coalescing——"一次读 128 字节"
+### Level 2: Global Memory Coalescing——「一次读 128 字节」
 
 Warp 内 32 线程的全局内存访问如果能被合并为一次 128B transaction，延迟降低 32×。这是**单次改动收益最大**的优化。
 
@@ -192,7 +192,7 @@ float x = g_data[tid];      // 32 线程读 [0..31] → 1 次 128B transaction
 
 详见 [#13 Shared Memory](13_shared_memory_bank_conflict.md)（内存层级）与 [#12 GPU 内存管理](12_gpu_memory_management.md)（分配与传输）。
 
-### Level 3: Shared Memory——"把复用的数据搬进来"
+### Level 3: Shared Memory——「把复用的数据搬进来」
 
 如果多个线程读同一个 Global Memory 地址，或同一线程多次读同一个位置——Shared Memory 使后续访问延迟从 400ns 降到 5ns。
 
@@ -203,7 +203,7 @@ float x = g_data[tid];      // 32 线程读 [0..31] → 1 次 128B transaction
 
 详见 [#13 Shared Memory 与 Bank Conflict](13_shared_memory_bank_conflict.md)、[#16 异步拷贝与 Pipeline](16_async_copy_pipeline.md)。
 
-### Level 4: Bank Conflict——"Shared Memory 用对了吗"
+### Level 4: Bank Conflict——「Shared Memory 用对了吗」
 
 用了 Shared Memory ≠ 没有 Bank Conflict。检查 stride 访问模式：
 
@@ -215,13 +215,13 @@ stride 为 2 的幂次 → gcd(stride, 32) > 1 → d-way conflict
 
 详见 [#13](13_shared_memory_bank_conflict.md)。
 
-### Level 5: Latency Hiding——"计算掩盖等待"
+### Level 5: Latency Hiding——「计算掩盖等待」
 
 - Level 5a: **Warp Shuffle** 替代 Warp 内 Shared Memory（[#14](14_warp_level_programming.md)）
 - Level 5b: **`cp.async` + pipeline** 重叠 Load 和 Compute（[#16](16_async_copy_pipeline.md)）(SM80+)
 - Level 5c: **CUDA Graphs** 消除多次 kernel launch 的 CPU→GPU overhead（[#09](09_cuda_graphs.md)）
 
-### Level 6: Arithmetic Intensity——"少算、精算"
+### Level 6: Arithmetic Intensity——「少算、精算」
 
 - FP32 → FP16/BF16（[#11](11_tensor_core_gemm.md)）：Tensor Core 的 2×-4× 加速
 - GEMM 融合：conv → im2col → GEMM，避免中间多一轮读写
@@ -265,7 +265,7 @@ dram_throughput:  ~15%    ← 也低
 occupancy:        ~50%    ← 尚可
 ```
 
-**诊断**：算术强度 = 2 FLOP / (4+4+4 bytes) = 0.17 FLOP/Byte（极低，因为完全无数据复用）→ Memory-Bound。带宽却只有 15%：问题不是"没有 coalesced"——同 warp 读同一地址的 A 是 broadcast（1 个事务，本就高效），B 是连续合并访问。真正的答案是数据没有复用，算术强度太低，且 barrier 多。
+**诊断**：算术强度 = 2 FLOP / (4+4+4 bytes) = 0.17 FLOP/Byte（极低，因为完全无数据复用）→ Memory-Bound。带宽却只有 15%。A 的读取是 broadcast（同 warp 读同一地址，1 个事务，本就高效），B 是连续合并访问，coalescing 本身没有问题。真正的限制在于数据没有复用，算术强度太低，barrier 开销也大。
 
 ### 4.2 Level 2-3 fix：Shared Memory + Coalescing
 
@@ -300,7 +300,7 @@ sm_throughput:   ~15%    ← +10%
 dram_throughput: ~60%    ← +45%  (coalesced loads)
 ```
 
-数据复用 → 算术强度提升 → sm_throughput 上升。但 dram_throughput 离 80% 还有距离——因为 `__syncthreads()` 的 barrier 在消耗时间。
+数据复用 → 算术强度提升 → `sm_throughput` 上升。但 `dram_throughput` 离 80% 还有距离——因为 `__syncthreads()` 的 barrier 在消耗时间。
 
 ### 4.3 Level 5 fix：Double Buffer + `__syncthreads` 优化
 
@@ -344,14 +344,14 @@ Level 6 (FP16+TC)       | ~80×    | Compute-Bound   | Tensor Core FP16
 从 Level 0 到 Level 6: ~80× 加速，来源分解：
   数据复用 (L0→L2-3):        ~8×   ← 最大单级收益
   latency hiding (L2-3→L5): ~1.25×
-  精度/算力天花板 (L5→L6):   ~8×（FP32→FP16 + Tensor Core）
+  精度/算力天花板 (L5→L6):   峰值口径 16×，实测口径约 3-5×（见 11 篇）
 ```
 
 > 注意：以上加速比为基于理论估算的相对值，实际绝对值取决于矩阵大小和 GPU 型号。`ncu` 实测数据因环境而异，建议在自己的 GPU 上使用配套 benchmark 复现。
 
 ---
 
-## 5. 优化边界——"什么时候该停手"
+## 5. 优化边界——「什么时候该停手」
 
 ### 5.1 Roofline 决定的硬上限
 
@@ -380,12 +380,12 @@ Level 6 (FP16+TC)       | ~80×    | Compute-Bound   | Tensor Core FP16
   剩下的 20% 需要 80% 的努力 (Level 4-6)
 ```
 
-### 5.3 "够好了"的判断标准
+### 5.3 「够好了」的判断标准
 
 ```text
 你的 kernel 是否已经"够快"了？
 
-  ✓ sm_throughput > 70% OR dram_throughput > 70%
+  ✓ sm_throughput 或 dram_throughput > 70%（预警档），> 80%（定性档）更稳
   ✓ occupancy > 50%
   ✓ ncu 中没有明显的 red flag（如 32-way bank conflict）
   ✓ 与 cuBLAS/cuDNN 对标在 2× 以内
@@ -404,8 +404,8 @@ Step 1: 估算算术强度
   → > 10 FLOP/Byte → Compute-Bound → 优先 Level 5-6
 
 Step 2: ncu 三指标
-  → sm_throughput > 70%? → Compute-Bound 确认
-  → dram_throughput > 70%? → Memory-Bound 确认
+  → sm_throughput > 70%? → 预警；> 80%? → Compute-Bound 确认
+  → dram_throughput > 70%? → 预警；> 80%? → Memory-Bound 确认
   → 两者 < 60%? → Latency-Bound → 先查 occupancy (Level 1)
 
 Step 3: 逐级排查
@@ -418,7 +418,7 @@ Step 3: 逐级排查
   Level 6: 算术强度?           → FP16/Tensor Core/算子融合
 
 Step 4: 对标
-  → cuBLAS/cuDNN 是最优实现的下界——不要试图超过它们
+  → 以 cuBLAS/cuDNN 作为参照上限：差距小于 2× 通常不必手写，超过 2× 再继续优化
   → 如果差距 > 2×，继续优化；< 1.5×，考虑停手
 ```
 

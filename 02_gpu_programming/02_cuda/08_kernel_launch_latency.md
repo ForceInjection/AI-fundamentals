@@ -1,6 +1,6 @@
 # CUDA Kernel Launch 开销测量
 
-> 基于 RTX 5090 实测。测量空 kernel 的 launch 延迟，以及不同 grid/block 配置对 launch 开销的影响。这是判断"计算该放 CPU 还是 GPU"的关键数据。
+> 基于 RTX 5090 实测。测量空 kernel 的 launch 延迟，以及不同 grid/block 配置对 launch 开销的影响。这是判断「计算该放 CPU 还是 GPU」的关键数据。
 >
 > **验证代码**：本文所有实测数据来自配套 Benchmark：[08_kernel_launch_latency.cu](code/08_kernel_launch_latency.cu)。
 
@@ -212,4 +212,6 @@ cudaGraphLaunch(instance, stream);
 
 - [CUDA Streams 并发实战](07_cuda_streams_concurrency.md)
 - [PCIe 链路状态与带宽实测](../04_profiling/02_pcie_bandwidth_measurement.md)
+- [nvbandwidth：用法、原理与测试项详解](../04_profiling/01_nvbandwidth_best_practices.md)（§6 的 621 ns latency 口径出处）
+- [PCIe 传输效率曲线：从小包到大块](../04_profiling/05_pcie_transfer_efficiency.md)（§6 的 1 KB H2D 11.1 μs 出处）
 - [CUDA C Programming Guide: Graphs](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#cuda-graphs)

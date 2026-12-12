@@ -4,7 +4,7 @@
  * 配套文章: 09_cuda_graphs.md
  *
  * 演示 Stream Capture 方式录制 graph + 实例化 + 重放的完整生命周期。
- * 关键点: capture 和 launch 必须使用不同的 stream。
+ * 关键点: 建议 capture 与 launch 使用不同的 stream。
  *
  * 编译: nvcc -arch=sm_80 -O3 -o cuda_graphs_demo 09_cuda_graphs_demo.cu
  * 运行: ./cuda_graphs_demo
@@ -85,7 +85,7 @@ int main() {
     // 2. Stream Capture (使用独立 capture stream)
     // ================================================================
     printf("  [2] Stream Capture + Instantiate\n");
-    printf("      注意: capture stream 和 launch stream 必须分开!\n");
+    printf("      注意: 建议 capture 与 launch 使用不同的 stream\n");
 
     cudaStream_t capStream;
     checkCuda(cudaStreamCreate(&capStream));
@@ -126,7 +126,7 @@ int main() {
 
     // Summary
     printf("  ═══════════════════════════════════════════════\n");
-    printf("  性能对比 (A100):\n");
+    printf("  性能对比 (%s):\n", prop.name);
     printf("    传统 launch / iter:    %.3f μs\n", traditional_ms * 1000 / iters);
     printf("    Graph re-launch / iter: %.3f μs\n", graph_ms * 1000 / iters);
     printf("    加速比:                %.1fx\n", traditional_ms / graph_ms);

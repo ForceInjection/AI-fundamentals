@@ -2,7 +2,7 @@
 
 > 基于 RTX 5090 (2 个 async copy engine) 和 A100-SXM4-80GB (3 个 async copy engine) 双平台实测。本文演示 CUDA Streams 如何实现 H2D + Kernel + D2H 重叠执行，并测量实际加速比。
 >
-> **验证代码**：本文所有实测数据来自配套 Benchmark：[07_streams_concurrency_bench.cu](code/07_streams_concurrency_bench.cu)。
+> **验证代码**：本文部分实测数据来自配套 Benchmark：[07_streams_concurrency_bench.cu](code/07_streams_concurrency_bench.cu)。
 
 ---
 
@@ -141,7 +141,7 @@ Speedup:     2.36x
 2 个 async copy engine + 1 个 compute engine 理论上可 3 路并发，但实际受限于：
 
 - D2H 和 H2D 共享 copy engine：4 个 stream 的 8 次传输竞争 2 个 engine
-- 双向传输的实测吞吐低于两倍单向值：nvbandwidth 实测单向 ~56 GB/s、同时双向各 ~50 GB/s。这是链路仲裁与编码开销——PCIe 本身是全双工链路，不存在"半双工"
+- 双向传输的实测吞吐低于两倍单向值：nvbandwidth 实测单向 ~56 GB/s、同时双向各 ~50 GB/s。这是链路仲裁与编码开销——PCIe 本身是全双工链路，不存在「半双工」
 - Kernel 执行时间不完美匹配：dummy kernel 时长可能不精确等于传输时间
 
 ---
@@ -152,7 +152,7 @@ Speedup:     2.36x
 
 ### 4.1 simpleStreams — 基础流并发
 
-官方 simpleStreams（cuda-samples v13.1 路径 `cpp/0_Introduction/simpleStreams`）把同一组 H2D + kernel + D2H 分别用单 stream 顺序执行和多 stream 重叠执行，cudaEvent 计时后打印对比：
+官方 simpleStreams（cuda-samples v13.1 路径 `Samples/0_Introduction/simpleStreams`）把同一组 H2D + kernel + D2H 分别用单 stream 顺序执行和多 stream 重叠执行，cudaEvent 计时后打印对比：
 
 ```text
 Single stream = <X> ms

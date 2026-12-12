@@ -1,20 +1,20 @@
-# 异步拷贝与现代 Pipeline——从 cp.async 到 memcpy_async
+# 异步拷贝与现代 Pipeline——从 `cp.async` 到 `memcpy_async`
 
 你已经知道 Shared Memory 比 Global Memory 快 80 倍（[#13](13_shared_memory_bank_conflict.md)），也知道 Tensor Core 做 GEMM 能达到 ~90 TFLOPS（[#11](11_tensor_core_gemm.md)）。但两者之间还有一环：**数据是怎么从 HBM 搬进 Shared Memory 的**。
 
 传统的做法是：一个 block 的所有线程一起 load，然后 `__syncthreads()`，然后开始计算。等这一批算完了，再 load 下一批，再 barrier，再算。在这个模型下，SM 的计算单元在 load 期间**完全空闲**——数据搬运和计算是串行的。
 
-SM80 (A100) 引入了一个关键能力：**`cp.async`**——把数据从 Global Memory 异步搬进 Shared Memory，发起拷贝后线程继续执行其他指令，搬运由 SM 内部的异步拷贝硬件在后台完成。配合 Pipeline 原语管理"第几批数据到了、第几批可以用了"，可以实现**搬运和计算的完全重叠**——double buffer 甚至 triple buffer。
+SM80 (A100) 引入了一个关键能力：**`cp.async`**——把数据从 Global Memory 异步搬进 Shared Memory，发起拷贝后线程继续执行其他指令，搬运由 SM 内部的异步拷贝硬件在后台完成。配合 Pipeline 原语管理「第几批数据到了、第几批可以用了」，可以实现**搬运和计算的完全重叠**——double buffer 甚至 triple buffer。
 
 FlashAttention 和高性能 GEMM 的利用率，相当程度上建立在这组技术之上。本文将拆解这组技术：`cp.async` → Pipeline 原语 → `memcpy_async` → Double Buffering → 实战。
 
 > **前置要求**：你已经理解 Shared Memory 的使用模式（见 [#13](13_shared_memory_bank_conflict.md)），知道 Block/Warp 执行模型（见 [#01](01_gpu_programming_introduction.md)）。
 >
-> **验证代码**：本文所有实测数据来自配套 Benchmark：[16_async_copy_bench.cu](code/16_async_copy_bench.cu)。对比 1-stage 同步 vs 2-stage double buffer 的 tile 处理性能。注意：benchmark 使用同步 `ld` 实现 double buffer（`cp.async` 需 PTX inline asm），因此加速比有限（~1.02x）——这恰好说明了 pipeline 的真正收益来自异步拷贝，不是简单的双 buffer 切换。
+> **验证代码**：本文所有实测数据来自配套 Benchmark [16_async_copy_bench.cu](code/16_async_copy_bench.cu)。对比 1-stage 同步 vs 2-stage double buffer 的 tile 处理性能。注意，benchmark 使用同步 `ld` 实现 double buffer（`cp.async` 需 PTX inline asm），因此加速比有限（~1.02x）。这也说明 pipeline 的收益主要来自异步拷贝，单纯的双 buffer 切换收益不大。
 
 ---
 
-## 1. 传统拷贝的瓶颈——"为什么 `__syncthreads()` 在吃掉你的 SM 时间"
+## 1. 传统拷贝的瓶颈——「为什么 `__syncthreads()` 在吃掉你的 SM 时间」
 
 ### 1.1 同步 Load 的时间线
 
@@ -49,9 +49,9 @@ SM 的计算单元在 Load 阶段**完全空闲**。Global Memory 延迟约 400n
 
 ### 1.2 本质：生产者-消费者问题
 
-Shared Memory 的使用模式是一个经典的生产者-消费者问题：Load 是生产者（把数据从 HBM 搬到 Shared Memory），Compute 是消费者（从 Shared Memory 读取、计算）。传统同步方案里，生产者在工作时消费者干等，消费者在工作时生产者干等。解决方案也很经典：**让生产者和消费者同时工作**，用一个 pipeline buffer 解耦二者的速度。
+Shared Memory 的使用模式是一个经典的生产者-消费者问题：Load 是生产者（把数据从 HBM 搬到 Shared Memory），Compute 是消费者（从 Shared Memory 读取、计算）。传统同步方案里，生产者在工作时消费者干等，消费者在工作时生产者干等。解决方案也很经典，即**让生产者和消费者同时工作**，用一个 pipeline buffer 解耦二者的速度。
 
-CPU 类比：软件流水线（Software Pipelining）——编译器的 loop optimization 中，将循环体拆分为"预取下一轮数据 + 计算当前数据"两个阶段，使得 `load[i+1]` 与 `compute[i]` 重叠。GPU 的 Pipeline 原语将此模式硬件化。
+CPU 类比：软件流水线（Software Pipelining）——编译器的 loop optimization 中，将循环体拆分为「预取下一轮数据 + 计算当前数据」两个阶段，使得 `load[i+1]` 与 `compute[i]` 重叠。GPU 的 Pipeline 原语将此模式硬件化。
 
 ---
 
@@ -70,7 +70,7 @@ CPU 类比：软件流水线（Software Pipelining）——编译器的 loop opt
 
 值得强调的一点：`cp.async` 的搬运不经过线程寄存器——数据从 Global Memory 直接进入 Shared Memory，由 SM 内部的异步拷贝硬件执行。注意这不是独立的 copy engine（`cudaMemcpy` 用的那种），而是 SM 内存管线里的异步拷贝路径。发起拷贝后，线程可以立即执行不依赖 Shared Memory 的其他指令（比如寄存器上的计算、或者发起下一批 `cp.async`）。
 
-CPU 类比：DMA——CPU 告诉 DMA 控制器"把这块内存拷到那边去"，然后 CPU 继续执行其他指令。`cp.async` 提供类似的异步语义，只是执行者是 SM 内部的异步拷贝单元，源和目标分别是 Global Memory 和 Shared Memory。
+CPU 类比：DMA——CPU 告诉 DMA 控制器「把这块内存拷到那边去」，然后 CPU 继续执行其他指令。`cp.async` 提供类似的异步语义，只是执行者是 SM 内部的异步拷贝单元，源和目标分别是 Global Memory 和 Shared Memory。
 
 ### 2.2 PTX 语法与三种变体
 
@@ -94,7 +94,7 @@ asm volatile(
 
 ### 2.3 与 Pipeline 的配合——commit group
 
-`cp.async` 指令入队后，硬件会为这批拷贝分配一个 **commit group**。`cp.async.wait_group N` 的语义是：**等待直到最多还有 N 个最近的 commit group 未完成**（N=0 等待全部）：
+`cp.async` 指令入队后，硬件会为这批拷贝分配一个 **commit group**。`cp.async.wait_group N` 的语义是**等待直到最多还有 N 个最近的 commit group 未完成**（N=0 等待全部）：
 
 ```cuda
 // 发起第 0 批拷贝
@@ -112,13 +112,13 @@ asm volatile("cp.async.wait_group 2;\n");
 asm volatile("cp.async.wait_group 0;\n");
 ```
 
-`commit_group` 就是批次边界。你可以在 commit_group 之间插入计算指令——这些计算在数据到达之前就已开始执行。
+`commit_group` 就是批次边界。你可以在 `commit_group` 之间插入计算指令——这些计算在数据到达之前就已开始执行。
 
 ---
 
-## 3. Pipeline 原语——"怎么知道第二批数据到了"
+## 3. Pipeline 原语——「怎么知道第二批数据到了」
 
-PTX 级别的 `cp.async.commit_group` / `cp.async.wait_group` 是功能完整的，但手工管理 commit group 的数量（"等 2 个还是 3 个"）容易出错。CUDA 11.0 起，`cuda::pipeline` 提供了一个更高层的抽象。
+PTX 级别的 `cp.async.commit_group` / `cp.async.wait_group` 是功能完整的，但手工管理 commit group 的数量（「等 2 个还是 3 个」）容易出错。CUDA 11.0 起，`cuda::pipeline` 提供了一个更高层的抽象。
 
 ### 3.1 Pipeline 对象的生命周期
 
@@ -126,21 +126,21 @@ PTX 级别的 `cp.async.commit_group` / `cp.async.wait_group` 是功能完整的
 #include <cuda/pipeline>
 
 // 创建一个 pipeline
-__shared__ cuda::pipeline_shared_state<cuda::thread_scope::block, 4> pipe_state;
+__shared__ cuda::pipeline_shared_state<cuda::thread_scope_block, 4> pipe_state;
 auto pipe = cuda::make_pipeline(cta, &pipe_state);
 ```
 
-`pipeline_shared_state` 的第二个模板参数是 pipeline 的容量（slot 数）。多线程组参与时，容量按"stage 数 × 参与线程组数"预留——具体换算以 libcudacxx 文档为准；单线程组场景下可以把它理解为 stage 数。
+`pipeline_shared_state` 的第二个模板参数是 pipeline 的容量（slot 数）。多线程组参与时，容量按「stage 数 × 参与线程组数」预留——具体换算以 libcudacxx 文档为准；单线程组场景下可以把它理解为 stage 数。
 
-Pipeline 对象管理一个固定容量的"飞行中"请求队列。核心操作：
+Pipeline 对象管理一个固定容量的「飞行中」请求队列。核心操作：
 
 | 操作                            | 角色     | 语义                                                                   |
 | ------------------------------- | -------- | ---------------------------------------------------------------------- |
 | `pipe.producer_acquire()`       | Producer | 获取下一个可用的 buffer slot（如果需要保证 buffer 空闲，内部可能等待） |
 | `cuda::memcpy_async(..., pipe)` | Producer | 发起异步拷贝，关联到一个 pipeline stage                                |
-| `pipe.producer_commit()`        | Producer | 提交当前 stage 的拷贝（标记"这批数据已经发出"）                        |
+| `pipe.producer_commit()`        | Producer | 提交当前 stage 的拷贝（标记「这批数据已经发出」）                      |
 | `pipe.consumer_wait()`          | Consumer | 等待下一个 stage 的数据到达 Shared Memory                              |
-| `pipe.consumer_release()`       | Consumer | 释放已消费的 stage（让 producer_acquire 可以复用 buffer）              |
+| `pipe.consumer_release()`       | Consumer | 释放已消费的 stage（让 `producer_acquire` 可以复用 buffer）            |
 
 ### 3.2 Producer-Consumer 时序
 
@@ -158,7 +158,7 @@ Thread 0 视角:
   ...
 ```
 
-**关键点**：`producer_acquire` 在 buffer 被 consumer_release 释放之前会 block（等待旧数据被消费完）。`consumer_wait` 在 producer_commit 完成之前会 block（等待新数据到达 Shared Memory）。
+**关键点**：`producer_acquire` 在 buffer 被 `consumer_release` 释放之前会 block（等待旧数据被消费完）。`consumer_wait` 在 `producer_commit` 完成之前会 block（等待新数据到达 Shared Memory）。
 
 ### 3.3 Pipeline 状态机
 
@@ -202,7 +202,7 @@ cuda::memcpy_async(group, smem_dst, gmem_src, sizeof(float) * n, pipe);
 ```cuda
 #include <cuda/barrier>
 
-__shared__ cuda::barrier<cuda::thread_scope::block> bar;
+__shared__ cuda::barrier<cuda::thread_scope_block> bar;
 if (threadIdx.x == 0) init(&bar, blockDim.x);
 __syncthreads();  // 所有线程都要等 barrier 初始化完成后再使用
 
@@ -218,12 +218,14 @@ bar.arrive_and_wait();
 
 ### 4.3 Pipeline 模式示例
 
-完整的 2-stage pipeline with double buffering：
+示意代码：2-stage pipeline with double buffering（省略 row/col 等辅助计算）：
 
 ```cuda
 #include <cuda/pipeline>
+#include <cooperative_groups.h>
+namespace cg = cooperative_groups;
 
-__global__ void gemm_pipelined(float *C, const float *A, const float *B, int N) {
+__global__ void gemm_pipelined(float *C, const float *A, const float *B, int N, int K) {
     extern __shared__ float smem[];
     float *As0 = smem;                          // buffer 0
     float *Bs0 = smem + TILE * TILE;
@@ -231,7 +233,7 @@ __global__ void gemm_pipelined(float *C, const float *A, const float *B, int N) 
     float *Bs1 = smem + 3 * TILE * TILE;
 
     auto cta = cg::this_thread_block();
-    __shared__ cuda::pipeline_shared_state<cuda::thread_scope::block, 2> ps;
+    __shared__ cuda::pipeline_shared_state<cuda::thread_scope_block, 2> ps;
     auto pipe = cuda::make_pipeline(cta, &ps);
 
     // 预加载第 0 批（stage 0）——示意省略每线程分片，按单行示意
@@ -282,7 +284,7 @@ Pipeline (2-stage):
 
 ---
 
-## 5. Double Buffering——"永不停机的流水线"
+## 5. Double Buffering——「永不停机的流水线」
 
 ### 5.1 为什么需要两个 Buffer
 
@@ -345,7 +347,7 @@ for (int k = 0; k < K; k += TILE_K) {
 }
 ```
 
-`commit_group + mma_sync + wait_group 1` 的序列就是"重叠"：Tensor Core 在算当前数据的同时，异步拷贝硬件在搬下一批数据。
+`commit_group + mma_sync + wait_group 1` 的序列就是「重叠」：Tensor Core 在算当前数据的同时，异步拷贝硬件在搬下一批数据。
 
 ### 6.2 FlashAttention 的 Tile Pipeline
 
@@ -356,7 +358,7 @@ FlashAttention 将 QKV 切分为 tile，沿 seq 维度迭代。每个迭代：
 3. Compute Attention Score on current K/V tile
 4. Rescale + accumulate
 
-Q tile 在整个外循环中不变——只需要一次同步 load。K/V tile 的 load 和 attention score 的计算可以用 pipeline 重叠：Compute[K₀] ‖ Load[K₁]。
+Q tile 在整个内循环（K/V 迭代）中只需加载一次。K/V tile 的 load 和 attention score 的计算可以用 pipeline 重叠：Compute[K₀] ‖ Load[K₁]。
 
 ### 6.3 通用模板：何时套用 Pipeline
 
@@ -365,7 +367,7 @@ Q tile 在整个外循环中不变——只需要一次同步 load。K/V tile �
 1. **Tile-based**：数据可以切分为独立的 tile
 2. **循环中有 Load 和 Compute 两个分离的阶段**
 3. **Shared Memory 够用**（至少能装下 double buffer）
-4. **SM80+**（老架构上 memcpy_async 回退到同步，无性能收益）
+4. **SM80+**（老架构上 `memcpy_async` 回退到同步，无性能收益）
 
 ---
 

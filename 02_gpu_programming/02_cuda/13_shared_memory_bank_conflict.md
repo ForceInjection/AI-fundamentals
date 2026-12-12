@@ -6,9 +6,9 @@
 
 答案是一行你每天都在写、但很少有人真正理解的代码：`sdata[tid * STRIDE]`。那个 `STRIDE`，如果恰好是 2 的幂次，你的 32 个线程可能全部撞在同一个 Bank 上——32 个请求被串行化为 32 次，带宽直接降到 1/32。而编译器不会警告，profiler 默认也不标红。
 
-本文按四步展开：理解 Bank 的硬件结构 → 识别冲突模式 → 用 Padding/Swizzle/Reorder 三种方法消除 → 做出"修还是不修"的工程决策。
+本文按四步展开：理解 Bank 的硬件结构 → 识别冲突模式 → 用 Padding/Swizzle/Reorder 三种方法消除 → 做出「修还是不修」的工程决策。
 
-> **前置要求**：你已经了解 CUDA 的 Thread/Warp/Block 执行模型（见 [GPU 编程导论](01_gpu_programming_introduction.md)）以及 `cudaMalloc` 分配的是 Global Memory（见 [GPU 内存管理](12_gpu_memory_management.md) 第 7 节"内存层级"）。本文假定你写过最简单的 `__shared__` kernel。
+> **前置要求**：你已经了解 CUDA 的 Thread/Warp/Block 执行模型（见 [GPU 编程导论](01_gpu_programming_introduction.md)）以及 `cudaMalloc` 分配的是 Global Memory（见 [GPU 内存管理](12_gpu_memory_management.md) 第 7 节「内存层级」）。本文假定你写过最简单的 `__shared__` kernel。
 >
 > **可交互概念图**：本文配有可交互的 Bank Conflict 概念图，覆盖 2 个图层（Stride 冲突模式、Transpose Padding 对比），建议在阅读对应章节时打开对照查看：[bank-conflict-visual.html](bank-conflict-visual.html)。
 >
@@ -76,7 +76,7 @@ Shared Memory 的使用遵循一个固定模式：**Load → Sync → Compute �
 
 ### 2.1 GPU 的吞吐量优先哲学
 
-GPU 的设计目标从来不是"让单个线程跑得快"，而是"让 10000 个线程的总吞吐量最大化"。这意味着内存子系统必须在**一个时钟周期内**服务 32 个线程（一个 Warp）的并发访问请求。如果 Shared Memory 只提供单个读写端口，32 个线程排队，延迟直接翻 32 倍。
+GPU 的设计目标从来不是「让单个线程跑得快」，而是「让 10000 个线程的总吞吐量最大化」。这意味着内存子系统必须在**一个时钟周期内**服务 32 个线程（一个 Warp）的并发访问请求。如果 Shared Memory 只提供单个读写端口，32 个线程排队，延迟直接翻 32 倍。
 
 解决方案是**多 Bank**：把 Shared Memory 物理上切成 32 个独立的 SRAM 模块，每个模块有自己的地址解码器和数据总线。
 
@@ -97,7 +97,7 @@ Shared Memory 的物理结构（概念图）
 
 这就是 Shared Memory 能做到 19TB/s 带宽的原因——不是一根水管特别粗，而是 **32 根水管并联**。
 
-CPU 类比：这和 DRAM 的多 Bank 设计是一样的思路——DDR4/DDR5 有 8/16 个 Bank Group，通过流水线化的 Bank 切换来掩盖 Row Buffer 的 precharge 延迟。GPU 的 Shared Memory Bank 更简单直接：没有 Row Buffer 的概念，随机访问延迟恒定（SRAM），纯粹靠并行度提带宽。
+CPU 类比：这和 DRAM 的多 Bank 设计是一样的思路——DDR4/DDR5 也划分出多个 Bank Group，通过流水线化的 Bank 切换来掩盖 Row Buffer 的 precharge 延迟。GPU 的 Shared Memory Bank 更简单直接：没有 Row Buffer 的概念，随机访问延迟恒定（SRAM），纯粹靠并行度提带宽。
 
 ### 2.2 Bank 的编址规则
 
@@ -112,7 +112,7 @@ CC < 8.0 (V100 及之前):  Bank 位宽 = 4 字节
 CC ≥ 8.0 (A100 及之后):  Bank 位宽 = 4 字节  (注意：依然是 4B！)
 ```
 
-> **易混淆点**：CC 8.0+ 的 Bank 在部分文档中被描述为 8 字节宽。准确说，**每次 bank transaction 是 4 字节**（128 字节 / 32 bank = 4 字节），但硬件支持在同一 Bank 内通过两路通道同时读取 8 字节中的不同 4 字节。对 FP32 编程来说，行为等价于 4B Bank。对 FP16/BF16（2 字节元素）来说，8B 的"子 Bank"才发挥作用。本文第 7 节会展开讲这一点。为便于理解，前 6 节统一用"32 Bank × 每 Bank 4B"的模型——这是 FP32 编程的正确心智模型。
+> **易混淆点**：CC 8.0+ 的 Bank 在部分文档中被描述为 8 字节宽。准确说，**每次 bank transaction 是 4 字节**（128 字节 / 32 bank = 4 字节），但硬件支持在同一 Bank 内通过两路通道同时读取 8 字节中的不同 4 字节。对 FP32 编程来说，行为等价于 4B Bank。对 FP16/BF16（2 字节元素）来说，8B 的「子 Bank」才发挥作用。本文第 7 节会展开讲这一点。为便于理解，前 6 节统一用「32 Bank × 每 Bank 4B」的模型——这是 FP32 编程的正确心智模型。
 
 具体到 `float` 类型（4 字节），Bank 编号简化为：
 
@@ -147,7 +147,7 @@ float x = sdata[tid * 32];  // tid=0→Bank0, tid=1→Bank0(偏移32), tid=2→B
 
 ---
 
-## 3. 问题——Bank Conflict 的"隐形"代价
+## 3. 问题——Bank Conflict 的「隐形」代价
 
 ### 3.1 Bank Conflict 的定义与分级
 
@@ -181,7 +181,7 @@ n-way Bank Conflict: n 个线程访问同一 Bank 的不同地址
 > | 16-way (stride=16)           | 6.25%        | 47%               | 显著退化但优于理论               |
 > | 32-way (stride=32,64,96,128) | 3.125%       | 24%               | 退化 4.2x，最严重                |
 >
-> 关键结论：**4-way 及以下 Bank Conflict 在高 Occupancy 场景下几乎无影响**——这与第 8 节"什么时候不值得修"的讨论一致。16-way 以上才需要认真对待。
+> 关键结论：**4-way 及以下 Bank Conflict 在高 Occupancy 场景下几乎无影响**——这与第 8 节「什么时候不值得修」的讨论一致。16-way 以上才需要认真对待。
 
 ### 3.2 场景一：Stride 访问——最常见也最隐蔽
 
@@ -235,7 +235,7 @@ stride = 8:  gcd(8, 32) = 8   → 使用 4 个 Bank  → 8-way
 stride = 32: gcd(32, 32) = 32 → 使用 1 个 Bank  → 32-way
 ```
 
-反直觉的一点：stride = 3 这样的奇数 stride 天然无冲突。有冲突的 stride 不是"比较大的数"，而是**和 32 共享因子的数**——包括所有 2 的幂次。
+反直觉的一点：stride = 3 这样的奇数 stride 天然无冲突。有冲突的 stride 不是「比较大的数」，而是**和 32 共享因子的数**——包括所有 2 的幂次。
 
 ### 3.3 场景二：矩阵的行列访问
 
@@ -251,7 +251,7 @@ float a = tile[5][threadIdx.x];
 float b = tile[threadIdx.x][5];
 ```
 
-模式 B 是"每行 32 个 float 正好绕回同一批 Bank"的直接后果：行宽等于 Bank 数时，换一行等于 Bank 不变。
+模式 B 是「每行 32 个 float 正好绕回同一批 Bank」的直接后果：行宽等于 Bank 数时，换一行等于 Bank 不变。
 
 Transpose 是两个模式的相遇：读全局按行（连续），写 Shared Memory 按列（模式 B）：
 
@@ -278,8 +278,6 @@ g_out[x * N + y] = out;             // 写 Global Memory（stride = N）
 
 ![Bank Conflict 两种模式](assets/bankconflict-01-two-modes.png)
 
-_图 1：同一行不同列（模式 A，无冲突）与同一列不同行（模式 B，32-way conflict）的对比。_
-
 ### 3.4 为什么 Bank Conflict 容易被忽视
 
 1. **编译器不报 Warning**。Bank Conflict 是行为正确但性能差——NVCC 没有任何 flag 能标出来。
@@ -291,7 +289,7 @@ _图 1：同一行不同列（模式 A，无冲突）与同一列不同行（模
 
 ## 4. 诊断——如何检测 Bank Conflict
 
-从"我怀疑有 Bank Conflict"到"我确认有 n-way Bank Conflict"。
+从「我怀疑有 Bank Conflict」到「我确认有 n-way Bank Conflict」。
 
 ### 4.1 Nsight Compute Memory Workload Analysis
 
@@ -327,7 +325,7 @@ Shared Memory:
 32-way  → 冲突因子 ≈ 32.0
 ```
 
-具体判断需要结合你的代码分析"理想 transaction 数"。比如一个 block 有 256 线程，每个线程做一次 `sdata[tid]` 的读——理想 load transaction 数 = 256 / 32 × 1 = 8（每 warp 一次）。如果 ncu 报告 `shared_load_transactions = 256`，那冲突因子 = 256 / 8 = 32 → **32-way conflict**。
+具体判断需要结合你的代码分析「理想 transaction 数」。比如一个 block 有 256 线程，每个线程做一次 `sdata[tid]` 的读——理想 load transaction 数 = 256 / 32 × 1 = 8（每 warp 一次）。如果 ncu 报告 `shared_load_transactions = 256`，那冲突因子 = 256 / 8 = 32 → **32-way conflict**。
 
 ### 4.2 笔算验证
 
@@ -483,7 +481,7 @@ __global__ void transpose_padded(float *odata, float *idata, int N) {
 
 ### 5.2 Swizzle：地址变换消冲突
 
-**原理**：不改物理布局、不加 Padding，而是在算下标时把行号混进 Bank 位（低 5 位），让"同一列"的地址散开到不同 Bank。核心要求：**读写两侧必须用同一个变换**（XOR 自身是逆变换，同一函数应用两次即还原）。
+**原理**：不改物理布局、不加 Padding，而是在算下标时把行号混进 Bank 位（低 5 位），让「同一列」的地址散开到不同 Bank。核心要求：**读写两侧必须用同一个变换**（XOR 自身是逆变换，同一函数应用两次即还原）。
 
 先看错误示范——把行号 XOR 进地址高位是无效的：
 
@@ -574,9 +572,9 @@ for (unsigned int s = blockDim.x / 2; s > 0; s >>= 1) {
 }
 ```
 
-一个容易想错的地方：这两种写法用的都是 `tid + s`（加法），按第 6.3 节的推导，它们在任意 s 下都**没有 Bank Conflict**——加法寻址只是把 0..31 的 Bank 排列轮转一下，32 个地址仍落在 32 个不同的 Bank。Interleaved 版真正的代价是 **Warp Divergence**（每步只有一半线程活跃）和 `%` 取模运算。Sequential 版同时解决了这两个问题。
+一个容易想错的地方：这两种写法用的都是 `tid + s`（加法），它们在任意 s 下都**没有 Bank Conflict**。推导：访问 `sdata[tid]` 与 `sdata[tid + s]` 时，Warp 内线程 t 的两个 Bank 编号分别是 `t % 32` 与 `(t + s) % 32`——无论 s 取什么值，t 每递增 1，两个编号都跟着加 1，32 个线程恰好把 0..31 各占一遍。也就是说，加法寻址只是把 0..31 的 Bank 排列轮转一下，32 个地址仍落在 32 个不同的 Bank。Interleaved 版真正的代价是 **Warp Divergence**（每步只有一半线程活跃）和 `%` 取模运算。Sequential 版同时解决了这两个问题。
 
-那 Reorder 对 Bank Conflict 的价值在哪里？在于**设计时的方向选择**：3.3 节的 transpose，冲突来自"把列方向安排给了 Shared Memory 的 store"。把哪一维映射给 store、哪一维映射给 load，布局时选对了，冲突根本不会出现；选错了才需要回过头来 Padding 或 Swizzle。Reorder 排在最前，因为它决定你后面要不要用另外两种工具。
+那 Reorder 对 Bank Conflict 的价值在哪里？在于**设计时的方向选择**：3.3 节的 transpose，冲突来自「把列方向安排给了 Shared Memory 的 store」。把哪一维映射给 store、哪一维映射给 load，布局时选对了，冲突根本不会出现；选错了才需要回过头来 Padding 或 Swizzle。Reorder 排在最前，因为它决定你后面要不要用另外两种工具。
 
 **方法总结**：
 
@@ -617,17 +615,22 @@ Bank = ((k*32 + y)*128 + x) % 32
 
 关键就在于：**128 是 32 的倍数**。这样每一行的开始正好对齐到 Bank 0，使得同列访问时 Bank ID = column % 32 = 不同线程 → 不同 Bank → 无冲突。
 
-假设把 tile 宽度改成 127：
+有人会问：那把 tile 宽度改成 127 会怎样？沿用同样的推导：
 
 ```text
 Bank = ((k*32 + y)*127 + x) % 32
      = (y*127 + x) % 32
      = (y*(128-1) + x) % 32
      = (y*128 - y + x) % 32
-     = (x - y) % 32           ← y 不同时 Bank 不同，但某些 (x,y) 组合会碰撞！
+     = (x - y) % 32           ← 对固定列（x 定），y 扫过 32 行取遍 32 个 Bank
 ```
 
-会导致某些线程对落在同一 Bank。而 128 = 4 × 32 = 完美的 Bank 对齐——这就是为什么几乎所有高性能 GEMM 的 tile 宽度都是 32 的倍数。
+gcd(127, 32) = 1——行方向（x 递增）与列方向（y 递增）的扫描都取遍 32 个 Bank，**宽度 127 在 Bank Conflict 上同样无冲突**，与附录 A「stride 和 32 互质 → 无冲突」是同一条规律。128 真正的优势在 Bank 之外：
+
+1. **16B 向量化对齐**：每行 128 float = 512B，任意一行的起始地址都保持 16B 对齐，`float4` 向量化加载与 `cp.async`（要求 16B 对齐）才能用上；宽度 127 时每行 508B，第 1 行的起始地址就不再 16B 对齐，向量化路径直接失效
+2. **Global Memory 合并访问**：从 Global 搬 tile 按行进行，宽度是 32 的倍数时 warp 的 32 次访问正好铺满连续 128B 段，coalescing 不打折
+
+Bank 的自然对齐只是让冲突分析最简单（Bank ID 恒等于列号模 32）——把 tile 宽度钉在 32 的倍数上的，主要是上面两条。
 
 ### 6.2 FlashAttention 中的 Swizzle 应用
 
@@ -643,22 +646,21 @@ FlashAttention 的 forward pass 将 Q 和 K^T 的 tile 加载到 Shared Memory�
 template<int HEAD_DIM>
 __device__ inline int fa_swizzle(int row, int col) {
     // 针对 HEAD_DIM = 64 或 128 做的优化 Swizzle
-    // 核心思想：让 row 信息进入 Bank ID 的低 5 位
-    int phase = col / 16;                // col 的高位
-    int col_swizzled = col ^ (phase * 2); // XOR phase into col
-    return row * HEAD_DIM + col_swizzled;
+    // 核心思想：把 row 的低 5 位 XOR 进 Bank 位（col 的低 5 位），
+    // 列方向（row 变、col 定）的访问随 row 散开到不同 Bank——与 5.2 节同一手法
+    return row * HEAD_DIM + (col ^ (row & 0x1F));
 }
 ```
 
 没有 Swizzle 时，K tile 的列方向访问会集中到同一批 Bank，Shared Memory 阶段的吞吐明显下降。FlashAttention 的整体加速主要来自算法层级的 I/O 节省；Swizzle 的作用是确保 Shared Memory 阶段不拖后腿。
 
-### 6.3 Reduction 的"天然无冲突"设计
+### 6.3 Reduction 的「天然无冲突」设计
 
-5.3 节已经解释了加法寻址（`tid + s`）在模 32 下只是轮转 Bank 排列、天然无冲突的原因，这里补上它与乘法寻址的对照：
+加法寻址（`tid + s`）天然无冲突的推导见 5.3 节，这里补上它与乘法寻址的对照：
 
 ```text
 tid * s:  Bank = (tid * s) % 32   → gcd(s, 32) = d 时 d-way conflict（第 3.2 节公式）
-tid + s:  Bank = (tid + s) % 32   → 32 个地址轮转排列，始终无冲突
+tid + s:  Bank = (tid + s) % 32   → 32 个地址轮转排列，始终无冲突（推导见 5.3 节）
 ```
 
 **A100 实测**（`reduce_interleaved` vs `reduce_sequential`，5000 次迭代，2048 元素）：
@@ -666,9 +668,9 @@ tid + s:  Bank = (tid + s) % 32   → 32 个地址轮转排列，始终无冲突
 | 寻址方式     | 每次 Reduction 耗时 | 加速比    |
 | ------------ | ------------------- | --------- |
 | Interleaved  | 0.0039 ms           | —         |
-| Sequential   | 0.0032 ms           | **1.24x** |
+| Sequential   | 0.0032 ms           | **1.22x** |
 
-> 1.24x 的收益主要来自 Warp Divergence 的消除（Interleaved 每步只有一半线程活跃），而不是 Bank Conflict——两种写法都没有冲突。这也印证第 8 节的分级结论：小 kernel 里 divergence 的影响比想象中大。
+> 1.22x 的收益主要来自 Warp Divergence 的消除（Interleaved 每步只有一半线程活跃），而不是 Bank Conflict——两种写法都没有冲突。这也印证第 8 节的分级结论：小 kernel 里 divergence 的影响比想象中大。
 >
 > 完整可运行代码见 [reduce_interleaved / reduce_sequential](code/13_bank_conflict_bench.cu)（Test 3）。
 
@@ -685,11 +687,11 @@ tid + s:  Bank = (tid + s) % 32   → 32 个地址轮转排列，始终无冲突
   → 地址相邻的两个 half 属于同一个 Bank
   → FP32 下无冲突的访问模式，换成 half 可能产生冲突
 
-例：
+例（写场景；读同一 32-bit 字自 Volta 起不构成冲突，写才要求线程独占字）：
   __shared__ half sdata[64];        // 128 字节 = 32 Bank × 4B
-  // 线程 x 读 sdata[2*x]：字节偏移 4*x，Bank = x → 无冲突
-  // 线程 x 读 sdata[x]  ：字节偏移 2*x，Bank = (2*x)/4 % 32 = x/2
-  //   → x 与 x+1 共享一个 Bank → 2-way conflict
+  // 线程 x 写 sdata[2*x]：字节偏移 4*x，Bank = x → 无冲突
+  // 线程 x 写 sdata[x]  ：字节偏移 2*x，Bank = (2*x)/4 % 32 = x/2
+  //   → x 与 x+1 写进同一个 4B Bank 字 → 2-way conflict
 ```
 
 **实践中最重要的结论**：在 A100/H100 上用 FP16 写 kernel 时，不能直接照搬 FP32 时代的 Shared Memory 优化结论，要用 `ncu` 重新验证 Bank Conflict。

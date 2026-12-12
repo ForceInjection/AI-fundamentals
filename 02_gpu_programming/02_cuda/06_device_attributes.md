@@ -2,7 +2,7 @@
 
 > 基于 RTX 5090 (Blackwell, CC 12.0) 和 A100-SXM4-80GB (Ampere, CC 8.0) 双平台实测。`cudaDeviceGetAttribute` 可查询 100+ 种设备属性，本文聚焦 PCIe 原子操作、Host Native Atomic 等底层硬件能力的查询方法。
 >
-> **验证代码**：本文所有实测数据来自配套工具：[06_device_attributes.cu](code/06_device_attributes.cu)。在任意 GPU 上编译运行即可查看完整的硬件能力清单。
+> **验证代码**：本文部分实测数据来自配套工具：[06_device_attributes.cu](code/06_device_attributes.cu)。在任意 GPU 上编译运行即可查看完整的硬件能力清单。
 
 ---
 
@@ -141,13 +141,15 @@ GPU 0: NVIDIA A100-SXM4-80GB (CC 8.0)
   cudaDevAttrSingleToDoublePrecisionPerfRatio   = 2
 ```
 
+> 注：以上输出有截断——脚本必然打印的 `cudaDevAttrCooperativeMultiDeviceLaunch` 行未出现在记录中，数值待实测（见 §2.3 表）。
+
 ### 2.3 关键解读
 
 | 属性                                | RTX 5090 | A100    | 数据中心 GPU    | 影响                                   |
 | ----------------------------------- | -------- | ------- | --------------- | -------------------------------------- |
-| `HostNativeAtomicSupported`         | 0 ❌     | 0 ❌    | 1 ✅            | GPU atomic 无法直接操作 Host 内存      |
+| `HostNativeAtomicSupported`         | 0 ❌     | 0 ❌    | 视型号          | GPU atomic 无法直接操作 Host 内存      |
 | `CanUseHostPointerForRegisteredMem` | 1 ✅     | 1 ✅    | 1 ✅            | 可以使用 registered host memory        |
-| `PageableMemoryAccess`              | 0 ❌     | 0 ❌    | 1 ✅ (H100+)    | 为 0 时设备不能直接访问 pageable 内存  |
+| `PageableMemoryAccess`              | 0 ❌     | 0 ❌    | 视型号          | 为 0 时设备不能直接访问 pageable 内存  |
 | `DirectManagedMemAccessFromHost`    | 0 ❌     | 0 ❌    | 1 ✅ (GH200)    | 为 0 时 Host 访问 managed 页需迁移     |
 | `ConcurrentManagedAccess`           | 1 ✅     | 1 ✅    | 1 ✅            | 支持 Host+GPU 同时访问 managed memory  |
 | `CooperativeMultiDeviceLaunch`      | 1 ✅     | 未采样  | —               | 配套脚本会打印，表中以待运行实测为准   |

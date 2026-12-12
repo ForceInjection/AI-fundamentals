@@ -6,7 +6,7 @@
  * 使用 WMMA API 实现 FP16/BF16 矩阵乘法，验证:
  *   1. Tensor Core 的 WMMA 编程模型 (fragment + load_matrix_sync + mma_sync)
  *   2. 不同 GEMM 尺寸 (M,N,K) 对 TFLOPS 的影响
- *   3. FP16 实测 TFLOPS 与 A100 理论峰值 (312 TFLOPS dense) 的对比
+ *   3. FP16 实测 TFLOPS 与所在 GPU 理论峰值（FP16 dense，按计算能力查表）的对比
  *
  * 编译: nvcc -arch=sm_80 -O3 -o gemm_bench 11_tensor_core_gemm_bench.cu
  * 运行: ./gemm_bench
@@ -29,9 +29,18 @@ inline void gpuAssert(cudaError_t code, const char *file, int line) {
     }
 }
 
+/* FP16 dense 理论峰值（TFLOPS）按计算能力查表；未收录架构回退 A100 值并提示 */
+float fp16_dense_peak_tflops(const cudaDeviceProp& prop) {
+    if (prop.major == 8 && prop.minor == 0) return 312.0f;   /* A100 */
+    if (prop.major == 9 && prop.minor == 0) return 989.0f;   /* H100 (SXM) */
+    fprintf(stderr, "提示: 未收录架构 (CC %d.%d)，峰值分母默认按 312 TFLOPS (A100) 计，百分比仅供参考。\n",
+            prop.major, prop.minor);
+    return 312.0f;
+}
+
 using namespace nvcuda;
 
-// WMMA tile 尺寸 (A100, FP16)
+// WMMA tile 尺寸 (FP16)
 #define WMMA_M 16
 #define WMMA_N 16
 #define WMMA_K 16
@@ -124,17 +133,18 @@ double measure_wmma(int M, int N, int K, int iters) {
 int main() {
     int device; checkCuda(cudaGetDevice(&device));
     cudaDeviceProp prop; checkCuda(cudaGetDeviceProperties(&prop, device));
+    float peak_tflops = fp16_dense_peak_tflops(prop);
 
     printf("╔══════════════════════════════════════════════════════╗\n");
     printf("║  Tensor Core GEMM Benchmark — %s        ║\n", prop.name);
     printf("║  WMMA API, FP16 accumulator                          ║\n");
     printf("╚══════════════════════════════════════════════════════╝\n\n");
+    printf("  GPU: %s，FP16 dense 峰值分母 %.0f TFLOPS\n\n", prop.name, peak_tflops);
 
     printf("  GEMM size (M=N=K) |   TFLOPS (FP16) |  %% of peak dense\n");
     printf("  ------------------|-----------------|-----------------\n");
 
     int sizes[] = {512, 1024, 2048, 4096, 8192};
-    float peak_tflops = 312.0f;  // A100 FP16 dense peak
 
     for (int si = 0; si < 5; si++) {
         int s = sizes[si];
@@ -144,7 +154,7 @@ int main() {
     }
 
     printf("\n  注意: WMMA 是通用 API, 极致性能需用 CuTe/MMA PTX 直接编程。\n");
-    printf("  A100 的 cuBLAS 可达 ~90%% 峰值 (FP16: ~280 TFLOPS, BF16: ~280 TFLOPS)。\n\n");
+    printf("  cuBLAS 通常可达同代峰值的 ~90%%（A100 上 FP16/BF16 约 280 TFLOPS）。\n\n");
 
     printf("  nvcc -arch=sm_80 -O3 -o gemm_bench 11_tensor_core_gemm_bench.cu\n");
     printf("  ./gemm_bench\n");

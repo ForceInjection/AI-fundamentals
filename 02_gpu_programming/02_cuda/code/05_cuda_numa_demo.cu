@@ -127,7 +127,7 @@ int main() {
         h_portable_wc[i] = (float)i;
     }
 
-    measure_h2d_d2h(h_portable, d_buf, "Portable (跨 NUMA 可映射)");
+    measure_h2d_d2h(h_portable, d_buf, "Portable (多 context pinned 共享)");
     measure_h2d_d2h(h_wc, d_buf, "WriteCombined (绕过 cache,纯 H2D)");
     measure_h2d_d2h(h_portable_wc, d_buf, "Portable | WriteCombined");
 

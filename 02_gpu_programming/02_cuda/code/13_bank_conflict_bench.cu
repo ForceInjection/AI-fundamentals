@@ -1,7 +1,7 @@
 /**
  * Bank Conflict 验证程序 — 合并版
  *
- * 在 A100 (CC 8.0) 上实测三个关键场景，数据用于文章 13_shared_memory_bank_conflict.md：
+ * 在 Ampere 数据中心 GPU（CC 8.0）上实测三个关键场景，数据用于文章 13_shared_memory_bank_conflict.md：
  *   1. Stride 访问 — 验证 gcd(stride, 32) 与实测带宽的关系
  *   2. Transpose + Padding — 验证 32-way conflict → 1-way 的收益（实测 2.08x）
  *   3. Reduction: Interleaved vs Sequential — 算法层面的无冲突设计（实测 1.24x）
@@ -88,7 +88,7 @@ void test1_stride() {
     printf("═══════════════════════════════════════════════════════\n");
     printf("Test 1: Stride 访问 — gcd(stride,32) vs 实测带宽\n");
     printf("═══════════════════════════════════════════════════════\n");
-    printf("A100 CC 8.0, 每个线程做 %d 次 shared memory 读\n", LOOP_COUNT);
+    printf("每个线程做 %d 次 shared memory 读\n", LOOP_COUNT);
     printf("%d blocks × %d threads = %d 并发线程\n\n",
            STRIDE_BLOCKS, STRIDE_THREADS, STRIDE_BLOCKS * STRIDE_THREADS);
 

@@ -47,7 +47,7 @@ for (unsigned int s = 1; s < blockDim.x; s *= 2) {
 
 1. **Warp Divergence**：当 `s=1` 时只有偶数线程活跃（50%），`s=2` 时只有 4 的倍数活跃（25%），`s=4` 时仅 12.5%... 在 warp 级别（32 线程），divergence 让 SIMT 执行效率不断降低。
 
-2. **无效工作**：随 `s` 增大，绝大多数线程被 mask 掉（`s=16` 时仅 6% 的线程活跃），SIMT 单元仍要为这些 warp 发射指令和同步；`%` 取模本身也是额外指令。（注：这里的寻址是加法 `tid + s`，Bank 分布只是轮转，**不会**产生 Bank Conflict——「stride 是 2 的幂就冲突」是乘法寻址（`tid * s`）才有的问题，常见误解，见[Bank Conflict 一文](13_shared_memory_bank_conflict.md)第 6.3 节。）
+2. **无效工作**：随 `s` 增大，绝大多数线程被 mask 掉（`s=16` 时约 3% 的线程活跃），SIMT 单元仍要为这些 warp 发射指令和同步；`%` 取模本身也是额外指令。（注：这里的寻址是加法 `tid + s`，Bank 分布只是轮转，**不会**产生 Bank Conflict——「stride 是 2 的幂就冲突」是乘法寻址（`tid * s`）才有的问题，常见误解，见[Bank Conflict 一文](13_shared_memory_bank_conflict.md)第 6.3 节。）
 
 ---
 
@@ -92,10 +92,10 @@ s=16:  thread 0-15  活跃         ← 半个 warp（s<32 后活跃线程不足�
 
 ### Kernel 3：展开最后一个 Warp
 
-当 s < 32 时，活跃线程不足一个 warp。与其让 `__syncthreads()` 和分支继续运行，不如在编译期就把最后 5 层展开：
+当 s < 32 时，活跃线程不足一个 warp。与其让 `__syncthreads()` 和分支继续运行，不如在编译期就把最后 6 层展开（含把 2nd warp 并进来的 s=32）：
 
 ```c
-// 手动展开最后 5 次迭代 (s=16,8,4,2,1)
+// 手动展开最后 6 次迭代 (s=32,16,8,4,2,1)
 // 注意 volatile：最后这几层没有 __syncthreads 保护，编译器可能把共享内存读写
 // 重排/缓存进寄存器，官方 reduce3 正是用 volatile 防住这一点
 if (tid < 32) {
@@ -109,7 +109,7 @@ if (tid < 32) {
 }
 ```
 
-消除了 5 次 `__syncthreads()` 调用和对应的 warp stall。
+消除了 6 次 `__syncthreads()` 调用和对应的 warp stall。
 
 ### Kernel 4：引入 Warp Shuffle
 
@@ -126,7 +126,7 @@ for (unsigned int s = blockDim.x / 2; s > 32; s >>= 1) {
 
 // 最后 32 个元素全部在寄存器中完成，零 shared memory 访问
 if (cta.thread_rank() < 32) {
-    if (blockSize >= 64) mySum += sdata[tid + 32];  // 合并 2nd warp
+    if (blockDim.x >= 64) mySum += sdata[tid + 32];  // 合并 2nd warp
     for (int offset = 16; offset > 0; offset /= 2)
         mySum += tile32.shfl_down(mySum, offset);   // ← 寄存器级 warp reduce
 }
@@ -169,7 +169,7 @@ __global__ void reduce6(T *g_idata, T *g_odata, unsigned int n) {
 }
 ```
 
-**关键思想**：让每个线程处理多个元素，减少需要的 block 数量 → 减少 block 之间的 `__syncthreads` 开销。
+**关键思想**：让每个线程处理多个元素，减少需要归约的 block 数量，降低末级汇总与同步总开销。
 
 ### 关于「单 Kernel 全局归约」
 
@@ -218,7 +218,7 @@ K6 (CG+grid):      0.022 ms  ██████████████▊      
 **关键发现**：
 
 - K0→K2 (addressing 优化)：+37%，改的只是索引计算方式
-- K2→K4 合并两步 +46%；其中 shuffle 一步（K3→K4）+25%，是单步最大收益
+- K2→K4 合并两步 +46%；其中 shuffle 一步（K3→K4）+25%，与 K0→K1 的 +26% 同为最大单步收益
 - K4→K6 (template + grid loop)：+9%，接近零开销的工程完善
 - 总计 K0→K6：2.18×，没有任何算法层面的改变，全部是工程优化
 
@@ -249,7 +249,7 @@ offset=1:  t0←t0+t1
 | 通信方式      | 延迟          | 带宽              | 适用              |
 | ------------- | ------------- | ----------------- | ----------------- |
 | Global Memory | ~500 cycles   | ~1.5 TB/s (HBM2e) | 跨 block          |
-| Shared Memory | ~20-30 cycles | ~12 TB/s          | block 内          |
+| Shared Memory | ~20-30 cycles | ~19 TB/s（微基准口径） | block 内          |
 | Warp Shuffle  | **~1 cycle**  | 寄存器级          | warp 内 (32 线程) |
 
 > A100 (SM 8.0+) 更进一步：`__reduce_add_sync(mask, val)` 直接用硬件做 warp reduce，整个 32-thread reduce 在一条指令内完成。

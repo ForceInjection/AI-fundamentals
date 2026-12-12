@@ -10,7 +10,7 @@
 
 ## 一、先分清：拷贝、映射和直接解引用
 
-“GPU 访问另一块 GPU 的显存”常被说成一个动作，实际是三类动作（映射有两种句柄来源）。
+「GPU 访问另一块 GPU 的显存」常被说成一个动作，实际是三类动作（映射有两种句柄来源）。
 
 | 操作       | 典型 API                                                     | 发生了什么                                             |
 | ---------- | ------------------------------------------------------------ | ------------------------------------------------------ |
@@ -22,8 +22,6 @@
 拷贝不改变指针可见性，映射不搬数据，解引用要求映射和访问权限都已就绪。三类动作的失败方式不同：拷贝是 API 错误，映射是句柄或权限问题，解引用是地址在当前 context 里无效。
 
 ![三条边界](assets/gpu-peer-01-boundaries.png)
-
-_图 1：同进程靠 UVA 和 peer access；跨进程靠句柄导入；跨节点要靠 fabric 或网卡中转。_
 
 ## 二、同一进程：UVA 与 peer access
 
@@ -70,8 +68,6 @@ cudaMemcpyPeerAsync(dst_on_gpu1, 1, src_on_gpu0, 0, bytes, stream);
 
 ![同进程 P2P](assets/gpu-peer-02-same-process.png)
 
-_图 2：peer access 建立的是地址翻译权限；`cudaMemcpyPeerAsync` 走的是拷贝路径。_
-
 ## 三、跨进程：`cudaIpc` 的句柄与生命周期
 
 ### 3.1 指针不能直接传
@@ -98,7 +94,7 @@ cudaIpcCloseMemHandle(remote);
 
 ### 3.2 句柄不是指针，也不是永久有效
 
-`cudaIpcGetMemHandle` 接受由 `cudaMalloc` 分配的 device memory 基地址。它不是通用的“导出任意 GPU 内存”接口：
+`cudaIpcGetMemHandle` 接受由 `cudaMalloc` 分配的 device memory 基地址。它不是通用的「导出任意 GPU 内存」接口：
 
 - `cudaMallocManaged` 分配不支持 IPC。官方 Programming Guide 写得很直接：IPC API 不支持 managed allocation。
 - 句柄面向同一台主机上的进程，不是跨节点机制。跨节点要么用 VMM 的 FABRIC handle，要么走 RDMA/NCCL。
@@ -116,8 +112,6 @@ cudaIpcCloseMemHandle(remote);
 如果分配来自 CUDA VMM 或新的 allocator（`cuMemCreate` 家族），`cudaIpcGetMemHandle` 会直接失败——这类分配要用下一节的 shareable handle。
 
 ![跨进程句柄](assets/gpu-peer-03-handles.png)
-
-_图 3：导出的是句柄；导入方负责映射、授权和释放。_
 
 ## 四、VMM：POSIX FD 与 Fabric
 
@@ -177,7 +171,7 @@ VMM 的 handle 类型决定共享范围：
 | `CU_MEM_HANDLE_TYPE_POSIX_FILE_DESCRIPTOR` | 同一台主机                         | 本机多进程，OS 文件描述符传递         |
 | `CU_MEM_HANDLE_TYPE_FABRIC`                | 同一或不同节点，需 NVSwitch fabric | MNNVL、GB200/GB300 NVL72 等 NVLink 域 |
 
-FABRIC handle 不是“有 NVLink 就能用”。CUDA 文档要求导出和导入进程能访问同一个 IMEX channel；没有同一 channel 时，导入会返回 `CUDA_ERROR_NOT_PERMITTED`。IMEX 的权限按用户组织，多租户环境需要单独划分 channel。
+FABRIC handle 不是「有 NVLink 就能用」。CUDA 文档要求导出和导入进程能访问同一个 IMEX channel；没有同一 channel 时，导入会返回 `CUDA_ERROR_NOT_PERMITTED`。IMEX 的权限按用户组织，多租户环境需要单独划分 channel。
 
 VMM 的 host allocation 不支持 IPC。`CU_MEM_LOCATION_TYPE_HOST` 的 allocation 必须把 `requestedHandleTypes` 设为 0，设成其他值会返回 `CUDA_ERROR_INVALID_VALUE`。这条边界常被忽略：能通过 VMM 分配的 host 内存，不等于能通过 VMM 跨进程共享。
 
@@ -205,7 +199,7 @@ K/V tile 从 HBM 读入 SRAM，Tensor Core 和 softmax 在片上消费。HBM 流
 
 ### 5.2 推理时的 KV 是分页池，不是连续张量
 
-推理引擎通常把 KV 放进分页池。block table 把逻辑 token 页映射到物理 block；FlashInfer 这类 paged attention kernel 直接接收 block table，在 kernel 内完成页地址转换，K/V tile 按转换后的块地址加载。`flashattention_deep_dive.md:249` 的原文是“KV cache 不是连续存储，而是分布在物理不连续的 block 中。FlashInfer 的 kernel 接受 block table 作为输入，在 SRAM 中做地址转换 + attention 计算”。
+推理引擎通常把 KV 放进分页池。block table 把逻辑 token 页映射到物理 block；FlashInfer 这类 paged attention kernel 直接接收 block table，在 kernel 内完成页地址转换，K/V tile 按转换后的块地址加载。`flashattention_deep_dive.md:249` 的原文是「KV cache 不是连续存储，而是分布在物理不连续的 block 中。FlashInfer 的 kernel 接受 block table 作为输入，在 SRAM 中做地址转换 + attention 计算」。
 
 block table 里的编号是本地物理页的索引，kernel 的 tile load 和 SRAM 布局也围绕本地 HBM 设计。
 
@@ -222,13 +216,11 @@ K/V tile 可以从远端地址读进 SRAM，前提是地址已映射、kernel �
 
 ![FlashAttention 的 KV 读取](assets/gpu-peer-04-attention-kv.png)
 
-_图 4：FlashAttention 的 tiling 假设 K/V tile 来自本地 HBM；远端 K/V 需要 gather 或远端页表。_
-
 ## 六、顺序和可见性
 
 ### 6.1 P2P 不自动提供跨设备顺序
 
-peer access 只解决“能不能访问”，不解决“什么时候能看到”。GPU 0 写完 peer 显存后，GPU 1 上的 kernel 不会因为地址可达就自动看到新值。跨设备线程需要显式的同步和内存序。
+peer access 只解决「能不能访问」，不解决「什么时候能看到」。GPU 0 写完 peer 显存后，GPU 1 上的 kernel 不会因为地址可达就自动看到新值。跨设备线程需要显式的同步和内存序。
 
 常见做法有两类：
 
@@ -247,7 +239,7 @@ GPU 间 P2P 可以走 NVLink，也可以走 PCIe。NVLink 通过 NVSwitch 可以
 
 PCIe P2P 有两个配置边界：
 
-- ACS：CUDA 文档说 PCI ACS 会把点对点流量重定向到 CPU root complex，造成显著性能损失。它不是“开 ACS 就一定不能用”，但高性能裸机通常会关闭 ACS 或配置为允许 P2P。
+- ACS：CUDA 文档说 PCI ACS 会把点对点流量重定向到 CPU root complex，造成显著性能损失。它不是「开 ACS 就一定不能用」，但高性能裸机通常会关闭 ACS 或配置为允许 P2P。
 - IOMMU：IOMMU 翻译模式下，裸机 PCIe P2P 需要关闭 IOMMU，避免静默的 device memory corruption。`iommu=pt` 只是关闭地址翻译、保留 IOMMU，不能当成 IOMMU 已完全关闭；是否能满足 P2P 要按平台验证。
 
 GPUDirect RDMA 另有自己的要求（关闭 IOMMU 或 passthrough），但那是 NIC 访问 GPU 显存，和 GPU 间 P2P 不是一条路径。
@@ -275,8 +267,8 @@ MNNVL 是另一条边界。GB200 NVL72、GB300 NVL72 这类系统把 NVLink 域�
 | -------------------- | ------------------------ | ---------------------------------------- |
 | `cudaMemcpyPeer`     | 128 MB/方向，往返，20 次 | 357.3 GB/s                               |
 | CPU relay            | 同上                     | 25.6 GB/s                                |
-| direct peer read     | 64 MB，单向，20 次       | 323.6 GB/s；memcpyPeer 346.6 GB/s；0.93× |
-| direct peer read     | 256 MB，单向，20 次      | 338.4 GB/s；memcpyPeer 365.1 GB/s；0.93× |
+| direct peer read     | 64 MB，往返合计，20 次  | 323.6 GB/s；memcpyPeer 346.6 GB/s；0.93× |
+| direct peer read     | 256 MB，往返合计，20 次 | 338.4 GB/s；memcpyPeer 365.1 GB/s；0.93× |
 
 表中的 P2P copy（357.3）与 direct read（323.6/338.4、memcpyPeer 346.6/365.1）都是**双方向合计**口径：往返测试把两个方向的传输量相加除以总时间，因此数字可以超过单向上限（A100 NVLink 3.0 单向 ~300 GB/s），换算到单方向约为表值的一半。CPU relay 25.6 GB/s 与 P2P 差约 14 倍。direct peer kernel 在一张 GPU 上直接读另一张 GPU 的指针，sentinel 和 checksum 都通过；direct read 比 copy 路径慢约 7%。
 
@@ -289,7 +281,7 @@ MNNVL 是另一条边界。GB200 NVL72、GB300 NVL72 这类系统把 NVLink 域�
 nvidia-smi topo -m
 
 # GPU 间 P2P 矩阵（如果当前驱动支持）
-nvidia-smi topo -p2p r
+nvidia-smi topo -p2p=r
 
 # NVLink 链路状态
 nvidia-smi nvlink -s
@@ -317,11 +309,9 @@ decode 侧另有一套解码上下文并行（DCP）：MLA KV 按 token 位置�
 
 host 侧还有 `--enable-linker-mla-dedup`（需要 rank-replicated pool、TP>1 和 Mooncake linker）：组内第一个 rank 从 Mooncake 加载 replicated MLA KV，按层 broadcast 给其他 TP rank，去重的是 host 副本，GPU 上的 KV 副本仍然存在。
 
-这几条路径都在回答同一个问题：数据放在哪、计算端怎么拿到。就 `928e285b` 的 `mem_cache` 与 `disaggregation` 代码看，没有找到“一个 GPU 的 attention 直接读另一个 GPU 的 KV 池”的实现；KV 的动态生命周期和 attention 的本地访问模式，让分片加 gather 更容易集成。
+这几条路径都在回答同一个问题：数据放在哪、计算端怎么拿到。就 `928e285b` 的 `mem_cache` 与 `disaggregation` 代码看，没有找到「一个 GPU 的 attention 直接读另一个 GPU 的 KV 池」的实现；KV 的动态生命周期和 attention 的本地访问模式，让分片加 gather 更容易集成。
 
 ![选择路径](assets/gpu-peer-05-decision.png)
-
-_图 5：先看地址跨到哪一层，再看数据是直接读、拷贝还是分片聚合。_
 
 ## 九、怎么选
 

@@ -1,6 +1,6 @@
 # CUDA Streams 介绍
 
-一个 CUDA 程序的完整流程包含三步：H2D 内存复制、内核执行、D2H 内存复制。按"复制 → 计算 → 复制"的顺序串行执行最直观，但三个阶段并不必须互斥——用流（stream）把这三步组织成流水线，可以让 H2D、内核、D2H 重叠起来进一步提高性能。
+一个 CUDA 程序的完整流程包含三步：H2D 内存复制、内核执行、D2H 内存复制。按「复制 → 计算 → 复制」的顺序串行执行最直观，但三个阶段并不必须互斥——用流（stream）把这三步组织成流水线，可以让 H2D、内核、D2H 重叠起来进一步提高性能。
 
 ## 1. 示例模型
 
@@ -47,7 +47,7 @@
 非默认流需要声明、创建，用完销毁：
 
 ```cpp
-cudaStream_t stream[nStreams];
+cudaStream_t stream[nStreams];  // nStreams 为编译期常量（原官方示例以 #define 定义）
 for (int i = 0; i < nStreams; i ++)
 {
     checkCuda(cudaStreamCreate(&stream[i]));

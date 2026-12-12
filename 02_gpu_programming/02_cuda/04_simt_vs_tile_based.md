@@ -14,7 +14,7 @@
 
 在传统的 CUDA 编程中，开发者通过 **线程 (Thread)** 的视角来审视问题。
 
-- **思维模式**：“我是网格中的一个线程，我的 ID 是 `(threadIdx, blockIdx)`，我需要计算数据的哪个元素？”
+- **思维模式**：「我是网格中的一个线程，我的 ID 是 `(threadIdx, blockIdx)`，我需要计算数据的哪个元素？」
 - **底层机制**：SIMT 模型通过 **PTX (Parallel Thread Execution)** 作为虚拟指令集架构 (ISA) 来描述线程行为。
 - **挑战**：虽然这种模式提供了极高的灵活性，但当涉及 Tensor Core 运算时，开发者必须手动管理 32 个线程（一个 Warp）如何协同工作，如何将数据精确地加载到寄存器片段（Fragments）中，以及如何处理复杂的共享内存（Shared Memory）同步。
 
@@ -27,7 +27,7 @@ cuTile 引入了 **数据块 (Tile)** 的视角，并建立了一套全新的编
   2. **Tiles**：Kernel 操作的数组子集。
   3. **Kernels**：由 Block 并行执行的函数。
   4. **Blocks**：GPU 的子集，对 Tile 的操作在每个 Block 内部并行化。
-- **思维模式**：“我是一个计算单元（Block），我负责计算输出矩阵中尺寸为 `(tm, tn)` 的区域。我需要从输入矩阵加载哪些块？如何对这些块进行数学运算？”
+- **思维模式**：「我是一个计算单元（Block），我负责计算输出矩阵中尺寸为 `(tm, tn)` 的区域。我需要从输入矩阵加载哪些块？如何对这些块进行数学运算？」
 - **底层机制**：正如 PTX 服务于 SIMT，**Tile IR** 提供了 Tile-Based 编程的虚拟 ISA。这允许开发者以更高层级表达算法，而由编译器和硬件透明地将其映射到 Tensor Core 等专用硬件上。
 - **优势**：编译器和运行时系统自动处理将 Tile 操作映射到底层线程、Warp 和指令的繁琐细节。
 
@@ -103,7 +103,7 @@ cuTile 提供了符合直觉的数学运算符抽象。
 ```python
 # samples/MatMul.py: 93
 # 语义清晰的矩阵乘累加
-# 编译器自动将其映射为受支持架构（CC 8.x/10.x/11.x/12.x，如 Ampere、Blackwell）的 Tensor Core 指令
+# 编译器自动将其映射为受支持架构（CC 8.x/10.x/11.x/12.x，如 Ampere、Blackwell；未含 Hopper/9.x，以原博客为准）的 Tensor Core 指令
 accumulator = ct.mma(a, b, accumulator)
 ```
 
@@ -131,7 +131,7 @@ accumulator = ct.mma(a, b, accumulator)
 
 从 `MatMul.py` 的代码中，我们可以清晰地看到 cuTile 带来的价值：
 
-1. **代码密度提升**：用不到 100 行 Python 代码实现了接近手写 CUDA C++ 性能的 Kernel。
+1. **代码密度提升**：核心逻辑不到 100 行 Python 代码，实现了接近手写 CUDA C++ 性能的 Kernel（性能结论为博客口径）。
 2. **解耦算法与硬件**：开发者专注于算法逻辑（分块、累加），而将硬件适配（指令选择、流水线优化）交给编译器。
 3. **向前兼容性 (Future Proofing)**：正如 PTX 使得 SIMT 代码可以跨代运行，基于 Tile IR 编写的 cuTile 代码天然兼容未来的 GPU 架构。当新硬件推出时，开发者无需重写代码即可利用新的硬件特性（如更先进的 Tensor Cores 或 TMA）。
 4. **可维护性增强**：消除了易错的同步指令和复杂的索引计算，使得代码更易读、易改。

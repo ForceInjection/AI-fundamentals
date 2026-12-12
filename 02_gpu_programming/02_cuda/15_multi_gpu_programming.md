@@ -8,7 +8,7 @@
 
 > **前置要求**：你已经理解 Stream 并发（见 [CUDA Streams 并发实战](07_cuda_streams_concurrency.md)），了解 NVLink/PCIe 拓扑的基本概念（见 [GPU 内存管理](12_gpu_memory_management.md) 第 3 节）。
 >
-> **验证代码**：本文所有实测数据来自配套 Benchmark：[15_multi_gpu_bench.cu](code/15_multi_gpu_bench.cu)。包含 Peer Access 检查、P2P 带宽测量、跨 GPU Stream/Event 同步、NCCL AllReduce 四项测试。如需 NCCL 测试需加 `-DWITH_NCCL -lnccl` 编译。
+> **验证代码**：本文所有实测数据来自配套 Benchmark [15_multi_gpu_bench.cu](code/15_multi_gpu_bench.cu)。包含 Peer Access 检查、P2P 带宽测量、跨 GPU Stream/Event 同步、NCCL AllReduce 四项测试。如需 NCCL 测试需加 `-DWITH_NCCL -lnccl` 编译。
 
 ---
 
@@ -41,7 +41,7 @@ my_kernel<<<...>>>(); // kernel 在 GPU 0 上执行
 cudaMemcpy(dst, src, ..., cudaMemcpyDefault);  // 默认为 GPU 0 ↔ Host
 ```
 
-**关键约束**：一个线程同一时刻只能有一个 active device。多 GPU 程序通常采用以下两种模式之一：
+一个线程同一时刻只能有一个 active device，这是关键约束。多 GPU 程序通常采用以下两种模式之一：
 
 - **单线程轮流切换**：`cudaSetDevice(0)` → 操作 → `cudaSetDevice(1)` → 操作 → ...
 - **多线程各绑一个 GPU**：thread 0 绑定 GPU 0，thread 1 绑定 GPU 1（OpenMP / `std::thread`）
@@ -107,7 +107,7 @@ if (canAccess10) {
   GPU 0 HBM → CPU → GPU 1 HBM                    (~13 GB/s Gen4)
 ```
 
-`cudaMemcpyPeer` 不保证在未启用 peer access 时返回错误，不能靠返回值发现回退。你写的是同一行 `cudaMemcpyPeer`，带宽可能差一个数量级；在 `nvidia-smi dmon -s pucv` 上看到 PCIe 吞吐上升时，要怀疑它走了 host staging。**始终在程序启动时检查 `canAccessPeer` + `enablePeerAccess` 的结果**，或者打印拓扑确认信息到日志。
+`cudaMemcpyPeer` 不保证在未启用 peer access 时返回错误，不能靠返回值发现回退。你写的是同一行 `cudaMemcpyPeer`，带宽可能差一个数量级；在 `nvidia-smi dmon -s pucvt` 上看到 PCIe 吞吐上升时，要怀疑它走了 host staging。**始终在程序启动时检查 `canAccessPeer` + `enablePeerAccess` 的结果**，或者打印拓扑确认信息到日志。
 
 ---
 
@@ -159,11 +159,11 @@ cudaMemcpy(d1, h_buf, size, cudaMemcpyHostToDevice);
 
 完整可编译版本见配套 benchmark。在 8×A100-SXM4 服务器上的实测（64 MB × 200 次传输）：
 
-| 路径                            | 实测带宽     | 加速比 | 说明                                |
-| ------------------------------- | ------------ | ------ | ----------------------------------- |
-| NVLink P2P (GPU 0→1)            | **269 GB/s** | 20.7×  | A100 NVLink 3.0, 12 条 link         |
-| CPU 中转 (GPU 0→CPU→GPU 1)      | 13.0 GB/s    | —      | DMA 两次串行 (Gen4 ×16)             |
-| P2P 未启用却调用 cudaMemcpyPeer | ~13 GB/s     | —      | 可能回退 host staging；不要假设会报错 |
+| 路径                            | 实测带宽     | 加速比 | 说明                                                             |
+| ------------------------------- | ------------ | ------ | ---------------------------------------------------------------- |
+| NVLink P2P (GPU 0→1)            | **269 GB/s** | 20.7×  | A100 NVLink 3.0, 12 条 link                                      |
+| CPU 中转 (GPU 0→CPU→GPU 1)      | 13.0 GB/s    | —      | DMA 两次串行 (Gen4 ×16)                                          |
+| P2P 未启用却调用 cudaMemcpyPeer | ~13 GB/s     | —      | 可能回退 host staging；不要假设会报错（推断值，未在 bench 复现） |
 
 > **验证**：`nvidia-smi topo -m` 确认连接类型。A100-SXM4 的 NVLink 对等带宽约 300 GB/s 单向（12 条 NVLink 3.0 link），实测 269 GB/s 达到了 ~90% 的理论值。H100 升级到 NVLink 4.0（18 条 link），理论 ~450 GB/s 单向。
 
@@ -216,15 +216,16 @@ consume_kernel<<<grid, block, 0, s_consumer>>>(d1, N);
 ### 4.3 实战：多 GPU TP 推理的同步流水线
 
 ```text
-TP=4, 每个 GPU 算 1/4 layer
+TP=4, 每个 GPU 持有每层 1/4 的权重，四卡并行计算同一个 layer
 
-时间线:
-  GPU 0: [Layer N] ──P2P──→ GPU 1: [Layer N] ──P2P──→ GPU 2: [Layer N]
-      │  ← cudaStreamWaitEvent(前级 event)      │
-      └─ [Layer N+1] 等前级 event 后开始          └─ [Layer N+1]
+时间线（一个 layer 的周期）:
+  GPU 0: [Layer N 分片计算] → partial 0 ──┐
+  GPU 1: [Layer N 分片计算] → partial 1 ──┼─→ all_reduce（求和后分发）→ 各卡得到完整结果 → [Layer N+1 分片计算]
+  GPU 2: [Layer N 分片计算] → partial 2 ──┤        ↑ 各卡等待彼此的 partial 就绪（P2P + cudaStreamWaitEvent）
+  GPU 3: [Layer N 分片计算] → partial 3 ──┘
 ```
 
-TP 推理中每个 GPU 需要 all_reduce——等价于每个 GPU 将自己的 1/4 结果广播给其他 3 个 GPU。用 P2P + event 可以手写一个 ring-based all_reduce，但 NCCL 已经做了这件事，而且做得更好，下一节展开。
+TP 推理中每个 GPU 需要 `all_reduce`——等价于每个 GPU 将自己的 1/4 结果广播给其他 3 个 GPU。用 P2P + event 可以手写一个 ring-based `all_reduce`，但 NCCL 已经做了这件事，而且做得更好，下一节展开。
 
 ---
 
@@ -232,9 +233,9 @@ TP 推理中每个 GPU 需要 all_reduce——等价于每个 GPU 将自己的 1
 
 ### 5.1 为什么需要 NCCL
 
-假设 TP=4，GPU 0-3 各持有一个 partial result，需要 all_reduce（求和并分发到所有 GPU）：
+假设 TP=4，GPU 0-3 各持有一个 partial result，需要 `all_reduce`（求和并分发到所有 GPU）：
 
-**手写 P2P 方案（ring all_reduce）**：
+**手写 P2P 方案（ring `all_reduce`）**：
 
 ```text
 Step 1: GPU 0→1, GPU 1→2, GPU 2→3, GPU 3→0  (每个发送 1/4 数据)
@@ -252,10 +253,10 @@ ncclAllReduce(sendbuff, recvbuff, count, ncclFloat, ncclSum, comm, stream);
 // 自动利用 NVLink 带宽，自动做 reduce+copy 的 kernel compute overlap
 ```
 
-手写的 ring all_reduce 能工作，但 NCCL 做了以下你不太可能手动实现的事情：
+手写的 ring `all_reduce` 能工作，但 NCCL 做了以下你不太可能手动实现的事情：
 
 - **根据拓扑选算法**：NVSwitch 全互联 → 直接 NVSwitch reduce；环形拓扑 → ring；树形拓扑 → tree
-- **传输与计算重叠**：reduce_scatter 阶段一边传一边加，不是先传完再加
+- **传输与计算重叠**：`reduce_scatter` 阶段传输与累加同时进行，不必等数据全部到齐
 - **GPU Direct RDMA**：跨节点走 InfiniBand，不经 CPU
 
 ### 5.2 NCCL 初始化：`ncclCommInitRank` + UniqueId
@@ -282,7 +283,7 @@ ncclCommInitRank(&comm, world_size, id, rank);
 - **单进程多线程**：`main()` 中 spawn N 个线程（如 8 个），每个线程 `cudaSetDevice(i)` + `ncclCommInitRank`。常见于自研 benchmark 与嵌入式推理框架。
 - **多进程**：`mpirun -np 8` 或 `torchrun --nproc_per_node=8`，每个 rank 一个进程、独占一个 GPU。`ncclUniqueId` 通过 MPI 广播、TCP 或共享文件协调。
 
-单机多卡的单进程多线程模式不需要 MPI——`ncclUniqueId` 可以通过 rank 0 生成后，以 shared memory / condition_variable 的方式交给其他线程。这也是本文配套 benchmark 采用的方式。
+单机多卡的单进程多线程模式不需要 MPI——`ncclUniqueId` 可以通过 rank 0 生成后，以 shared memory / `condition_variable` 的方式交给其他线程。这也是本文配套 benchmark 采用的方式。
 
 #### 5.2.2 NCCL 版本兼容性
 
@@ -298,7 +299,7 @@ printf("NCCL version: %d\n", version);
 | 操作                    | 语义                                            | Tensor Parallel 用途           |
 | ----------------------- | ----------------------------------------------- | ------------------------------ |
 | `ncclAllReduce`         | 所有 GPU 的元素求和/最大值，结果分发到所有 GPU  | TP 后的 gradient 同步          |
-| `ncclReduceScatter`     | 求和，但结果分散存储（GPU i 只拿到 1/N 的数据） | 优化的 all_reduce 第一步       |
+| `ncclReduceScatter`     | 求和，但结果分散存储（GPU i 只拿到 1/N 的数据） | 优化的 `all_reduce` 第一步     |
 | `ncclAllGather`         | 每个 GPU 的局部数据拼接，结果分发到所有 GPU     | TP 推理的 activation 分发      |
 | `ncclBroadcast`         | GPU 0 的数据复制到所有 GPU                      | 模型权重广播                   |
 | `ncclReduce`            | 求和到 root GPU                                 | 仅 rank 0 需要的 reduction     |

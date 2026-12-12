@@ -2,7 +2,7 @@
 
 > 基于 A100-SXM4-80GB (CC 8.0, Gen3 Tensor Core) 实测。运行官方 `cudaTensorCoreGemm` / `bf16TensorCoreGemm` samples，测量 FP16 (52.5 TFLOPS) 与 BF16 (90.9 TFLOPS) 的真实矩阵乘法性能，并与理论峰值和 HBM 带宽上限形成三角对标。
 >
-> **验证代码**：本文所有实测数据来自配套 Benchmark：[11_tensor_core_gemm_bench.cu](code/11_tensor_core_gemm_bench.cu)（WMMA API, FP32 accumulator）。
+> **验证代码**：WMMA 教学数据来自配套 Benchmark：[11_tensor_core_gemm_bench.cu](code/11_tensor_core_gemm_bench.cu)（WMMA API，accumulator 为 half 类型）；52.5/90.9 TFLOPS 来自官方 samples 实测。
 
 ---
 
@@ -20,7 +20,7 @@ Tensor Core 的性能受三个硬件上限约束：
           ▼                   ▼                   ▼
    ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
    │  HBM 带宽     │   │ Shared Mem   │   │ 寄存器文件    │
-   │  2039 GB/s   │   │ 带宽 ~12 TB/s │   │  65536/SM    │
+   │  2039 GB/s   │   │ 带宽 ~19 TB/s │   │  65536/SM    │
    └──────────────┘   └──────────────┘   └──────────────┘
 ```
 
@@ -45,7 +45,7 @@ A100 (GA100, CC 8.0) 的 Tensor Core 规格（A100 白皮书口径，dense = 无
 | INT8 | 624 TOPS         | —                 | 1248       | 512          |
 | INT4 | 1248 TOPS        | —                 | 2496       | 1024         |
 
-> FP64 一行是 Tensor Core 口径；CUDA core 的 FP64 是 9.7 TFLOPS。WMMA API 的 accumulator 是 float，对应 FP32 累加列的 156 TFLOPS 基准。
+> FP64 一行是 Tensor Core 口径；CUDA core 的 FP64 是 9.7 TFLOPS。WMMA 的 accumulator 类型是模板参数（half/float 均合法），配套 bench 用 half；下文百分比以 FP32 峰值 156 TFLOPS 为对照锚点。
 
 **公式**：
 
@@ -57,7 +57,7 @@ FP32 累加 / TF32:    108 × 4 × 128 × 1.41 × 2 / 1000 ≈ 156 TFLOPS
 INT8:                108 × 4 × 512 × 1.41 × 2 / 1000 ≈ 624 TOPS
 ```
 
-> 对比 RTX 5090 (GDDR7, 无 NVLink)：算力更高（~105 TFLOPS，FP32 累加口径），但多卡时完全依赖 PCIe。
+> 对比 RTX 5090 (GDDR7, 无 NVLink)：其 Tensor Core 峰值密度更高，但在本文 A100 实测的绝对算力口径下 156 TFLOPS 仍为最高，且 RTX 5090 多卡时完全依赖 PCIe。
 
 ---
 
@@ -114,10 +114,10 @@ TFLOPS: 90.86
 | FP16                  | 4096³    | **52.5**       | 33.7%                         | 矩阵偏小，SM 未充分利用                          |
 | BF16                  | 8192³    | **90.9**       | 58.3%                         | 接近实际可用上限（~60% 峰值是良好结果）          |
 | — (FP32 cuBLAS 参考)  | —        | ~15-19 (非 TC) | —                             | 无 Tensor Core 的 FP32 累积路径                  |
-| **WMMA API (教学版)** | 4096³    | **18.8**       | 12.0%                         | 配套 Benchmark——仅 WMMA 最简调用，未做 tile 调优 |
+| **WMMA API (教学版)** | 4096³    | **18.8**       | 12.0%                         | 配套 Benchmark——仅 WMMA 最简调用（accumulator 为 half），未做 tile 调优 |
 | **WMMA API (教学版)** | 8192³    | **17.2**       | 11.0%                         | 同上                                             |
 
-> WMMA API 的简化调用只能达到 ~12% 峰值：API 本身解决的是 Tensor Core 的可用性，性能要靠后面的工程。cuBLAS 这类生产级库通过 shared memory swizzle、double buffering、async copy、寄存器复用等手段达到 ~58% 峰值（其 MMA 级调优不公开）。WMMA 适合教学与快速原型，性能上距生产实现还有数倍差距。
+> WMMA API 的简化调用只能达到 ~12% 峰值：API 本身解决的是 Tensor Core 的可用性，性能要靠后面的工程。bf16 sample 这类 cp.async 流水线实现达到 ~58% 峰值。WMMA 适合教学与快速原型，性能上距生产实现还有数倍差距。
 
 **为什么 8192³ 比 4096³ 利用率高？**
 
@@ -159,11 +159,9 @@ for (int k = 0; k < K; k += 16) {
 nvcuda::wmma::store_matrix_sync(C_tile, acc_frag, ldc, nvcuda::wmma::mem_row_major);
 ```
 
-**WMMA (Warp Matrix Multiply-Accumulate)** 是 CUDA 提供的 Tensor Core 高级 API——无需手写 MMA PTX 指令。`nvcuda::wmma::mma_sync` 一行代码即完成一次 16×16×16 的矩阵乘累加（4096 次 FMA；作为对照，A100 全部 SM 每周期合计执行 1024 次 FP16 FMA）。
+**WMMA (Warp Matrix Multiply-Accumulate)** 是 CUDA 提供的 Tensor Core 高级 API——无需手写 MMA PTX 指令。`nvcuda::wmma::mma_sync` 一行代码即完成一次 16×16×16 的矩阵乘累加（4096 次 FMA；作为对照，A100 每个 SM 每周期执行 1024 次 FP16 FMA，108 个 SM 合计 110592 次）。
 
 ![一次 mma_sync](assets/tensorcore-01-tile.png)
-
-_图 1：一次 mma_sync 的 16×16×16 矩阵乘累加，以及 A100 的 Tensor Core 算力口径。_
 
 > 追求极致性能时，BF16 sample 使用的 `cp.async` + 手动 Shared Memory 管理提供更好的流水线效果，这是它达到 90.9 TFLOPS 的原因之一。
 
@@ -199,7 +197,7 @@ _图 1：一次 mma_sync 的 16×16×16 矩阵乘累加，以及 A100 的 Tensor
 
 ## 6. 相关文档
 
-- [`03_hbm_bandwidth_test.md`](../04_profiling/03_hbm_bandwidth_test.md)：片内带宽 —— Tensor Core 算力与之形成"算力 vs 带宽"对标
+- [`03_hbm_bandwidth_test.md`](../04_profiling/03_hbm_bandwidth_test.md)：片内带宽 —— Tensor Core 算力与之形成「算力 vs 带宽」对标
 - [`08_p2p_bandwidth.md`](../04_profiling/08_p2p_bandwidth.md)：片间 P2P 带宽 —— GEMM 用于 TP 时依赖 P2P 交换中间结果
 - [`07_a100_architecture.md`](../../01_hardware_architecture/nvidia/understand_gpu_architecture/07_a100_architecture.md)：A100 SM 和 Tensor Core 的硬件设计
 

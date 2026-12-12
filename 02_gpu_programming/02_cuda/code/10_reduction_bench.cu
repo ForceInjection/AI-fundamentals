@@ -1,5 +1,5 @@
 /**
- * Reduction Benchmark — 从朴素实现到 Warp Shuffle (8 个 kernel 变体)
+ * Reduction Benchmark — 从朴素实现到 Warp Shuffle (7 个 kernel 变体，K0-K6)
  *
  * 配套文章: 10_reduction.md
  *

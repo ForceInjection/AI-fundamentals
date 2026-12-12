@@ -47,7 +47,7 @@ cudaMallocHost(&h_buf, size);  // NUMA 亲和性取决于线程位置
 
 ### 2.2 `cudaHostAlloc` 的常用 flag
 
-注意：`cudaHostAlloc` 本身**不提供 NUMA 指定能力**——它的 flag 解决的是另外两件事：
+注意：`cudaHostAlloc` 本身**不提供 NUMA 指定能力**。它的 flag 解决的是另外两件事：
 
 ```c
 // Portable——所有 CUDA context 都视其为 pinned memory（多 GPU 场景）
@@ -144,7 +144,7 @@ cudaMemPrefetchAsync(data, size, 0, stream);
 cudaMemPrefetchAsync(data, size, cudaCpuDeviceId, stream);
 ```
 
-> CUDA 13.x 起 `cudaMemAdvise` / `cudaMemPrefetchAsync` 新增了 `cudaMemLocation` 形式的签名，可以显式指定 host NUMA 节点（`cudaMemLocationTypeHostNuma`）——NUMA 粒度的精细控制正是本文主题，旧的 int device 签名仍然可用。
+> CUDA 12.8 起 `cudaMemAdvise` / `cudaMemPrefetchAsync` 新增了 `cudaMemLocation` 形式的签名，可以显式指定 host NUMA 节点（`cudaMemLocationTypeHostNuma`）——NUMA 粒度的精细控制正是本文主题，旧的 int device 签名仍然可用。
 
 ### 4.3 完整示例
 
