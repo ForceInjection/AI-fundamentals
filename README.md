@@ -146,6 +146,7 @@
 - [GPU 访问 SSD 的四种方式：CPU staging、GPUDirect Storage、BaM 与 MFlashKV](./02_gpu_programming/02_cuda/22_gpu_storage_access.md)：以谁发起读、数据经过谁、谁决定读什么三问对照四条路径，给出选型建议与适用边界
 - [Multi-GPU CUDA 编程：从 P2P 到 NCCL](./02_gpu_programming/02_cuda/15_multi_gpu_programming.md)：Peer Access、P2P 带宽、跨 GPU 同步与 NCCL 集合通信
 - [手搓 Attention：从三行循环到看懂 FlashAttention](./02_gpu_programming/02_cuda/21_write_attention_from_scratch.md)：小白入门向，四版递进实跑验证，含 6 张手绘图
+- [手搓 FlashAttention Forward：从 numpy 到 CUDA 的实测差距](./02_gpu_programming/02_cuda/23_flash_attention_forward_cuda.md)：把 online softmax 翻译成四个 CUDA kernel 版本，H100 实测 0.36→5.54 TFLOPS，与生产实现 20 倍差距的三层拆解
 
 **Tile-Based 编程**：
 

@@ -1,6 +1,6 @@
 # CUDA 编程 (CUDA Programming)
 
-这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。22 篇文章外加 13 个可运行 benchmark，大部分配有 A100 实测验证。
+这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。23 篇文章外加 13 个可运行 benchmark，大部分配有 A100 实测验证。
 
 ## 1. [GPU 编程导论](01_gpu_programming_introduction.md)
 
@@ -147,6 +147,12 @@ _GPU Architecture and Programming — An Introduction_：
 - 实测：SSD→GPU 四条路径与 cuFile compat 回落（pinned 18.0 / O_DIRECT 两跳 4.80 / compat 回落 1.78–2.20 GB/s，单卡单盘 Hopper + NVMe，未装 `nvidia-fs.ko`）；GDS 直通、BaM、MFlashKV 未实测。
 - 选型建议与适用边界：性能数字区分实测口径与厂商口径（MFlashKV 论文测试床未复现），BaM 为研究原型。
 - 含 5 张手绘图（四路径总览图 + 每方案一张），前置篇为第 19 篇，MFlashKV 细节互链 `09_inference_system/minimax_m4/` 系列。
+
+## 23. [手搓 FlashAttention Forward：从 numpy 到 CUDA 的实测差距](23_flash_attention_forward_cuda.md)
+
+- 手搓系列的 CUDA 收口：把 21 篇的 online softmax 翻译成四个 CUDA kernel 版本（S 落显存三 kernel / 两遍法 / online softmax / +cp.async 双缓冲），H100 实测 0.36→5.54 TFLOPS。
+- v3 反而慢于 v2 的 occupancy 教训：128KB 双缓冲把每 SM 压到 1 block；与 fp16 flash 生产实现的 20 倍差距拆成访存布局、Tensor Core、精度三层。
+- 逐 kernel sum 验证 + CPU double 参考，配套 [23_flash_attention_forward.cu](code/23_flash_attention_forward.cu) 可复现全部数字；算法前身见第 21 篇与[手搓系列导航](../../hand_roll_series.md)。
 
 ## 参考资料
 

@@ -11,8 +11,9 @@
 | 3   | [手搓 Attention：从三行循环到看懂 FlashAttention](02_gpu_programming/02_cuda/21_write_attention_from_scratch.md)                    | 注意力及其 IO-aware 改写    | 四版递进实跑，从 3 行朴素版到分块 online softmax                |
 | 4   | [手搓 KV Cache：从静态预留到 PagedAttention 的页表](09_inference_system/kv_cache/01_concepts/01_basic/03_hand_roll_kv_cache.md)     | KV 显存管理与分页           | 模拟器实测三种策略：碎片、入住失败与 5 倍容量的数字来源         |
 | 5   | [手搓 MLA：从 MHA 到 weight absorption](09_inference_system/kv_cache/01_concepts/01_basic/07_hand_roll_mla.md)                      | KV 的 latent 压缩与吸收变换 | 真实权重上吸收等价性 fp32 逐位成立；KV 压到同形状 MHA 的约 1/57 |
+| 6   | [手搓 FlashAttention Forward：从 numpy 到 CUDA 的实测差距](02_gpu_programming/02_cuda/23_flash_attention_forward_cuda.md)           | 手搓系列的 CUDA 收口：FP32 CUDA kernel 版 5.5 TFLOPS | 四版递进实跑 H100；与 fp16 flash 生产实现差距 20 倍的三层拆解 |
 
-前四篇搭出「一个 Transformer 怎么算、怎么存」，第五篇开始动缓存的形状。各篇散落在对应主题区（06 / 02 / 09），本页是唯一入口。
+前四篇搭出「一个 Transformer 怎么算、怎么存」，第五篇开始动缓存的形状，第六篇把 attention 翻译成 CUDA kernel。各篇散落在对应主题区（06 / 02 / 09），本页是唯一入口。
 
 ## 系列风格约定
 

@@ -467,13 +467,13 @@ int sum_i = __reduce_add_sync(0xffffffff, my_int);
 | 指令                           | 操作     | 支持类型                                              |
 | ------------------------------ | -------- | ----------------------------------------------------- |
 | `__reduce_add_sync(mask, val)` | 求和     | `int` / `unsigned`                                    |
-| `__reduce_min_sync(mask, val)` | 最小值   | `int` / `unsigned`（PTX `.f32` 形式需 sm_90a+，见下） |
+| `__reduce_min_sync(mask, val)` | 最小值   | `int` / `unsigned`（PTX `.f32` 形式需 `sm_90a`+，见下） |
 | `__reduce_max_sync(mask, val)` | 最大值   | 同 min                                                |
 | `__reduce_and_sync(mask, val)` | 按位与   | `unsigned`                                            |
 | `__reduce_or_sync(mask, val)`  | 按位或   | `unsigned`                                            |
 | `__reduce_xor_sync(mask, val)` | 按位异或 | `unsigned`                                            |
 
-PTX `redux.sync.add` 只有 `.u32/.s32` 类型（`.f32` 仅用于 `.min/.max`，且是 sm_90a+ 引入的形式——A100 上没有 `.f32` 的 redux），所以求 float 的和没有硬件指令，只能手写 shuffle 循环。
+PTX `redux.sync.add` 只有 `.u32/.s32` 类型（`.f32` 仅用于 `.min/.max`，且是 `sm_90a`+ 引入的形式——A100 上没有 `.f32` 的 redux），所以求 float 的和没有硬件指令，只能手写 shuffle 循环。
 
 ### 7.2 性能差异
 
@@ -488,7 +488,7 @@ Warp Reduce 32 ints (A100)（按指令条数口径）：
 
 ### 7.3 局限
 
-1. **仅整型**：float 求和无硬件指令（min/max 可走 PTX `.f32` 形式，该形式 sm_90a+ 才有，A100 无）
+1. **仅整型**：float 求和无硬件指令（min/max 可走 PTX `.f32` 形式，该形式 `sm_90a`+ 才有，A100 无）
 2. **仅固定操作**：不能做自定义 combiner（如 `fmaxf(fabs(x), fabs(y))`）
 3. **仅 CC ≥ 8.0**：V100 (CC 7.0) 不可用
 4. **按全 warp 使用**：PTX 语义按 membermask 定义，子集 mask 理论可行，但官方示例与常见实现都以全 warp 为前提，依赖子集行为前先实测
