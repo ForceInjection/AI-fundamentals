@@ -1,5 +1,9 @@
 # AI Fundamentals
 
+<p align="center">
+  <img src="img/AI原力注入-logo.png" alt="AI 原力注入：Force Injection · For AI Infra" width="240">
+</p>
+
 本仓库是一个全面的人工智能基础设施（AI Infrastructure）学习资源集合，涵盖从硬件基础到高级应用的完整技术栈。内容包括 GPU 架构与编程、CUDA 开发、大语言模型、AI 系统设计、性能优化、企业级部署等核心领域，旨在为 AI 工程师、研究人员和技术爱好者提供系统性的学习路径和实践指导。
 
 > - **适用人群**：AI 工程师、系统架构师、GPU 编程开发者、大模型应用开发者、技术研究人员。
