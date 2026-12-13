@@ -109,7 +109,7 @@ _GPU Architecture and Programming — An Introduction_：
 
 ## 17. [CUDA 性能调优方法论——从 Roofline Model 到 ncu 诊断](17_roofline_optimization.md)
 
-- 系列收官文章，建立分级诊断框架：Roofline Model（天花板分析）→ ncu 三指标（瓶颈定位）→ 6 级逐级优化 Checklist。
+- 系列收官文章，建立分级诊断框架：Roofline Model（天花板分析）→ ncu 三指标（瓶颈定位）→ 6 级逐级优化 Checklist。含 5 张手绘图（两层天花板图 / Roofline 模型图 / 诊断决策树 / 6 级递进图 / GEMM 调优案例）。
 - 案例：朴素 GEMM 从 Level 0 → Level 6 的完整调优过程（规划加速比 ~80×）。
 - 包含优化边界分析（边际收益递减、"够好了"的判断标准）。
 
