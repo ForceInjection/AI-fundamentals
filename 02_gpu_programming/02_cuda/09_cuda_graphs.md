@@ -1,6 +1,6 @@
 # CUDA Graphs 编程
 
-> 基于 A100-SXM4-80GB + CUDA 13.1 实测。CUDA Graph 将多次 kernel launch 和 memcpy 合并为一次 graph launch，消除每个单独操作的 CPU 提交开销。本文覆盖从原理、两种创建方式到 A100 实测性能的完整流程。
+> 基于 A100 + CUDA 13.1 实测。CUDA Graph 将多次 kernel launch 和 memcpy 合并为一次 graph launch，消除每个单独操作的 CPU 提交开销。本文覆盖从原理、两种创建方式到 A100 实测性能的完整流程。
 >
 > **验证代码**：本文所有实测数据来自配套 Demo：[09_cuda_graphs_demo.cu](code/09_cuda_graphs_demo.cu)。
 

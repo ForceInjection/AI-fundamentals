@@ -1,6 +1,6 @@
 # CUDA Streams 并发实战
 
-> 基于 RTX 5090 (2 个 async copy engine) 和 A100-SXM4-80GB (3 个 async copy engine) 双平台实测。本文演示 CUDA Streams 如何实现 H2D + Kernel + D2H 重叠执行，并测量实际加速比。
+> 基于 RTX 5090 (2 个 async copy engine) 和 A100 (3 个 async copy engine) 双平台实测。本文演示 CUDA Streams 如何实现 H2D + Kernel + D2H 重叠执行，并测量实际加速比。
 >
 > **验证代码**：本文部分实测数据来自配套 Benchmark：[07_streams_concurrency_bench.cu](code/07_streams_concurrency_bench.cu)。
 
@@ -16,7 +16,7 @@
 
 ### 1.2 硬件并发能力
 
-RTX 5090 有 2 个 async copy engine，理论最多可实现 2 路并发数据传输；A100-SXM4-80GB 有 3 个，理论 3 路并发。加上 compute engine，多操作可同时进行。但实际并发度都受限于：
+RTX 5090 有 2 个 async copy engine，理论最多可实现 2 路并发数据传输；A100 有 3 个，理论 3 路并发。加上 compute engine，多操作可同时进行。但实际并发度都受限于：
 
 - PCIe 带宽共享：多个 copy engine 共享同一 PCIe 链路（RTX 5090: Gen 5 ×16 ~63 GB/s；A100: Gen 4 ×16 ~32 GB/s 理论值）。如果多个 engine 同时做 H2D，带宽被均分。
 - 双向同时传输的实测吞吐低于两倍单向值：PCIe 是全双工链路，H2D/D2H 方向各自独立，但 nvbandwidth 实测同时双向时单方向从 56.3 掉到 50.3 GB/s（链路仲裁与编码开销）。
@@ -148,7 +148,7 @@ Speedup:     2.36x
 
 ## 4. A100 实测结果（官方 cuda-samples）
 
-以下使用 NVIDIA 官方 cuda-samples 13.1 中的 `simpleStreams`、`simpleHyperQ`、`simpleMultiCopy` 在 A100-SXM4-80GB (CC 8.0, 3 copy engines) 上验证。
+以下使用 NVIDIA 官方 cuda-samples 13.1 中的 `simpleStreams`、`simpleHyperQ`、`simpleMultiCopy` 在 A100 (CC 8.0, 3 copy engines) 上验证。
 
 ### 4.1 simpleStreams — 基础流并发
 
@@ -167,7 +167,7 @@ Speedup       = <X/Y>x
 A100 支持 HyperQ——32 个独立的硬件工作队列，允许多个 stream 真正并行执行：
 
 ```text
-[simpleHyperQ] - GPU: NVIDIA A100-SXM4-80GB
+[simpleHyperQ] - GPU: A100
 Expected serial:    0.330s - 0.640s
 Expected concurrent: ~0.020s
 Measured:           0.027s
@@ -188,7 +188,7 @@ simpleMultiCopy 用两个 stream + 两个 copy engine 对比串行与重叠执�
 | 平台                                 | 串行耗时  | 并发耗时 | 加速比    |
 | ------------------------------------ | --------- | -------- | --------- |
 | RTX 5090 (Gen5 ×16, 2 copy engines)  | 63.81 ms  | 27.01 ms | **2.36x** |
-| A100-SXM4 (Gen4 ×16, 3 copy engines) | 120.20 ms | 68.85 ms | **1.75x** |
+| A100 (Gen4 ×16, 3 copy engines) | 120.20 ms | 68.85 ms | **1.75x** |
 
 A100 的绝对耗时更大（PCIe Gen4 带宽 ~32 GB/s vs RTX 5090 Gen5 ~63 GB/s），但仍有 1.75x 的显著重叠。3 个 copy engine 的优势被较低的 PCIe 带宽抵消了一部分——多 engine 的优势在 **kernel/传输比较大** 时才充分体现。
 

@@ -1,6 +1,6 @@
 # 单 Kernel 跨 Block 归约：cooperative launch、grid sync 与原子操作
 
-> 基于 NVIDIA A100-SXM4-80GB（CC 8.0，108 SM）+ CUDA 12.8 实测，2026-12-12。fp32、元素全 1（sum 应为 N = 1048576）。本文所有数字来自配套程序 [24_cooperative_reduction.cu](code/24_cooperative_reduction.cu) 的验证运行；开发过程中曾发现覆盖面 bug（K0-K2 块数不足、cooperative 缺 grid-stride）与验证范围 bug（仅验证部分 kernel），修复后三条路线的 sum 验证均通过。
+> 基于 A100（CC 8.0，108 SM）+ CUDA 12.8 实测，2026-12-12。fp32、元素全 1（sum 应为 N = 1048576）。本文所有数字来自配套程序 [24_cooperative_reduction.cu](code/24_cooperative_reduction.cu) 的验证运行；开发过程中曾发现覆盖面 bug（K0-K2 块数不足、cooperative 缺 grid-stride）与验证范围 bug（仅验证部分 kernel），修复后三条路线的 sum 验证均通过。
 
 [Reduction 篇](10_reduction.md)的 K0-K6 都停在 block 内归约，跨 block 汇总交给第二个 kernel（或 CPU）完成。这篇补上留白：**单个 kernel 内完成跨 block 归约**的三条路线——cooperative launch + grid sync、原子操作 single-pass、以及作为基线的两阶段方案。三条路线都在 A100 上实机验证了正确性并计时。
 

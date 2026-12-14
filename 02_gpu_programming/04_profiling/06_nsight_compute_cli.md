@@ -1,6 +1,6 @@
 # Nsight Compute CLI (`ncu`) 实战
 
-> 基于 A100-SXM4-80GB + CUDA 13.1 实测。`ncu` 是 NVIDIA 官方 CUDA kernel 级性能分析器，本文覆盖从安装、基础用法到逐 section 解读的完整流程。
+> 基于 A100 + CUDA 13.1 实测。`ncu` 是 NVIDIA 官方 CUDA kernel 级性能分析器，本文覆盖从安装、基础用法到逐 section 解读的完整流程。
 
 ---
 

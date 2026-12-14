@@ -8,7 +8,7 @@ GPU 间数据传输不是 API 调用的问题——是**三条物理路径 × �
 
 - **可交互概念图**：本文配有可交互的概念图，覆盖 3 个图层（物理拓扑 / 测试场景 / 实测结果），建议在阅读对应章节时打开对照查看：[gpu-transfer-methods-visual.html](gpu-transfer-methods-visual.html)。
 - **验证代码**：[09_gpu_transfer_methods.cu](code/09_gpu_transfer_methods.cu) — 四种方法一次测完。`CUDA_VISIBLE_DEVICES=0,1` 选择 NVLink 直连的 GPU 对即可。
-- **测试环境**：A100-SXM4-80GB (NVLink NV12, GPU 0↔1)，CUDA 12.8，2026-06 实测。
+- **测试环境**：A100 (NVLink NV12, GPU 0↔1)，CUDA 12.8，2026-06 实测。
 - **测试场景**：往返（A→B 再 B→A，串行交替，非全双工同时收发）。每次迭代传输 128 MB/方向，10 次迭代（3 次 warmup）。报告值为**每方向等效速率**（往返总数据量 / 往返总时间；单方向用时 ≈ 总时间的一半）。
 - **对比规格**：NVLink 3.0 单向理论值 = 300 GB/s（12 条 link × 25 GB/s/link/方向）。NVIDIA `simpleP2P` 单向持续传输实测 = 239 GB/s。
 

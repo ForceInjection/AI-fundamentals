@@ -20,7 +20,7 @@ svg{display:block;width:100%;height:auto}
 </head>
 <body>
 <h1>GPU 间数据传输方法 — 交互式可视化</h1>
-<div class="sub">配套文章: 09_gpu_transfer_methods.md &nbsp;|&nbsp; A100-SXM4-80GB, NVLink NV12, CUDA 12.8 实测</div>
+<div class="sub">配套文章: 09_gpu_transfer_methods.md &nbsp;|&nbsp; A100, NVLink NV12, CUDA 12.8 实测</div>
 <div class="tabs">
   <button class="tab active" id="t0" onclick="S(0)">图 1: 物理拓扑</button>
   <button class="tab" id="t1" onclick="S(1)">图 2: 测试结果</button>
@@ -53,12 +53,12 @@ function L1(){
   // GPU 0
   g.appendChild(R(30,70,160,400,'#161b22','#58a6ff',2,8));
   g.appendChild(T(110,255,'GPU 0','gt'));
-  g.appendChild(T(110,277,'A100-SXM4','gd'));
+  g.appendChild(T(110,277,'A100','gd'));
   g.appendChild(T(110,293,'HBM2e 80GB','gd'));
   // GPU 1
   g.appendChild(R(810,70,160,400,'#161b22','#58a6ff',2,8));
   g.appendChild(T(890,255,'GPU 1','gt'));
-  g.appendChild(T(890,277,'A100-SXM4','gd'));
+  g.appendChild(T(890,277,'A100','gd'));
   g.appendChild(T(890,293,'HBM2e 80GB','gd'));
 
   // Path A: NVLink (green, solid)

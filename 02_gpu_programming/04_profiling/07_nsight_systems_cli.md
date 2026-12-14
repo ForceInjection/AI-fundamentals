@@ -1,6 +1,6 @@
 # Nsight Systems CLI (`nsys`) 快速入门
 
-> 基于 A100-SXM4-80GB + CUDA 13.1 实测。`nsys` 是 NVIDIA 系统级性能分析器，从时间线视角展示 CPU-GPU 交互、kernel 执行时长和 stream 并发效果。它与 `ncu`（kernel 内部）和 `nvbandwidth`（裸带宽）形成三件套工作流。
+> 基于 A100 + CUDA 13.1 实测。`nsys` 是 NVIDIA 系统级性能分析器，从时间线视角展示 CPU-GPU 交互、kernel 执行时长和 stream 并发效果。它与 `ncu`（kernel 内部）和 `nvbandwidth`（裸带宽）形成三件套工作流。
 
 ---
 

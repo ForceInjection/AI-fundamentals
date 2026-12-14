@@ -157,7 +157,7 @@ cudaMemcpy(h_buf, d0, size, cudaMemcpyDeviceToHost);
 cudaMemcpy(d1, h_buf, size, cudaMemcpyHostToDevice);
 ```
 
-完整可编译版本见配套 benchmark。在 8×A100-SXM4 服务器上的实测（64 MB × 200 次传输）：
+完整可编译版本见配套 benchmark。在 8×A100 服务器上的实测（64 MB × 200 次传输）：
 
 | 路径                            | 实测带宽     | 加速比 | 说明                                                             |
 | ------------------------------- | ------------ | ------ | ---------------------------------------------------------------- |
@@ -165,7 +165,7 @@ cudaMemcpy(d1, h_buf, size, cudaMemcpyHostToDevice);
 | CPU 中转 (GPU 0→CPU→GPU 1)      | 13.0 GB/s    | —      | DMA 两次串行 (Gen4 ×16)                                          |
 | P2P 未启用却调用 cudaMemcpyPeer | ~13 GB/s     | —      | 可能回退 host staging；不要假设会报错（推断值，未在 bench 复现） |
 
-> **验证**：`nvidia-smi topo -m` 确认连接类型。A100-SXM4 的 NVLink 对等带宽约 300 GB/s 单向（12 条 NVLink 3.0 link），实测 269 GB/s 达到了 ~90% 的理论值。H100 升级到 NVLink 4.0（18 条 link），理论 ~450 GB/s 单向。
+> **验证**：`nvidia-smi topo -m` 确认连接类型。A100 的 NVLink 对等带宽约 300 GB/s 单向（12 条 NVLink 3.0 link），实测 269 GB/s 达到了 ~90% 的理论值。H100 升级到 NVLink 4.0（18 条 link），理论 ~450 GB/s 单向。
 
 ### 3.4 Unified Memory 在多 GPU 下的陷阱
 
@@ -391,7 +391,7 @@ nvidia-smi topo -p2p r
 
 ### 6.2 NVSwitch——A100/H100 的单一全互联 fabric
 
-8×A100-SXM4（HGX/DGX A100）的拓扑是**单一 NVSwitch fabric**：8 张 GPU 全部连到 6 颗 NVSwitch，任意两卡之间都是 NV12（12 条 NVLink 3.0），`nvidia-smi topo -m` 的全矩阵都是 NV12——不存在「两个 domain 各 4 卡」的结构（那是 DGX-1/V100 时代的多 domain 布局）。NVIDIA Fabric Manager 文档对 HGX A100 的定义就是 8 GPU + 6 NVSwitch 的单 baseboard 全互联：
+8×A100（HGX/DGX A100）的拓扑是**单一 NVSwitch fabric**：8 张 GPU 全部连到 6 颗 NVSwitch，任意两卡之间都是 NV12（12 条 NVLink 3.0），`nvidia-smi topo -m` 的全矩阵都是 NV12——不存在「两个 domain 各 4 卡」的结构（那是 DGX-1/V100 时代的多 domain 布局）。NVIDIA Fabric Manager 文档对 HGX A100 的定义就是 8 GPU + 6 NVSwitch 的单 baseboard 全互联：
 
 ```text
 8×A100 + 6×NVSwitch（单一 fabric）

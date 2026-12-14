@@ -1,6 +1,6 @@
 # Tensor Core GEMM 性能实测
 
-> 基于 A100-SXM4-80GB (CC 8.0, Gen3 Tensor Core) 实测。运行官方 `cudaTensorCoreGemm` / `bf16TensorCoreGemm` samples，测量 FP16 (52.5 TFLOPS) 与 BF16 (90.9 TFLOPS) 的真实矩阵乘法性能，并与理论峰值和 HBM 带宽上限形成三角对标。
+> 基于 A100 (CC 8.0, Gen3 Tensor Core) 实测。运行官方 `cudaTensorCoreGemm` / `bf16TensorCoreGemm` samples，测量 FP16 (52.5 TFLOPS) 与 BF16 (90.9 TFLOPS) 的真实矩阵乘法性能，并与理论峰值和 HBM 带宽上限形成三角对标。
 >
 > **验证代码**：WMMA 教学数据来自配套 Benchmark：[11_tensor_core_gemm_bench.cu](code/11_tensor_core_gemm_bench.cu)（WMMA API，accumulator 为 half 类型）；52.5/90.9 TFLOPS 来自官方 samples 实测。
 

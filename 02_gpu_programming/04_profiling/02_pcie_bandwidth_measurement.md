@@ -175,9 +175,9 @@ PCIe Gen 5 x16 理论单向带宽：32.0 GT/s × 16 lanes × 128b/130b 编码 = 
 
 D2H 略快于 H2D (~53.3 vs ~52.5 GB/s)，差异在测量波动范围边缘；两方向均由 GPU 作为 DMA 发起方执行，机制对称。
 
-### 4.4 A100-SXM4-80GB 对比
+### 4.4 A100 对比
 
-A100-SXM4-80GB 使用 **PCIe Gen 4 x16**，与 RTX 5090 的 Gen 5 x16 形成代差：
+A100 使用 **PCIe Gen 4 x16**，与 RTX 5090 的 Gen 5 x16 形成代差：
 
 | 指标           | A100 (Gen 4 x16)        | RTX 5090 (Gen 5 x16)       |
 | -------------- | ----------------------- | -------------------------- |
@@ -189,7 +189,7 @@ A100-SXM4-80GB 使用 **PCIe Gen 4 x16**，与 RTX 5090 的 Gen 5 x16 形成代�
 | `nvidia-smi`   | `pcie.link.gen.max = 4` | `pcie.link.gen.max = 5`    |
 | 空闲链路状态   | Gen 1 (2.5 GT/s)        | Gen 1 (2.5 GT/s)           |
 
-> **注意**：A100-SXM4 的 GPU 间互联通过 NVLink（NV12, 600 GB/s），但 Host↔Device 仍走 PCIe Gen 4。数据加载路径中 PCIe 是瓶颈：显存带宽 2039 GB/s vs PCIe ~28 GB/s，理论差距约 73 倍（RTX 5090 约 34 倍，1792/52.5——GDDR7 带宽更低但 PCIe 更快）。
+> **注意**：A100 的 GPU 间互联通过 NVLink（NV12, 600 GB/s），但 Host↔Device 仍走 PCIe Gen 4。数据加载路径中 PCIe 是瓶颈：显存带宽 2039 GB/s vs PCIe ~28 GB/s，理论差距约 73 倍（RTX 5090 约 34 倍，1792/52.5——GDDR7 带宽更低但 PCIe 更快）。
 
 ---
 

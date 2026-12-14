@@ -1,6 +1,6 @@
 # 手搓 FlashAttention Forward：从 numpy 到 CUDA 的实测差距
 
-> 基于 NVIDIA H100 80GB HBM3 + CUDA 12.8 实测，2026-12-12。fp32 单头（B=H=1）、`head_dim` = 128、非 causal；对照基线为 torch 2.5.1 SDPA（fp32 math 与 fp16 flash 两个后端）。本文所有数字来自配套程序 [23_flash_attention_forward.cu](code/23_flash_attention_forward.cu) 的一次完整运行，未复跑确认波动区间。
+> 基于 H100 + CUDA 12.8 实测，2026-12-12。fp32 单头（B=H=1）、`head_dim` = 128、非 causal；对照基线为 torch 2.5.1 SDPA（fp32 math 与 fp16 flash 两个后端）。本文所有数字来自配套程序 [23_flash_attention_forward.cu](code/23_flash_attention_forward.cu) 的一次完整运行，未复跑确认波动区间。
 
 [手搓 Attention 系列](21_write_attention_from_scratch.md)的上一篇文章停在 numpy：四个版本从「S 矩阵完整落显存」走到「online softmax 单遍」，结尾说显存里永远只有一块 S。那篇的量纲是毫秒和 e 指数；这篇把同一组版本翻译成 CUDA，量纲换成 TFLOPS，然后回答一个问题：**手搓的 attention 距离生产实现有多远，差距具体在哪。**
 

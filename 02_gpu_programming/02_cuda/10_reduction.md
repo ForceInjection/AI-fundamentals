@@ -1,6 +1,6 @@
 # Reduction：从朴素实现到 Warp Shuffle
 
-> 基于 A100-SXM4-80GB (CC 8.0) + CUDA 13.1 实测。Reduction 是 GPU 并行编程的经典教学案例：几行核心逻辑，能依次触发 coalescing、shared memory、divergence、shuffle 等几乎所有优化点。本文沿 NVIDIA 官方 cuda-samples 的 7 个 kernel 变体，展示从 0.048 ms 到 0.022 ms 的逐级优化过程。
+> 基于 A100 (CC 8.0) + CUDA 13.1 实测。Reduction 是 GPU 并行编程的经典教学案例：几行核心逻辑，能依次触发 coalescing、shared memory、divergence、shuffle 等几乎所有优化点。本文沿 NVIDIA 官方 cuda-samples 的 7 个 kernel 变体，展示从 0.048 ms 到 0.022 ms 的逐级优化过程。
 >
 > **验证代码**：主表（int）来自 NVIDIA 官方 reduction sample 的 `--shmoo` 输出；配套 Benchmark [10_reduction_bench.cu](code/10_reduction_bench.cu)（K0-K6 七变体，float 口径，逐 kernel sum 验证）用于机制讲解与交叉复验。
 

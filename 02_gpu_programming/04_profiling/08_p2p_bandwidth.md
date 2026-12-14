@@ -1,6 +1,6 @@
 # GPU P2P 带宽实测：NVLink vs PCIe
 
-> 基于 A100-SXM4-80GB (8 GPU, NVSwitch Gen2) 实测。`simpleP2P` 以 239 GB/s 验证了 NVLink 3.0 的 P2P 带宽；GPU 7（NVLink 故障，走 PCIe SYS 连接）则完全不支持 P2P——以此对比高速互连与常规 PCIe 路径的巨大差异。
+> 基于 A100 (8 GPU, NVSwitch Gen2) 实测。`simpleP2P` 以 239 GB/s 验证了 NVLink 3.0 的 P2P 带宽；GPU 7（NVLink 故障，走 PCIe SYS 连接）则完全不支持 P2P——以此对比高速互连与常规 PCIe 路径的巨大差异。
 
 ---
 
@@ -69,8 +69,8 @@ Checking for multiple GPUs...
 CUDA-capable device count: 2
 
 Checking GPU(s) for support of peer to peer memory access...
-> Peer access from NVIDIA A100-SXM4-80GB (GPU0) -> NVIDIA A100-SXM4-80GB (GPU1) : Yes
-> Peer access from NVIDIA A100-SXM4-80GB (GPU1) -> NVIDIA A100-SXM4-80GB (GPU0) : Yes
+> Peer access from A100 (GPU0) -> A100 (GPU1) : Yes
+> Peer access from A100 (GPU1) -> A100 (GPU0) : Yes
 
 Enabling peer access between GPU0 and GPU1...
 Allocating buffers (64MB on GPU0, GPU1 and CPU Host)...

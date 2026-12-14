@@ -1,6 +1,6 @@
 # GPU 显存带宽测试：片内 vs 片外
 
-> 基于 RTX 5090 (GDDR7) 与 A100-SXM4-80GB (HBM2e) 双平台实测。本文测量 device-to-device 内部带宽并与 PCIe 传输形成完整对比。
+> 基于 RTX 5090 (GDDR7) 与 A100 (HBM2e) 双平台实测。本文测量 device-to-device 内部带宽并与 PCIe 传输形成完整对比。
 >
 > **验证代码**：[03_hbm_bandwidth_bench.cu](code/03_hbm_bandwidth_bench.cu)——两种测试：cudaMemcpy D2D（Copy Engine ~40% 峰值）vs Kernel Read+Write（SM 驱动 ~71% 峰值）。揭示"为什么 cudaMemcpy 跑不满 HBM 带宽"。
 
@@ -11,7 +11,7 @@
 GPU 显存带宽（片内）和 PCIe 带宽（片外）之间的差距是 AI 系统设计的核心矛盾。以两个典型平台为例：
 
 ```text
-A100-SXM4:  HBM2e, 5120-bit, 2039 GB/s  vs  PCIe Gen 4, ~28 GB/s  →  差距 ~73 倍
+A100:  HBM2e, 5120-bit, 2039 GB/s  vs  PCIe Gen 4, ~28 GB/s  →  差距 ~73 倍
 RTX 5090:   GDDR7,  512-bit, 1792 GB/s  vs  PCIe Gen 5, ~53 GB/s  →  差距 ~34 倍
 ```
 
@@ -161,12 +161,12 @@ Size         | D2D (GB/s)     | % of peak
 - **L2 Cache 效应**：64 MB 时数据部分命中 L2 (96 MB)，带宽最高 (1341 GB/s)；256 MB+ 完全 miss，降到 ~750 GB/s。注意 1341（约 74% 峰值）与「CE ~40% 峰值」并不矛盾：40% 上限针对 DRAM 驻留的大块数据（256 MB+ 档的 39.5-43.5% 正好吻合），64 MB 档受 L2 驻留抬升
 - **DRAM 时序开销**：行激活、预充电等开销占理论峰值的 20-30%
 
-### 4.3 A100-SXM4-80GB 实测（官方 transpose sample）
+### 4.3 A100 实测（官方 transpose sample）
 
 使用 NVIDIA 官方 cuda-samples 13.1 中的 `transpose` (6_Performance) 在 A100 上测试，1024×1024 fp32 矩阵 (4 MB)：
 
 ```text
-GPU: NVIDIA A100-SXM4-80GB (CC 8.0, HBM2e 5120-bit, 1593 MHz)
+GPU: A100 (CC 8.0, HBM2e 5120-bit, 1593 MHz)
 
 transpose simple copy       , Throughput = 1188.38 GB/s
 transpose shared memory copy, Throughput = 1130.28 GB/s
