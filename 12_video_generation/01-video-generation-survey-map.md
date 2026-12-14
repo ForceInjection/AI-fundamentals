@@ -1,6 +1,6 @@
-# 视频生成模型地图：两篇综述的整理与导读
+# 两篇综述读懂视频生成：范式演化、流匹配底座与推理成本缺口
 
-> **元信息**：本文整理自两篇综述——底座篇《Survey of Video Diffusion Models: Foundations, Implementations, and Applications》（arXiv:2504.16081 v3，93 页，TMLR 2025-09 发表，Waterloo，下称「VDM 综述」，[arXiv:2504.16081](https://arxiv.org/abs/2504.16081)）与可控篇《Controllable Video Generation: A Survey》（[arXiv:2507.16869](https://arxiv.org/abs/2507.16869)，41 页，HKUST，下称「可控生成综述」）。整理日期 2026-12-09；领域月级迭代，数字与模型格局为快照口径。文中标注（VDM §x.x）/（可控 §x）的为综述章节出处；一手技术报告（Movie Gen、HunyuanVideo、Wan、Open-Sora 等）与推理侧论文作对照补充，单独标注来源。
+> **元信息**：本文整理自两篇综述。底座篇《Survey of Video Diffusion Models: Foundations, Implementations, and Applications》（arXiv:2504.16081 v3，93 页，TMLR 2025-09 发表，Waterloo，下称「VDM 综述」，[arXiv:2504.16081](https://arxiv.org/abs/2504.16081)）。可控篇《Controllable Video Generation: A Survey》（[arXiv:2507.16869](https://arxiv.org/abs/2507.16869)，41 页，HKUST，下称「可控生成综述」）。整理日期 2026-12-09；领域月级迭代，数字与模型格局为快照口径。文中标注（VDM §x.x）/（可控 §x）的为综述章节出处；一手技术报告（Movie Gen、HunyuanVideo、Wan、Open-Sora 等）与推理侧论文作对照补充，单独标注来源。
 
 ## 从图像到视频，多了什么？
 
@@ -12,7 +12,7 @@
 
 视频生成的技术底座在 2024–2025 年快速收敛到了一个共同形态。简单说，模型的工作方式是：先从一堆随机噪声出发，逐步「擦」出一帧帧干净画面（扩散过程）；然后把这条擦除路径拉得尽可能直（流匹配），让步数少、速度快；整个「擦」的过程不直接在原始像素上进行，而是在压缩后的潜空间里完成（3D VAE 编码）。这套组合，即 **DiT 架构 + 流匹配训练 + 时空潜空间**，已经是 Sora 之后几乎所有旗舰模型的共同形态。
 
-本文基于两篇综述整理这条技术路线的全貌。两大出口是应用与可控性，而两篇综述共同覆盖薄的缺口恰好是本仓的视角：视频 DiT 的推理成本。
+本文基于两篇综述整理这条技术路线的全貌。两大出口是应用与可控性，而两篇综述共同覆盖薄的缺口恰好是本目录的主攻方向：视频 DiT 的推理成本。
 
 ## 一、范式演化：为什么扩散赢了
 
@@ -47,7 +47,7 @@ VDM 综述 §2.1 把视频生成范式分四类，演化线索是一条「怎么
 ![本文手绘：VAE 演化线五阶段。从图像 2D VAE 到混合 2D-3D 到全 3D 到因果 3D 再到兼容/效率变体，压缩率决定推理成本的地板](img/vg-vae.png)
 
 1. **复用图像 2D VAE**：直接沿用 Stable Diffusion 的图像压缩器，省训练，但时序压缩靠均匀抽帧、忽略了运动信息，生成帧率低、平滑度差；
-2. **混合 2D-3D**：空间用 2D、时序用 3D，兼顾两边（MagViT、EasyAnimate、Open-Sora、CogVideoX）；
+2. **混合 2D-3D**：空间用 2D、时序用 3D，兼顾两边（MagViT、EasyAnimate、Open-Sora、CogVideoX；综述原文将 CogVideoX 同列于本档与因果档，其论文口径为因果 3D VAE）；
 3. **全 3D VAE**：时空一起压缩，工业旗舰标配（HunyuanVideo、Kling、Mochi 1、SkyReels-V1）；
 4. **因果 3D VAE**：编码当前帧只看当前与历史帧、不看未来帧，长视频输出的时序一致性由此保证（CogVideoX）；
 5. **兼容与效率变体**：CV-VAE 解决独立训练导致的不兼容问题；Movie Gen 用交错 2D-1D 卷积编码器，在显存与质量之间取折中。
@@ -58,7 +58,7 @@ VDM 综述 §2.1 把视频生成范式分四类，演化线索是一条「怎么
 
 ## 四、实现与工程：数据、训练、评测、工业方案
 
-VDM 第 3 章是同类综述里少见的工程章。**数据**（§3.1）：真实数据、合成数据与自动标注三路并行，数据集表覆盖平均时长 2 秒到 5 分钟、分辨率 240p 到 4K、多种许可证类型的谱系。**训练工程**（§3.2）整理了大规模视频训练的工程技巧。**评测**（§3.3）：指标与基准的组合，以及各模型在基准上的横向发现。**工业方案**（§3.4）：闭源与开源工业系统的对照。工程细节建议直接读原章（pp.23–30），本文不展开转述。
+VDM 第 3 章是同类综述里少见的工程章。**数据**（§3.1）：真实数据、合成数据与自动标注三路并行，数据集表覆盖平均时长 2 秒到 5 分钟、分辨率 240p 到 4K、多种许可证类型。**训练工程**（§3.2）整理了大规模视频训练的工程技巧。**评测**（§3.3）：指标与基准的组合，以及各模型在基准上的横向发现。**工业方案**（§3.4）：闭源与开源工业系统的对照。工程细节建议直接读原章（pp.23–30），本文不展开转述。
 
 ## 五、应用与可控性：两大出口
 
@@ -72,7 +72,7 @@ VDM 第 3 章是同类综述里少见的工程章。**数据**（§3.1）：真�
 
 两篇综述对推理侧的处理都薄：VDM 只在挑战清单里留了一句「inference acceleration remains a severe issue」（§1），正文没有推理系统章。可控生成综述的重心在控制信号。缺口恰好在这里。视频 DiT 的推理成本结构分三块：**注意力 KV 的缓存与复用**（时空 token 数远超图像，注意力二次开销更陡）、**步数压缩与量化**（流匹配轨迹拉直后的少步采样、DiT 量化）、**序列并行**（时空 token 的跨卡切分）。
 
-这条线与本仓的 kv_cache、推理工程视角同构：图像 DiT 时代的 cache/量化问题在视频上被 token 数成倍放大（推断口径）。已核对的两个入口：NaviCache（测试时自校准缓存，arXiv:2606.26795）与视频 DiT 量化 SQ-VDiT（IEEE TPAMI 2026）。此方向可作本目录的后续系列。
+这条线与 [KV Cache 工程](../09_inference_system/kv_cache/)的视角同构：图像 DiT 时代的 cache/量化问题在视频上被 token 数成倍放大（推断口径）。已核对的两个入口：[NaviCache](04-navicache-inference.md)（测试时自校准缓存，arXiv:2606.26795）与视频 DiT 量化 [S²Q-VDiT](05-s2qvdit-quantization.md)（NeurIPS 2025，TPAMI 扩展版 S²Q-VDiT⁺）。此方向可作本目录的后续系列。
 
 ## 七、边界与时效
 
@@ -87,7 +87,7 @@ VDM 第 3 章是同类综述里少见的工程章。**数据**（§3.1）：真�
 - 可控生成综述：《Controllable Video Generation: A Survey》，arXiv:2507.16869
 - 一手技术报告（对照用）：Movie Gen（Meta）、HunyuanVideo（腾讯）、Wan 2.1/2.2（阿里）、Open-Sora 2.0、CogVideoX（智谱）、Sora（OpenAI）
 - 底座补充：《An Introduction to Flow Matching and Diffusion Models》（arXiv:2506.02070）、DiT（arXiv:2212.09748）、SD3 Rectified Flow（arXiv:2403.03206）
-- 推理侧入口：[NaviCache（arXiv:2606.26795）](https://www.alphaxiv.org/zh/abs/2606.26795v1)、SQ-VDiT（IEEE TPAMI 2026）
+- 推理侧入口：[NaviCache（arXiv:2606.26795）](https://www.alphaxiv.org/zh/abs/2606.26795v1)、[S²Q-VDiT（arXiv:2508.04016，NeurIPS 2025）](https://arxiv.org/abs/2508.04016)
 
 ## 综述章节索引
 
