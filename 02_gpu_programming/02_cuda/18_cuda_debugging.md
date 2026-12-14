@@ -6,7 +6,7 @@ CUDA 的调试工具链不像 CPU 侧那么成熟——没有 `printf` 那么方
 
 本文覆盖三个工具和一个模式：`cuda-gdb`（断点调试）、`compute-sanitizer`（自动检测越界/race/未初始化）、`cudaError_t`（错误处理模式），以及常见 Bug 的排查流程。
 
-> **前置要求**：你已写过 CUDA kernel，知道 Shared Memory、Warp、`__syncthreads` 的基本概念。
+> **前置要求**：已写过 CUDA kernel，知道 Shared Memory、Warp、`__syncthreads` 的基本概念。
 >
 > **验证代码**：本文所有命令已在 A100 (CUDA 12.8) 上验证。配套验证程序 [18_debug_demo.cu](code/18_debug_demo.cu)——故意引入 5 种常见 Bug（SMEM 越界、Race、未初始化、NaN、Null Pointer），可用于练习 `compute-sanitizer` 的各种模式。
 
@@ -57,6 +57,19 @@ cuda-gdb ./my_program
 (cuda-gdb) nexti   # 跳过函数调用
 ```
 
+Hang 或需要自动化取证时用 batch 模式——一条命令拿回溯与线程状态：
+
+```bash
+cuda-gdb -batch \
+  -ex "set cuda memcheck on" \
+  -ex "run" \
+  -ex "bt" \
+  -ex "info cuda threads" \
+  ./my_program
+```
+
+`set cuda memcheck on` 开启 cuda-gdb 内建的设备侧内存检查：非法访问会直接停在出错点，而不是静默继续或事后才报 launch failure。
+
 ### 1.2 关键限制
 
 - `-G` 关闭了编译器优化：debug 模式下代码行为可能与 release 不同（时序变化可能让 race condition 消失）
@@ -89,7 +102,7 @@ cuda-gdb ./my_program
 2. 向上追溯——哪个操作导致了 NaN？
 3. 检查那个操作的输入——是否有 inf、-inf、或本身就是 NaN？
 
-90% 的 NaN 来源：除以零（`x/0 → inf`）、`inf - inf → NaN`、`0 * inf → NaN`、未初始化数据。
+绝大多数 NaN 来自：除以零（`x/0 → inf`）、`inf - inf → NaN`、`0 * inf → NaN`、未初始化数据。
 
 ### 1.4 检查 Shared Memory 内容
 
@@ -123,8 +136,11 @@ compute-sanitizer --tool racecheck ./my_program
 # 工具 3: initcheck —— 未初始化读
 compute-sanitizer --tool initcheck ./my_program
 
-# 工具 4: synccheck —— CUDA API 同步用法错误
+# 工具 4: synccheck —— CUDA API 同步用法错误、divergent 代码里的 barrier（§4.2 hang 的常见根因）
 compute-sanitizer --tool synccheck ./my_program
+
+# 常用选项：--show-backtrace yes（回溯带源码行）、--log-file out.txt（大输出落盘）、
+#           --error-exitcode N（出错时以 N 退出，CI 集成用）、--print-limit N（限制报告条数）
 ```
 
 ### 2.2 越界检测（memcheck，默认）
@@ -141,17 +157,19 @@ A100 实测输出（Null Pointer deref）：
 ```text
 ========= COMPUTE-SANITIZER
 ========= Trace/breakpoint trap
-=========     at null_ptr()+0x20 in 18_debug_demo.cu:52
+=========     at null_ptr()+0x20 in 18_debug_demo.cu:72
 =========     by thread (0,0,0) in block (0,0,0)
 =========     Saved host backtrace up to driver entry point at kernel launch time
-=========         Host Frame: main [0x8ee6] in debug_demo
+=========         Host Frame: main [0x8fa9] in debug_demo
 =========
-========= Program hit cudaErrorLaunchFailure (error 719) due to
-=========     "unspecified launch failure" on CUDA API call to
-=========     cudaDeviceSynchronize.
+========= Program hit cudaErrorLaunchFailure (error 719) due to "unspecified launch failure" on CUDA API call to cudaDeviceSynchronize.
 ```
 
-> **边界条件**：memcheck 对 Shared Memory 的标准报错是 "Invalid __shared__ write ... out of bounds"，检测的是访问**越过 kernel 的 Shared Memory 分配窗口**的情况。实测中 `sdata[62]`（demo 的 `sdata` 静态声明 32 个元素，SMEM 分配按粒度向上取整，窗口比单个数组声明更大）这类仍在分配窗口内的数组级越界可能不报——越界落在本 kernel 自己的 SMEM 分配空间内。所以 Shared Memory 的数组级越界要靠代码审查（检查所有 `threadIdx.x * stride + offset` 的上限），不能只靠 sanitizer。
+trap 之后在已失效的 context 上调用 `cudaGetLastError` / `cudaFree`，每次也各计一条错误——crash 后应尽快退出，别再调 CUDA API。
+
+> **边界条件**：memcheck 对 Shared Memory 的标准报错是 "`Invalid __shared__ write ... out of bounds`"，检测的是访问**越过 kernel 的 Shared Memory 分配窗口**的情况。实测中 `sdata[62]`（demo 的 `sdata` 静态声明 32 个元素，SMEM 分配按粒度向上取整，窗口比单个数组声明更大）这类仍在分配窗口内的数组级越界可能不报——越界落在本 kernel 自己的 SMEM 分配空间内。所以 Shared Memory 的数组级越界要靠代码审查（检查所有 `threadIdx.x * stride + offset` 的上限），不能只靠 sanitizer。另一个常见误判：`extern __shared__` 报 out of bounds 不一定是索引错——launch 第三参数（动态 SMEM 字节数）给小了报同样的错，先核对 `<<<grid, block, smem>>>` 的第三参。
+
+![SMEM 分配窗口示意：memcheck 只报越过整个分配窗口的访问；声明的 sdata[32] 之外的 sdata[62] 仍在窗口内，memcheck 静默](assets/debug-smem-window.png)
 
 Global Memory 越界同理——越出分配且落在未映射地址会被报；写进恰好合法的其他分配则很难区分。
 
@@ -178,11 +196,8 @@ A100 实测输出（`race_condition` kernel，256 线程缺 `__syncthreads`）�
 
 ```text
 ========= COMPUTE-SANITIZER
-========= Error: Race reported between Write access at
-=========     race_condition(float *)+0xb0 in 18_debug_demo.cu:28
-=========     and Read access at
-=========     race_condition(float *)+0xc0 in 18_debug_demo.cu:30
-=========     [1024 hazards]
+========= Error: Race reported between Write access at race_condition(float *)+0xb0 in 18_debug_demo.cu:48
+=========     and Read access at race_condition(float *)+0xc0 in 18_debug_demo.cu:50 [1024 hazards]
 =========
 ========= RACECHECK SUMMARY: 1 hazard displayed (1 error, 0 warnings)
 ```
@@ -198,6 +213,14 @@ float x = sdata[(tid + 1) % 32];  // ← RACE: 线程 0 读 sdata[1] 可能还�
 
 修复：在共享内存写和读之间加 `__syncthreads()`。
 
+racecheck 的 hazard 按读写顺序分三类，修法各不相同：
+
+| Hazard | 含义                         | 修法                             |
+| ------ | ---------------------------- | -------------------------------- |
+| RAW    | 写后读：还没写就被读         | 写读之间加 `__syncthreads()`     |
+| WAR    | 读后写：旧值还没被读就被覆盖 | 拆 buffer 或调整 phase 顺序      |
+| WAW    | 写后写：两个线程写同一位置   | 保证每个位置单写者，或加 barrier |
+
 ### 2.4 未初始化访问检测
 
 ```bash
@@ -208,12 +231,26 @@ compute-sanitizer --tool initcheck ./my_program
 
 ### 2.5 性能代价
 
-| 工具                        | 速度下降（经验值，随驱动/负载浮动） | 何时用                                   |
-| --------------------------- | ----------------------------------- | ---------------------------------------- |
-| memcheck（默认）            | 通常一个数量级以上                  | 每次提 PR 前跑一次                       |
-| `--tool racecheck`          | ~5-20×                              | 怀疑有 race 时、Shared Memory 代码变更后 |
-| `--tool initcheck`          | ~10-50×                             | 出现随机正确/错误时                      |
-| `cuda-gdb` (-G debug build) | ~10-100×                            | 精确定位 NaN、单步排查逻辑               |
+| 工具                        | kernel 计时膨胀比（实测¹）         | 何时用                                   |
+| --------------------------- | ---------------------------------- | ---------------------------------------- |
+| memcheck（默认）            | ~20-50×                            | 每次提 PR 前跑一次                       |
+| `--tool racecheck`          | 约 1 万-2.6 万倍（短 kernel 最重） | 怀疑有 race 时、Shared Memory 代码变更后 |
+| `--tool initcheck`          | ~15×                               | 出现随机正确/错误时                      |
+| `cuda-gdb` (-G debug build) | ~33×                               | 精确定位 NaN、单步排查逻辑               |
+
+> ¹ 实测口径：A100 (CUDA 12.8)，[10 篇](10_reduction.md)的 reduction bench（N=262144，每 kernel 100 iter 的 cudaEvent 均值），2026-12-14。比值与 kernel 时长强相关——μs 级短 kernel 的固定插桩成本占绝对主导（racecheck 对 SMEM 访问做串行回放，惩罚最重），长 kernel 下会明显收敛。
+
+### 2.6 读懂 sanitizer 输出：线程坐标是线索
+
+报错里的 `by thread (...)` / `in block (...)` 分布形态直接对应三类根因：
+
+```text
+只有 thread [0,0,0] 失效         → 逻辑错（如 tid==0 分支里的越界），与数据无关
+thread/block 坐标散布            → 数据依赖 bug（部分输入才触发的越界、除零）
+只有某块后半线程失效（如 >=32）  → warp 边界问题（lane 假设、half-warp 分支）
+```
+
+配套速查：`Misaligned address` 查指针运算与对齐；`Invalid __global__ write` 回查索引上下界；initcheck 报未初始化时先 `cudaMemset` 兜底，再回头查漏写。
 
 ---
 
@@ -237,6 +274,8 @@ if (err != cudaSuccess) { /* 非法 grid/block 大小、不存在的 kernel */ }
 cudaDeviceSynchronize();
 err = cudaGetLastError();  // ← 现在才能捕获 kernel 内部错误
 ```
+
+![同步 vs 异步错误：kernel 内部的错误发生在 GPU 上；launch 后的 cudaGetLastError 只能查参数，cudaDeviceSynchronize 之后才可见](assets/debug-error-timing.png)
 
 **关键规则**：`cudaGetLastError()` 在 device 同步之前**不能**返回 kernel 内部错误。必须 `cudaDeviceSynchronize()` 或 `cudaStreamSynchronize()` 之后再检查。
 
@@ -267,7 +306,7 @@ err = cudaGetLastError();  // ← 现在才能捕获 kernel 内部错误
 | -------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `cudaErrorInvalidConfiguration`  | 非法 grid/block 配置      | 每维线程数超过 maxThreadsPerBlock                                                                                               |
 | `cudaErrorMemoryAllocation`      | OOM                       | 显存不足                                                                                                                        |
-| `cudaErrorLaunchFailure`         | kernel 执行异常           | 结果未定义（一般不触发错误）、非法指令（浮点除零得 inf/NaN，不报错）                                                            |
+| `cudaErrorLaunchFailure`         | kernel 执行异常           | 非法指令等执行异常；浮点除零得 inf/NaN 属结果未定义，不报错                                                                     |
 | `cudaErrorIllegalAddress`        | 非法内存地址              | 解引用 null 或越界 device pointer                                                                                               |
 | `cudaErrorAssert`                | kernel 内 `assert()` 触发 | 调试模式下的断言失败                                                                                                            |
 | `cudaErrorPeerAccessUnsupported` | 硬件不支持 P2P            | 在不支持 P2P 的硬件上调 enable；未启用 peer access 的拷贝不返回此码（回退 host staging，见 [#15](15_multi_gpu_programming.md)） |
@@ -275,6 +314,8 @@ err = cudaGetLastError();  // ← 现在才能捕获 kernel 内部错误
 ---
 
 ## 4. 常见 Bug 排查 SOP
+
+![CUDA 调试决策树：症状定工具——崩溃/非法地址走 memcheck、全 NaN 走 cuda-gdb 断点、有时对有时错走 racecheck、垃圾值走 initcheck、hang 走 synccheck 加 gdb attach](assets/debug-tool-tree.png)
 
 ### 4.1 NaN 排查
 
@@ -293,7 +334,7 @@ Step 3: 如果是除零——检查分母来源、加上 epsilon 保护
 ```text
 Step 1: nvidia-smi 看 GPU 状态
   → 有进程但 GPU 利用率为 0? → 可能是 kernel hang
-Step 2: Ctrl+C 后 cuda-gdb attach
+Step 2: Ctrl+C 后 cuda-gdb attach（batch 一条命令取证，命令见 §1.1）
   → (cuda-gdb) info cuda threads → 看哪个 warp 停在哪个位置
   → 可能是无限循环或死锁（缺少 __syncthreads 导致 warp divergence 后无法收敛）
 Step 3: 常见原因:
@@ -314,7 +355,7 @@ Step 2: 如果 racecheck 没找到，手动检查:
   └─ Atomic 操作是否正确使用?
 Step 3: 如果只在 release 模式下出现(-O3):
   → 编译器的 aggressive 优化改变了指令顺序
-  → 用 cuobjdump -sass 对比 -G 与 -O3 的 SASS 差异更直接（-G 主要关后端优化）
+  → 用 cuobjdump -sass 对比 -G 与 -O3 的 SASS 差异更直接（-G 相当于设备码 -O0）
 ```
 
 ### 4.4 内存泄漏
@@ -329,16 +370,18 @@ CUDA 内存泄漏与 CPU 内存泄漏行为相同——`cudaMalloc` 后没有配
 
 ## 5. 总结——诊断工具速查
 
-| 我想做什么             | 工具                                             | 命令                                   |
-| ---------------------- | ------------------------------------------------ | -------------------------------------- |
-| 断点进 kernel 查看变量 | `cuda-gdb`                                       | `nvcc -G -g`，然后 `cuda-gdb`          |
-| 检测越界访问           | memcheck（默认）                                 | `compute-sanitizer ./prog`             |
-| 检测 race condition    | `compute-sanitizer --tool racecheck`             | `compute-sanitizer --tool racecheck .` |
-| 检测未初始化访问       | `compute-sanitizer --tool initcheck`             | `compute-sanitizer --tool initcheck .` |
-| 检查 launch 参数错误   | `cudaGetLastError()` after launch                | 见 §3.1                                |
-| 捕获 kernel 内部错误   | `cudaDeviceSynchronize()` + `cudaGetLastError()` | 见 §3.1                                |
-| 查看时间线（宏观瓶颈） | `nsys` (Nsight Systems)                          | `nsys profile ./prog`                  |
-| 查看单 kernel 微观测   | `ncu` (Nsight Compute)                           | `ncu --section ...`                    |
+| 我想做什么             | 工具                                             | 命令                                              |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------- |
+| 断点进 kernel 查看变量 | `cuda-gdb`                                       | `nvcc -G -g`，然后 `cuda-gdb`                     |
+| 检测越界访问           | memcheck（默认）                                 | `compute-sanitizer ./prog`                        |
+| 检测 race condition    | `compute-sanitizer --tool racecheck`             | `compute-sanitizer --tool racecheck ./my_program` |
+| 检测未初始化访问       | `compute-sanitizer --tool initcheck`             | `compute-sanitizer --tool initcheck ./my_program` |
+| 检查 launch 参数错误   | `cudaGetLastError()` after launch                | 见 §3.1                                           |
+| 捕获 kernel 内部错误   | `cudaDeviceSynchronize()` + `cudaGetLastError()` | 见 §3.1                                           |
+| 查看时间线（宏观瓶颈） | `nsys` (Nsight Systems)                          | `nsys profile ./prog`                             |
+| 查看单 kernel 微观测   | `ncu` (Nsight Compute)                           | `ncu --section ...`                               |
+| 查看寄存器/SMEM 用量   | `cuobjdump -res-usage`                           | occupancy 调查入口                                |
+| 核对 SASS / PTX        | `cuobjdump -sass` / `-ptx`                       | 验证优化效果、对比 -G 与 -O3                      |
 
 > `nsys`/`ncu` 管性能，`compute-sanitizer` 管正确性，三类工具互补。前述系列文章中的「用 ncu 检查」参考 [#17 性能调优方法论](17_roofline_optimization.md) §2。
 
@@ -351,3 +394,5 @@ CUDA 内存泄漏与 CPU 内存泄漏行为相同——`cudaMalloc` 后没有配
 | Warp Divergence 导致的 hang | [#14 Warp-level Programming](14_warp_level_programming.md) §1.2        |
 | P2P 错误处理                | [#15 Multi-GPU](15_multi_gpu_programming.md)                           |
 | NCCL 错误处理               | [#15 Multi-GPU](15_multi_gpu_programming.md) §5.4                      |
+
+本文的排查流程也被整理成了可执行的 Agent 技能：[cuda-code-skill](https://github.com/ForceInjection/cuda-code-skill) 中的 `/cuda-debugger`——按症状选工具 → 编译 → 跑诊断 → 解读输出的自动化流程，覆盖 memcheck/racecheck/initcheck/synccheck、cuda-gdb batch 与 cuobjdump，可装进 Claude Code、Trae、Qoder 等编程 Agent 的技能目录直接调用。

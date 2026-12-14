@@ -115,9 +115,10 @@ _GPU Architecture and Programming — An Introduction_：
 
 ## 18. [CUDA 调试实战——从 cuda-gdb 到 compute-sanitizer](18_cuda_debugging.md)
 
-- 系统讲解 CUDA 调试工具链：`cuda-gdb`（断点、寄存器/Shared Memory 检查、NaN 定位）、`compute-sanitizer`（越界/race/未初始化检测、内存泄漏）。
-- `cudaError_t` 错误处理模式（同步 vs 异步 error、生产环境宏）。
-- 常见 Bug 排查 SOP：NaN、Hang、间歇性错误、内存泄漏。
+- 系统讲解 CUDA 调试工具链：`cuda-gdb`（断点、寄存器/Shared Memory 检查、NaN 定位、batch 取证）、`compute-sanitizer` 四工具（越界/race/未初始化/同步错误检测、内存泄漏）、`cudaError_t` 错误处理模式（同步 vs 异步 error、生产环境宏）。
+- 常见 Bug 排查 SOP：NaN、Hang、间歇性错误、内存泄漏；sanitizer 性能代价为 A100 实测口径（racecheck 对 μs 短 kernel 膨胀可达万倍级）。
+- 含 3 张手绘图：工具决策树、同步 vs 异步错误时序、SMEM 分配窗口漏报示意。
+- 排查流程已整理为 Agent 技能 [/cuda-debugger](https://github.com/ForceInjection/cuda-code-skill)（按症状选工具 → 诊断 → 解读输出）。
 
 ## 19. [GPU 访问系统内存——MMU、IOMMU、MMIO、mmap、ioremap 五种机制对照](19_gpu_system_memory_access.md)
 
