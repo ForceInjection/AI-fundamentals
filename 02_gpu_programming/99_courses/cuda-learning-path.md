@@ -78,7 +78,7 @@ GPU 编程的全部艺术，就是把你手里的问题改造成"一万个小学
 | 9   | Autotuning                | 84.8%           |
 | 10  | Warptiling                | **93.7%**       |
 
-这张表最有价值的地方不是终点 93.7%，而是**每一级跳变的归因**：最大的单级跳变出现在一维分块到二维分块（+32.2 个百分点），因为二维分块让每次共享内存装载喂给更多的输出元素。学会问"为什么这一级快了"，比抄下每一级的代码重要得多。
+这张表最有价值的地方不是终点 93.7%，而是**每一级跳变的归因**：最大的单级跳变出现在一维分块到二维分块（+32.2 个百分点），因为二维分块让每次共享内存装载喂给更多的输出元素。学会问"为什么这一级快了"，比抄下每一级的代码重要得多。本仓已把这条阶梯在 A100 上复跑成 [手搓 GEMM 优化阶梯](../02_cuda/25_gemm_optimization_ladder.md)（6 级自研实现，逐级归因，最大跳变同样在 1D→2D）。
 
 全程 FP32、不用 Tensor Core，作者刻意如此（用 TF32/BF16 的话 cuBLAS 还能再快 2.5-3.5 倍，留作延伸题）。博客详讲 kernel 1–6、9、10；7/8 两版略过，11（double buffering）仓库有码、博客列为 future work。README 说目标「状态好时到 cuBLAS 的 95%」。
 
@@ -253,7 +253,7 @@ _延伸阅读：推理系统层的专题，vLLM 架构、KV Cache 管理、投�
 本仓内容（`02_gpu_programming` 全系）：
 
 - 环境三路线：[容器](../01_environment/01_nvidia_container_setup.md)、[镜像构建](../01_environment/02_cuda_image_build_analysis.md)、[裸金属](../01_environment/03_cuda_metal_install_guide.md)
-- GPU 编程导论与核心：[01 导论](../02_cuda/01_gpu_programming_introduction.md)、[02 CUDA 核心详解](../02_cuda/02_cuda_cores.md)、[03 流处理机制](../02_cuda/03_cuda_streams.md)、[04 SIMT 到 Tile-Based 范式](../02_cuda/04_simt_vs_tile_based.md)、[11 Tensor Core GEMM 实测](../02_cuda/11_tensor_core_gemm.md)、[12 GPU 内存管理](../02_cuda/12_gpu_memory_management.md)、[13 Shared Memory 与 Bank Conflict](../02_cuda/13_shared_memory_bank_conflict.md)、[14 Warp-level Programming](../02_cuda/14_warp_level_programming.md)、[16 异步拷贝与 Pipeline](../02_cuda/16_async_copy_pipeline.md)、[17 Roofline 调优方法论](../02_cuda/17_roofline_optimization.md)、[18 CUDA 调试实战](../02_cuda/18_cuda_debugging.md)、[21 手搓 Attention](../02_cuda/21_write_attention_from_scratch.md)
+- GPU 编程导论与核心：[01 导论](../02_cuda/01_gpu_programming_introduction.md)、[02 CUDA 核心详解](../02_cuda/02_cuda_cores.md)、[03 流处理机制](../02_cuda/03_cuda_streams.md)、[04 SIMT 到 Tile-Based 范式](../02_cuda/04_simt_vs_tile_based.md)、[11 Tensor Core GEMM 实测](../02_cuda/11_tensor_core_gemm.md)、[12 GPU 内存管理](../02_cuda/12_gpu_memory_management.md)、[13 Shared Memory 与 Bank Conflict](../02_cuda/13_shared_memory_bank_conflict.md)、[14 Warp-level Programming](../02_cuda/14_warp_level_programming.md)、[16 异步拷贝与 Pipeline](../02_cuda/16_async_copy_pipeline.md)、[17 Roofline 调优方法论](../02_cuda/17_roofline_optimization.md)、[18 CUDA 调试实战](../02_cuda/18_cuda_debugging.md)、[21 手搓 Attention](../02_cuda/21_write_attention_from_scratch.md)、[25 手搓 GEMM 优化阶梯](../02_cuda/25_gemm_optimization_ladder.md)、[26 手搓 FA Backward](../02_cuda/26_flash_attention_backward.md)、[27 Triton 入门](../02_cuda/27_triton_intro_vs_cuda.md)
 - 进阶专题：[TileLang 快速入门](../03_tilelang/01_tilelang_quick_start.md)、[57 行 FlashAttention](../03_tilelang/02_tilelang_flash_attention.md)、[kernel 编译器与 Megakernel 决策](../05_compiler/01_kernel-compiler-megakernel.md)、[量化 GEMM 三篇](../06_quant_gemm/README.md)
 - 下游衔接：[vLLM 十讲](../../10_ai_related_course/vllm_course/README.md)、[KV Cache 八讲](../../10_ai_related_course/kv_cache_course/README.md)
 - 配套档案：[FreeCodeCamp CUDA 课逐章导读](freecodecamp-cuda-course.md)、[课程索引](README.md)

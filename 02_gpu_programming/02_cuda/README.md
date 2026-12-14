@@ -1,6 +1,20 @@
 # CUDA 编程 (CUDA Programming)
 
-这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。23 篇文章外加 13 个可运行 benchmark，大部分配有 A100 实测验证。
+这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。27 篇文章外加 20 个可运行 benchmark 与示例程序，大部分配有 A100 实测验证。
+
+## 推荐阅读顺序
+
+编号是撰写顺序，不完全等于学习顺序。按依赖关系推荐分四阶段阅读：
+
+**阶段一 · 入门与第一个实战**（3 篇）：[01 导论](01_gpu_programming_introduction.md) → [02 CUDA 核心详解](02_cuda_cores.md) → [10 Reduction](10_reduction.md)（第一个完整的逐级优化案例，入门后最早的实战）
+
+**阶段二 · 核心机制**（7 篇）：[12 GPU 内存管理](12_gpu_memory_management.md) → [13 Shared Memory 与 Bank Conflict](13_shared_memory_bank_conflict.md) → [14 Warp-level Programming](14_warp_level_programming.md) → [11 Tensor Core GEMM](11_tensor_core_gemm.md)（Tensor Core 初见）→ [16 异步拷贝与 Pipeline](16_async_copy_pipeline.md) → [03 流处理机制](03_cuda_streams.md) → [07 Streams 并发实战](07_cuda_streams_concurrency.md)（也可与阶段三并行）
+
+**阶段三 · 方法论、调试与手搓实战**（7 篇）：[17 Roofline 调优方法论](17_roofline_optimization.md) → [18 CUDA 调试实战](18_cuda_debugging.md) → [24 Cooperative Reduction](24_cooperative_reduction.md)（10 篇续篇）→ [25 GEMM 优化阶梯](25_gemm_optimization_ladder.md)（核心大实战）→ [21 手搓 Attention](21_write_attention_from_scratch.md) → [23 FA Forward](23_flash_attention_forward_cuda.md) → [26 FA Backward](26_flash_attention_backward.md)（手搓三部曲）
+
+**阶段四 · 提交、访问边界与生态**（其余 10 篇按需）：[08 Launch 开销](08_kernel_launch_latency.md) → [09 CUDA Graphs](09_cuda_graphs.md)（提交开销两篇连续）→ [15 Multi-GPU](15_multi_gpu_programming.md) → [27 Triton 入门](27_triton_intro_vs_cuda.md)（建议在 25 之后读）→ [04 SIMT vs Tile-Based](04_simt_vs_tile_based.md) → [19 GPU 访问系统内存](19_gpu_system_memory_access.md) → [20 GPU 间访问](20_gpu_peer_memory_access.md) → [22 GPU 访问 SSD](22_gpu_storage_access.md)（访问三部曲）→ [05 NUMA API](05_cuda_numa_api.md) → [06 原子与 PCIe 查询](06_device_attributes.md)
+
+依赖要点：25 需要 13/14/16 打底；23/26 需要 21；27 的对照例子引用 25；09 与 08 成对。外部课程资源的五阶段路径见 [99_courses/cuda-learning-path.md](../99_courses/cuda-learning-path.md)，两者互为对照。
 
 ## 1. [GPU 编程导论](01_gpu_programming_introduction.md)
 
@@ -64,7 +78,7 @@ _GPU Architecture and Programming — An Introduction_：
 ## 10. [Reduction：从朴素实现到 Warp Shuffle](10_reduction.md)
 
 - GPU 并行编程最经典的教学案例，展示从 0.048ms 到 0.022ms 的逐级优化（2.18× 加速）。
-- 8 个 kernel 变体：interleaved → sequential → warp shuffle → template → Cooperative Groups。
+- 7 个 kernel 变体：interleaved → sequential → warp shuffle → template → Cooperative Groups。
 - A100 实测 `--shmoo` 完整性能表。
 - Warp shuffle 原理与 shared memory / register 性能对比。
 
@@ -109,7 +123,7 @@ _GPU Architecture and Programming — An Introduction_：
 
 ## 17. [CUDA 性能调优方法论——从 Roofline Model 到 ncu 诊断](17_roofline_optimization.md)
 
-- 系列收官文章，建立分级诊断框架：Roofline Model（天花板分析）→ ncu 三指标（瓶颈定位）→ 6 级逐级优化 Checklist。含 5 张手绘图（两层天花板图 / Roofline 模型图 / 诊断决策树 / 6 级递进图 / GEMM 调优案例）。
+- 方法论文章，建立分级诊断框架：Roofline Model（天花板分析）→ ncu 三指标（瓶颈定位）→ 6 级逐级优化 Checklist。含 5 张手绘图（两层天花板图 / Roofline 模型图 / 诊断决策树 / 6 级递进图 / GEMM 调优案例）。
 - 案例：朴素 GEMM 从 Level 0 → Level 6 的完整调优过程（规划加速比 ~80×）。
 - 包含优化边界分析（边际收益递减、"够好了"的判断标准）。
 
@@ -155,7 +169,31 @@ _GPU Architecture and Programming — An Introduction_：
 - v3 反而慢于 v2 的 occupancy 教训：128KB 双缓冲把每 SM 压到 1 block；与 fp16 flash 生产实现的 20 倍差距拆成访存布局、Tensor Core、精度三层。
 - 逐 kernel sum 验证 + CPU double 参考，配套 [23_flash_attention_forward.cu](code/23_flash_attention_forward.cu) 可复现全部数字；算法前身见第 21 篇与[手搓系列导航](../../hand_roll_series.md)。
 
+## 24. [单 Kernel 跨 Block 归约：cooperative launch、grid sync 与原子操作](24_cooperative_reduction.md)
+
+- 10 篇的续篇：跨 block 归约的三条路线——两阶段基线、cooperative launch + grid sync、原子 single-pass，机制对照与选场景。
+- cooperative launch 的 co-residency 约束：网格上限 864 block（每 SM 8 × 108 SM），越界需 grid-stride 补偿；dK 原子累加等场景的直接参考。
+- A100 实测：三条路线 sum 验证全通过，两阶段与原子单 pass 计时接近；配套 [24_cooperative_reduction.cu](code/24_cooperative_reduction.cu)。
+
+## 25. [手搓 GEMM 优化阶梯：6 级从 naive 到 82.7% cuBLAS](25_gemm_optimization_ladder.md)
+
+- 手搓系列的 GEMM 半场：naive → SMEM tiling → 1D/2D blocktiling → 向量化 → 双缓冲，6 级逐级归因；最大单级跳变在 1D→2D（+47.9 pt），与 siboehm 阶梯结论同向。
+- A100 实测三处反直觉：padding 消 bank conflict 反而变慢、128 大 tile + float4 输给 64 小 tile（寄存器压力压 occupancy）、naive 在 A100 上 14% 而非 siboehm 的 1.3%（L2 层级差异）。
+- 输出与 cuBLAS 逐位一致（无 split-k 时 k 升序 FMA 的确定性），配套 [25_gemm_ladder.cu](code/25_gemm_ladder.cu) 含 cuBLAS 基线与双重验证。
+
+## 26. [手搓 FlashAttention Backward：dQ、dK、dV 与重算](26_flash_attention_backward.md)
+
+- 23 篇的下半场：delta/dP/dS 推导、6 kernel 流水线（forward/delta/dP/P 物化/dV/dQ+dK 原子），S=256/512 全量对拍 CPU double（≤1.4e-6）。
+- S=1024 计时：backward 2.36 ms 对 forward 1.78 ms（FLOPs 口径 2 倍）；P/dP 物化占 backward 63%——重算、消原子、融合三条生产路线各对应一个短板。
+- 两个真实的对拍陷阱：double 缓冲按 sizeof(float) 分配、softmax 归一化下标错列——「对拍失败先查参考实现」。
+
+## 27. [Triton 入门：从 CUDA 视角看 block-level 编程](27_triton_intro_vs_cuda.md)
+
+- 4 个例子（vecadd/归约/fused softmax/matmul）从 CUDA 视角过 Triton，PyTorch 基线实测：fused softmax 快 20%（融合收益）、naive matmul 达 cuBLAS 98%。
+- block-level vs thread-level 编程模型对照：coalescing/SMEM/同步交给编译器，与 04 篇 cuTile、03_tilelang 同族。
+- 选型口径：融合算子与快速迭代选 Triton，极致调度控制（warptiling/TMA）留 CUDA。
+
 ## 参考资料
 
 - [CUDA 编程简介 - 基础与实践.pdf](./references/CUDA%20%E7%BC%96%E7%A8%8B%E7%AE%80%E4%BB%8B%20-%20%E5%9F%BA%E7%A1%80%E4%B8%8E%E5%AE%9E%E8%B7%B5.pdf)
-- [FreeCodeCamp CUDA 课 · 从 C/C++ 基础到亲手写神经网络](../99_courses/freecodecamp-cuda-course.md) - 外部课程档案：11 章视频配套讲义导读 + 每课一张手绘图，本系列 22 篇的零基础入口。
+- [FreeCodeCamp CUDA 课 · 从 C/C++ 基础到亲手写神经网络](../99_courses/freecodecamp-cuda-course.md) - 外部课程档案：11 章视频配套讲义导读 + 每课一张手绘图，本系列的零基础入口。

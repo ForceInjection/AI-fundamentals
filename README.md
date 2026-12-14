@@ -151,6 +151,9 @@
 - [Multi-GPU CUDA 编程：从 P2P 到 NCCL](./02_gpu_programming/02_cuda/15_multi_gpu_programming.md)：Peer Access、P2P 带宽、跨 GPU 同步与 NCCL 集合通信
 - [手搓 Attention：从三行循环到看懂 FlashAttention](./02_gpu_programming/02_cuda/21_write_attention_from_scratch.md)：小白入门向，四版递进实跑验证，含 6 张手绘图
 - [手搓 FlashAttention Forward：从 numpy 到 CUDA 的实测差距](./02_gpu_programming/02_cuda/23_flash_attention_forward_cuda.md)：把 online softmax 翻译成四个 CUDA kernel 版本，H100 实测 0.36→5.54 TFLOPS，与生产实现 20 倍差距的三层拆解
+- [手搓 GEMM 优化阶梯：6 级从 naive 到 82.7% cuBLAS](./02_gpu_programming/02_cuda/25_gemm_optimization_ladder.md)：A100 实测逐级归因，最大跳变在 1D→2D blocktiling（+47.9 pt），含三处与教科书口径相反的反直觉发现
+- [手搓 FlashAttention Backward：dQ、dK、dV 与重算](./02_gpu_programming/02_cuda/26_flash_attention_backward.md)：23 篇的下半场，6 kernel 流水线对拍 CPU double ≤1.4e-6，重算/原子/融合三条生产路线的代价账
+- [Triton 入门：从 CUDA 视角看 block-level 编程](./02_gpu_programming/02_cuda/27_triton_intro_vs_cuda.md)：4 个例子逐例对照与 PyTorch 基线实测，fused softmax 快 20%、naive matmul 达 cuBLAS 98%
 
 **Tile-Based 编程**：
 
