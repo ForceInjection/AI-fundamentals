@@ -65,6 +65,7 @@
 - **核心思想**：放弃预测具体的像素（Generative），转而在抽象的特征空间（Representation Space）中预测未来的特征嵌入。
 - **代表作**：I-JEPA, V-JEPA。
 - **优势**：计算效率高，专注于学习环境的高层语义和物理规律，而非纹理细节。
+- **实战延伸**：JEPA 动作世界模型接语言的最新事件与边界实测（LIBERO 40 任务社区复现实测），见 [JEPA 深度解析：路线之争、动作世界模型与「我解决了 JEPA」复现实测](jepa-deep-dive.md)。
 
 ### 3. 生成式交互环境（Generative Interactive Environments）
 
