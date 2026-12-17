@@ -4,3 +4,4 @@
 
 - [launch、occupancy、overlap：什么时候手写 kernel，什么时候交给编译器](01_kernel-compiler-megakernel.md)：TVM（schedule 分离）、Mirage（三层联合超优）、MPK（整模型 megakernel）三级递进，配三 regime 决策轴与 launch-bound 微基准；事实核对基于三篇论文与 mirage-project 源码（2026-11-08）
 - [01_launch_overhead_bench.cu](01_launch_overhead_bench.cu)：launch-bound 微基准，eager / CUDA Graph / fused 三模式等量工作对比，实测口径见文章 §六
+- [PipeLink 调研：把 megakernel 拆成包，再用链接器合回来](02_pipelink.md)：PKU-DAIR 的 GPU kernel 链接器——stage 各自打包成 .plink（LTO IR + manifest，可二进制发布），pipec2 检查契约、求解资源、生成张量搬运，合成一个 fused kernel；四个 showcase 实测（megakernel 拆 9 包重链 0.9996×、只换 attention 包 2.16×、MoE 一套 op 包链 24 kernel、FA3 衍生 core 七变体含 MiniMax-M3 稀疏注意力），接缝 ≤0.2%；含与前作决策轴的对照与边界（2026-12-17）
