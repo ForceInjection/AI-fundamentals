@@ -10,7 +10,7 @@ Kubernetes 默认调度器把 GPU 当成标量资源（`nvidia.com/gpu: 1`），
 
 K8s 默认调度器做的是「装箱」：把每个 Pod 放到一个满足资源请求的节点上。假设集群有 2 个 8-GPU 节点，节点 A 已经被 4 个单 GPU 作业各占了一张 GPU（GPU 0/2/4/6），剩余 4 张 GPU 空闲。此时一个请求 4 张 GPU 的训练 Pod 提交，默认调度器看到节点 A 有 4 张空闲 GPU，会把它调度上去。
 
-然后 Pod 启动失败。
+由于 `kubelet` 的 `--topology-manager-policy` 默认为 `none`，在此配置下，控制面 `kube-scheduler` 只看 `nvidia.com/gpu` 整数余额放行，节点面 `kubelet` 不做拓扑拒收、运行期 NCCL 也会静默回退走 PCIe P2P / SHM，因此 Pod 虽然会正常启动，但通信性能可能断崖式退化。需要在节点中显式启用严格策略（`single-numa-node` 或 `restricted`）且拓扑无法对齐时，才会启动失败并报 `TopologyAffinityError`。
 
 为什么？看剩余的卡落在哪。GPU 0/2/4/6 被占满后，剩下的是 GPU 1/3/5/7。如果这 4 张卡跨了 NVLink 域或 NUMA 边界（分散在不同 PCIe switch 下、不同 NUMA node 上），TP=4 训练的 NCCL 通信就要在 PCIe 和 NUMA 之间来回跳跃，带宽会从 NVLink 的数百 GB/s 掉到 PCIe 的几十 GB/s（PCIe Gen4 x16 单向约 32 GB/s、Gen5 单向约 64 GB/s，跨 socket 再叠加 UPI 一跳约 28 GB/s，均为数量级估计）；如果它们仍在同一个 NVLink 域内，训练就不受影响。默认调度器分辨不出这两种情况。
 
