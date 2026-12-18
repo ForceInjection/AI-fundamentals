@@ -164,6 +164,10 @@
 **Kernel 编译器与 Megakernel**：
 
 - [launch、occupancy、overlap：什么时候手写 kernel，什么时候交给编译器](./02_gpu_programming/05_compiler/01_kernel-compiler-megakernel.md)：TVM（schedule 分离）、Mirage（三层联合超优）、MPK（整模型 megakernel）三级递进，配三 regime 决策轴与 launch-bound 微基准
+- [PipeLink 调研：把 megakernel 拆成包，再用链接器合回来](./02_gpu_programming/05_compiler/02_pipelink.md)：PKU-DAIR 的 GPU kernel 链接器，stage 各自打包成 .plink 再合成 fused kernel，四个 showcase 实测接缝 ≤0.2%
+- [大模型生成 GPU kernel 现状：常规算子能上线，极致性能仍靠人](./02_gpu_programming/05_compiler/03_ai-kernel-generation.md)：四类方案谱系（基准竞技场 / agentic / RL / 进化搜索）+ NVIDIA 官方动作 +「跨项目数字不可直读」口径分析
+- [torch.compile 深拆：一行装饰器到 Triton kernel 的完整链路](./02_gpu_programming/05_compiler/04_torch_compile_inductor.md)：Dynamo 捕图 + Inductor codegen 两段式源码拆解（torch 2.12.0），三档 mode 的真实选项表与 GPU 实测
+- [num_stages 到底调了什么：Triton 编译流水线源码拆解（3.6 口径）](./02_gpu_programming/05_compiler/05_triton_compiler_stack.md)：@triton.jit 到 cubin 五阶段逐 pass 拆解，水线只进 make_ttgir，实测 async_copy = 2×段数
 
 **量化 GEMM 算子**：
 
