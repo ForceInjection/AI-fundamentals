@@ -97,3 +97,5 @@ GPUDirect RDMA 修通了数据面之后，瓶颈挪到了控制面：每发一�
 DeepSeek 的高带宽分布式文件系统，为 AI 训练/推理 workload 设计：元数据存 FoundationDB，数据面全 Direct I/O + CoW，客户端走 data-decoupled FUSE 与 USRBIO 共享内存直通。2026-12-18 仓库重发时随 `docs/3fs_paper.pdf` 公开了专门的系统论文。
 
 - **论文拆解**：[DeepSeek 3FS 论文拆解：1 EiB 生产存储的带宽、一致性与兼容性](07_storage_3fs/01_deepseek_3fs_paper.md)：论文全文行号级拆解——问题三角（带宽/一致性/兼容性）、data-decoupled FUSE 客户端（Iov/Ior 共享内存、io_uring 式、按 chunk server 聚合 RPC）、绕开 I/O 路事务的三条元数据机制、BIBD 链表放置（Fano 平面示例）、240 节点生产集群实测（~1 EiB、KV Cache 读峰值 10.8 TiB/s、写每 20 分钟突发 = checkpoint）、README 与论文口径差异标注，以及 DSec（ATC 2026 一审）里 sandbox 镜像存储的新角色（2026-12-19）。
+- **USRBIO 源码深拆**：[USRBIO 源码深拆：3FS 怎么把 FUSE 的数据路径搬进共享内存](07_storage_3fs/02_usrbio_io_ring.md)：vnext 分支源码逐跳拆解——两条共享内存建立协议、ring 布局与 ioLen bit63 提交位、自创管道门铃、daemon 三 watcher 与凑批三模式、-EAGAIN 背压无 overflow、blob 目录第二协议面；与 io_uring 逐点对照，篇末附 FUSE 架构讲解（以 securefs 为例）（2026-12-20）。
+- **chain 复制与故障恢复**：[chain 复制与故障恢复源码深拆：3FS 的读写提交语义](07_storage_3fs/03_chain_replication.md)：写路径四步（doUpdate → doPersist → forward → doCommit）、CoW 双版本承载「已传播未提交」、心跳判死与 FDB 租约主选举（无 ZooKeeper）、generateNewChain 重排与版本化拉取路由、CR→EC 双形态与 ec_worker 后台转换、三个 GC 层面辨析（2026-12-20）。

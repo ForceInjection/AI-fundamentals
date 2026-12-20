@@ -66,6 +66,8 @@
   - [BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](./03_ai_cluster_ops/06_gpudirect_async/03_bam-deep-dive.md) - GPUDirect Async KI Storage 源码级拆解：队列对驻留显存、st.mmio 门铃、ticket 轮换缓存、二次读一致性屏障，与 MFlashKV 引擎同族对照
   - [GPU-SSD 研究地图：BaM 之后的机制线与应用线](./03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md) - 机制线（AGILE/CAM/CoPilotIO/GORIO/uGDS）与应用线（Janus/Tutti/MFlashKV）两条谱系、对照总表与演进空档
   - [DeepSeek 3FS 论文拆解：1 EiB 生产存储的带宽、一致性与兼容性](./03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md) - 论文行号级拆解：data-decoupled FUSE 客户端、FoundationDB 元数据三机制、BIBD 链表放置、240 节点生产集群实测与 DSec 新角色
+  - [USRBIO 源码深拆：3FS 怎么把 FUSE 的数据路径搬进共享内存](./03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md) - vnext 分支源码逐跳拆解：两条共享内存协议、ring 布局与提交位、自创管道门铃、凑批三模式、-EAGAIN 背压，与 io_uring 逐点对照，篇末附 FUSE 架构讲解（securefs 实例）
+  - [chain 复制与故障恢复源码深拆：3FS 的读写提交语义](./03_ai_cluster_ops/07_storage_3fs/03_chain_replication.md) - 写路径四步、CoW 双版本提交语义、FDB 租约主选举、generateNewChain 重排与版本化拉取路由、CR→EC 双形态与三个 GC 辨析
 
 ---
 

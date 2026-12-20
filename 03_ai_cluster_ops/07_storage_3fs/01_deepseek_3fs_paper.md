@@ -10,7 +10,9 @@ DeepSeek 在 2026-12-18 重新发布的 3FS 仓库里，把一份专门的系统
 
 3FS（Fire-Flyer File System）在 2025 年 2 月的 DeepSeek 开源周第五天开源，同批发布的还有基于 DuckDB 的数据预处理框架 smallpond（社区分析见[开源周 Day 5 解读](https://substack.com/home/post/p-158109566)与 [Tom's Hardware 报道](https://www.tomshardware.com/pc-components/storage/deepseek-releases-powerful-new-parallel-file-system-fire-flyer-fire-system-made-open-source)）。
 
-这次的新东西是论文本体。2026-12-18，`deepseek-ai/3FS` 仓库以重整后的历史重新发布，`docs/3fs_paper.pdf` 随之入库：标题冠以「Deployed System」，按生产系统论文的规格写，全部评测数据来自生产实例（论文：`All evaluations are collected from or conducted on our production instances, without a dedicated test cluster`）。另一条时间线上的佐证是 DSec：DeepSeek 在 2026 年 9 月挂出 arXiv:2609.22978（v1），arXiv 页面备注其处于 ACM SIGOPS ATC 2026 Operational Systems Track 一审阶段；3FS 论文反过来也引用了它（论文行 229-232：`our agent sandbox platform (i.e., DSec [22]) to store container base images and workspaces`）。两篇论文互相印证（见第八节）。
+这次的新东西是论文本体。2026-12-18，`deepseek-ai/3FS` 仓库以重整后的历史重新发布，`docs/3fs_paper.pdf` 随之入库：标题冠以「Deployed System」，按生产系统论文的规格写，全部评测数据来自生产实例（论文：`All evaluations are collected from or conducted on our production instances, without a dedicated test cluster`）。另一条时间线上的佐证是 DSec：DeepSeek 在 2026 年 9 月挂出 arXiv:2609.22978（v1），arXiv 页面备注其处于 ACM SIGOPS ATC 2026 Operational Systems Track 一审阶段；3FS 论文反过来也引用了它（论文行 229-232：`our agent sandbox platform (i.e., DSec [22]) to store container base images and workspaces`）。两篇论文互相印证（见第九节）。
+
+3FS 的早期设计文档（2025-03 版 design_notes，四组件视角：cluster manager / metadata / storage / client 与 RDMA 组网）本仓已有拆解：[04_cloud_native_ai_platform/storage/deepseek_3fs/01_deepseek_3fs_design_notes.md](../../04_cloud_native_ai_platform/storage/deepseek_3fs/01_deepseek_3fs_design_notes.md)。本文按新论文讲设计动机与生产数字，与那篇互补不重复。
 
 ## 二、问题三角：带宽、一致性、兼容性
 
@@ -70,11 +72,21 @@ chunk 的块分配用 RocksDB 里的 bitmap 管理。
 
 **口径提醒**：仓库 README 与论文摘要的数字不完全一致：README.md:58 写 KV Cache 专用实例为 300 节点、TTL「至少 2.7 天（API）/7.7 天（chatbot）」、命中率 95.0%（V4-Flash）/97.6%（V4-Pro）、写带宽 530 GiB/s（峰值 858 GiB/s）；论文摘要写 3 天/7 天、>95%。两组数字来源不同（README 是另一实例/另一时点口径），引用时必须注明出处，不可混用。论文正文 Figure 7 还给出最低命中率 94.1%/96.2%（论文行 1219-1221）。
 
-## 八、3FS 的新角色：DSec 里的 sandbox 镜像存储
+## 八、需求层面的取舍：可丢弃的 KV Cache 与传统分布式文件系统
+
+**传统分布式文件系统（HDFS、Ceph、Lustre）的核心需求是数据不可丢**：SLO 写的是持久性，复制与纠删码是第一等公民，文件系统语义里没有「过期」这个概念。一个块只要还在，就必须能正确读出。
+
+3FS 最主要的 workload 需求恰好相反。KV Cache 是可丢弃数据：块丢了可以重算或回源，损失的是性能（命中率下跌、回源带宽），不是正确性；TTL 就是它的需求语义（API 3 天、chatbot 7 天），命中率高于 95% 才是 SLO。这两种需求没法用同一套默认配置满足，这也是 KV Cache 走专用实例（约 100 PiB）、与 checkpoint 和训练数据集分开部署的原因：各自的容量、淘汰策略与命中率目标互不牵制。
+
+3FS 在需求层面的选择，是保留一套带一致性的文件系统、把「保存多久、丢了怎么办」交给部署层按 workload 回答（KV Cache 专用实例、checkpoint 走通用实例），而不是为可丢弃数据单独砍掉一致性、造一个「缓存专用文件系统」。丢可以，不一致不行：缓存块被多个推理副本共享读取，版本互相不一致是正确性问题。
+
+**对比口径**：本节只在需求层面对比；实现层面（3FS 的 chain 复制与 FDB 元数据 vs 传统系统的具体机制）论文没有给出正面对照基准，我们也没有实测数据，不做结论；支撑这套需求的机制拆解见 [03 篇 chain 复制与故障恢复](03_chain_replication.md)。相关工作引用的只有 Lustre 内核模块路线的取舍（论文行 507-511）。
+
+## 九、3FS 的新角色：DSec 里的 sandbox 镜像存储
 
 DSec（arXiv:2609.22978）是 DeepSeek 为大规模 agentic 训练建的沙箱基础设施，与 RL 训练框架协同设计，已部署多套规模单元集群。它与 3FS 的关系在存储：sandbox 的 base image 与 workspace 都以 3FS 为共享后端（DSec 论文行 277、462）；镜像数据存 3FS、启动与运行时按需拉取（DSec 论文行 385）；容器镜像离线转成 EROFS、数据留在 3FS，MicroVM 磁盘镜像以 OverlayBD 格式叠在同一存储上（DSec 论文行 462-465）。3FS 论文侧的对应表述是把它称作 `our agent sandbox platform (i.e., DSec [22])`（论文行 229-232）。存储层的通用性让它在训练基础设施之外又长出了一个 agentic 基建的用法。
 
-## 九、落地衔接
+## 十、落地衔接
 
 - 本文与本仓 [22 篇 GPU 存储访问](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md) 互补：22 篇讲 GPUDirect Storage 的单机直通路径，论文并未给 3FS 配 GPUDirect Storage（全文无 GPUDirect 表述，论文行 183 只提 checkpoint I/O 受 GPU 节点 PCIe 带宽限制），3FS 的客户端直通走的是 RDMA + 共享内存；
 - BIBD 放置与第六节的 chain table 思路，对自建分布式存储（如 Ceph 的数据分布调优）是一个可借鉴的参照系；
