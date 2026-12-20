@@ -185,7 +185,7 @@ KVCacheManager                 ← 调度器与 KV Cache 系统的接口
 
 以 Qwen 3.5 MoE（Mamba + Full Attention 混合架构）为例，使用 LMCache 开启 KV Transfer 时会遇到一个**死局**：
 
-**场景 1：保持 HMA 开启（默认行为）**：
+**场景 1：显式保持 HMA 开启（`--no-disable-hybrid-kv-cache-manager`）**：
 
 vLLM 的 `KVConnectorFactory`（[vllm/distributed/kv_transfer/kv_connector/factory.py](https://github.com/vllm-project/vllm/blob/main/vllm/distributed/kv_transfer/kv_connector/factory.py)）会在启动时强制检查 connector 是否支持 HMA：
 
@@ -233,7 +233,7 @@ unfolded_block_ids = new_request.block_ids[0].copy()
 而 Hybrid KV Cache Manager 下一个请求会持有**多个 group 的 block_ids**（`block_ids` 是一个 tuple，每个元素对应一个 group）。LMCache 当前只读取第一个 group 的 block，无法感知其他 group 的存在，导致 KV Transfer 的数据不完整或错误。
 
 > LMCache 官方文档也明确要求使用 `--disable-hybrid-kv-cache-manager` 标志启动 vLLM，并标注为 **mandatory**（强制）。（这是旧版 `LMCacheConnectorV1` 时点的要求。）
-
+>
 > **更新（核对基线 vLLM 8b365ff949，2026-09-25；LMCache 979719d7）**：LMCache 侧的适配已落地——独立发布的多进程 connector `LMCacheMPConnector` 已继承并实现 `SupportsHMA`（LMCache 仓库 `lmcache/integration/vllm/lmcache_mp_connector.py:512`），混合模型 + KV Transfer + HMA 可通过该 connector 组合使用。本节描述的「单 group 假设 / `block_ids[0]`」问题针对的是 vLLM 内置的旧版 `LMCacheConnectorV1`，该 connector 至今未实现 `SupportsHMA`，Mamba 混合模型走旧版 connector 仍然无法启动。
 
 ### 6.3 HMA 关闭后的降级行为
@@ -307,7 +307,7 @@ if not isinstance(self.connector, SupportsHMA):
 | Chunked Local Attention 存在延迟回归           | 默认通过 `VLLM_ALLOW_CHUNKED_LOCAL_ATTN_WITH_HYBRID_KV_CACHE=1` 手动开启                                       |
 | ~~KV Transfer 与 HMA 互斥~~                    | **已解决（分 connector）**（PR #25712 + LMCache 适配）：`OffloadingConnector` 已实现 `SupportsHMA`；LMCache 走 `LMCacheMPConnector` 已实现；vLLM 内置旧版 `LMCacheConnectorV1` 仍未实现 |
 | Mamba 混合模型 + KV Transfer 死局              | 走旧版 `LMCacheConnectorV1` **仍然存在**（未实现多 group block_ids 处理）；改用 `LMCacheMPConnector` 可解       |
-| ~~Native KV Offloading 不支持 HMA~~            | **已支持**（核对基线 8b365ff949）：`OffloadingConnector` 已实现 `SupportsHMA`；早期版本假设所有层共享同一 block table，无法处理多 group 场景 |
+| ~~Native KV Offloading 不支持 HMA~~            | **已支持**（核对基线 8b365ff949）：`OffloadingConnector` 已实现 `SupportsHMA`；早期版本假设所有层共享同一 block table，无法处理多 group 场景（Native Offloading 细节见 [Native KV Offloading 解析](01_native_kv_offloading.md)） |
 | LRU 全局共享                                   | 所有 KV Cache Group 共享同一个 LRU 逐出队列，无法按类型差异化逐出                                              |
 
 ---

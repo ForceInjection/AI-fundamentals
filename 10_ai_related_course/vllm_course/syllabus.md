@@ -38,7 +38,7 @@
 - **现状走读**：`vllm/v1/core/kv_cache_manager.py:131`、`kv_cache_coordinator.py:828`（工厂三分支）、`block_pool.py:107`（唯一池+LRU 链）、`kv_cache_interface.py:682`（KVCacheGroup；**KVCacheGroupId 已不存在**）、`kv_cache_planning.py:1476`（容量换算）。
 - **实验**：同前缀请求的命中观察(`prefix_cache_probe`)；混合注意力模型(Gemma-2/gpt-oss)的分组日志；`--kv-cache-dtype` 对照。
 - **边界**：KVCacheManager 对象图细节 → [KV Cache 八讲](../kv_cache_course/README.md)第 4 讲；容量账本 → 同课第 1-2/8 讲。
-- **演进素材**：`09_inference_system/vllm/module_analysis/pagedattention_retirement.md`（双版本对比）、`attention_mha_mla_nsa.md`、`hybrid_kv_cache_manager_deep_dive.md`（HMA 口径）。
+- **演进素材**：`09_inference_system/vllm/module_analysis/12_pagedattention_retirement.md`（双版本对比）、`06_attention_mha_mla_nsa.md`、`03_hybrid_kv_cache_manager_deep_dive.md`（HMA 口径）。
 
 ### 第 4 讲 · 注意力后端：从 if-else 到后端矩阵
 
@@ -46,7 +46,7 @@
 - **演进**：V0 硬编码 → V1 后端注册表 + platform 自动选择；FlashAttention / FlashInfer / Triton / FlashMLA / FlexAttention 矩阵；按模型架构(MHA/GQA/MLA/NSA)与硬件(CUDA/HIP/CPU)双重过滤。
 - **现状走读**：`vllm/v1/attention/backends/`、backend 注册与选择逻辑、`docs/design/attention_backends.md`。
 - **实验**：`--attention-backend` 强制指定不同后端（注意：旧教程的 `VLLM_ATTENTION_BACKEND` 环境变量已被移除），对比吞吐与告警日志。
-- **外部材料**：仓库 `flashattention_deep_dive.md`（FA1→FA3 原理，演进素材）。
+- **外部材料**：仓库 `11_flashattention_deep_dive.md`（FA1→FA3 原理，演进素材）。
 
 ### 第 5 讲 · CUDA Graph 与编译
 
@@ -70,7 +70,7 @@
 - **演进**：V1 proposer 体系 → MRV2 时代 **Speculator 体系**（改名 + 迁移到 `vllm/v1/worker/gpu/spec_decode/`）；**Medusa 已从 HEAD 移除**（方法值/类/文档全无，仓库旧文作演进素材）；验证融合进 Sampler 路径（非独立 verify 步）。
 - **现状走读**：`vllm/v1/worker/gpu/spec_decode/`（BaseSpeculator 类层级 `speculator.py:74`；ngram Triton 实现 `ngram/speculator.py:151`）、`rejection_sampler.py:152`、`config/speculative.py:113-123`（method 合法值）、`docs/features/speculative_decoding/`。
 - **实验**：ngram 开关对照（零依赖）；acceptance length 日志与 per-position 读取；动态 SD（可选）。
-- **外部材料**：GPU MODE Lecture 22「Hacker's Guide to Speculative Decoding in vLLM」；仓库 `speculative_decoding_landscape.md`（选型框架，含已移除的 Medusa，演进素材）。
+- **外部材料**：GPU MODE Lecture 22「Hacker's Guide to Speculative Decoding in vLLM」；仓库 `15_speculative_decoding_landscape.md`（选型框架，含已移除的 Medusa，演进素材）。
 
 ### 第 8 讲 · 量化
 
@@ -86,7 +86,7 @@
 - **演进**：V0 CacheEngine swap → V0.11 OffloadingSpec/Manager/Handler → 当前分层后端（`vllm/v1/kv_offload/` 的 base/factory/cpu/fs/tiering + `simple_kv_offload/`，ARC 淘汰）；KV Connector 生态(mooncake / nixl / LMCache);disagg prefill。
 - **现状走读**：`vllm/v1/kv_offload/`、`vllm/v1/simple_kv_offload/`、`vllm/distributed/kv_transfer/`、`docs/features/kv_offloading_usage.md`、`disagg_prefill.md`。
 - **实验**：CPU offload 开关下的长上下文负载对照；LMCache connector 起双实例共享前缀。
-- **演进素材**：`09_inference_system/vllm/module_analysis/native_kv_offloading.md`（v0.18 口径，演进素材）、`hybrid_kv_cache_manager_deep_dive.md`；nano 仓 `docs/design/kv-offload.md`。
+- **演进素材**：`09_inference_system/vllm/module_analysis/01_native_kv_offloading.md`（v0.18 口径，演进素材）、`03_hybrid_kv_cache_manager_deep_dive.md`；nano 仓 `docs/design/kv-offload.md`。
 
 ### 第 10 讲 · 生产运维与生态
 

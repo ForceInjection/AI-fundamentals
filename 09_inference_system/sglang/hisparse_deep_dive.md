@@ -117,4 +117,4 @@ HiSparse 把 DSA 的稀疏选择从 attention kernel 的内部优化变成了跨
 - [稀疏注意力分类学：读什么、不读什么、以及为什么读得少不等于存得少](../kv_cache/01_concepts/01_basic/06_sparse_attention_taxonomy.md) — DSA 的机制原理、分类位置及与 Vegas/H2O/CSA 的对比（本文 §1 的上下文）
 - [SGLang 超大规模推理调优案例](sglang-scaling-case-study.md) — SGLang 生产环境中的 KV Cache 竞态与时序缺陷定位
 - [SGLang HiCache 深入详解](hicache_deep_dive.md) — SGLang 分层存储架构，HiSparse 与之在 KV 管理上的协同
-- [投机解码方法全景](../vllm/module_analysis/speculative_decoding_landscape.md) — 稀疏注意力自投机与 speculative decoding 的协同
+- [投机解码方法全景](../vllm/module_analysis/15_speculative_decoding_landscape.md) — 稀疏注意力自投机与 speculative decoding 的协同

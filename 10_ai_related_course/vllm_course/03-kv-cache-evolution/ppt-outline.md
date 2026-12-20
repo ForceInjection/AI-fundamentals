@@ -83,7 +83,7 @@
   - `enable_caching=False` → `NoPrefixCache`（`:843`）
   - 组数 == 1 → `UnitaryKVCacheCoordinator`（`:856`）
   - 组数 > 1 → `HybridKVCacheCoordinator`（`:870`）
-- **辨析框**：「HMA」是生态叫法（混合内存注意力），HEAD 类名是 `HybridKVCacheCoordinator`；旧文 `hybrid_kv_cache_manager_deep_dive.md`（HMA 口径）作演进素材，类名以本讲为准
+- **辨析框**：「HMA」是生态叫法（混合内存注意力），HEAD 类名是 `HybridKVCacheCoordinator`；旧文 `03_hybrid_kv_cache_manager_deep_dive.md`（HMA 口径）作演进素材，类名以本讲为准
 
 ## 第三部分：现状走读（45 min，第 10–17 页）
 

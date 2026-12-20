@@ -10,6 +10,6 @@
 
 - [DeepSeek 昇腾开源栈](../deepseek_ascend/README.md)：另一条昇腾推理路线（DeepSeek 六组件，绑定 Ascend 950）
 - [Ascend950 微架构速查](../../01_hardware_architecture/ascend/Ascend950_微架构速查.md)：下一代昇腾硬件
-- [MLA 的 TP 切分](../vllm/module_analysis/mla_tp_kv_redundancy.md)：TP 组内 KV 全副本与冗余调度（论文 §4.3.3 连接映射的背景）
+- [MLA 的 TP 切分](../vllm/module_analysis/14_mla_tp_kv_redundancy.md)：TP 组内 KV 全副本与冗余调度（论文 §4.3.3 连接映射的背景）
 - [KV 复用总纲](../kv_cache/06_kv_reuse/01_kv-reuse-overview.md)：Context Caching 的「同前缀一致」约束框架
 - [TokenFactory 演讲](../../99_misc/token_factory_talk/README.md)：本文「token 工厂」叙事的骨架

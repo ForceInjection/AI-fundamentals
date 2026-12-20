@@ -129,7 +129,7 @@ MLA 的价值在一张表里看得最清楚：它用 2.25 组 GQA 的缓存拿�
 - 本文的压缩比一律采用 V2 Table 1 公式口径（同形状 MHA 32768 元素 → 576 元素 ≈ 1/57）；93.3% 与 5.76× 是对上一代模型的部署口径，含量化叠加，不可与结构压缩率混用
 - 吸收是「算力换带宽」：Q 侧多一个 $[H \times d_{\text{nope}} \times d_c]$ 的投影矩阵与一次 bmm，换掉每 token 的 K/V 还原；小 batch decode 收益最大，Prefill 阶段引擎普遍走未吸收路径（实现层选择）
 - 真机验证仅覆盖第 0 层、短序列、FP32/FP64 精度；未覆盖多层堆叠、极长序列与 FP8 缓存口径
-- MLA 是 DeepSeek-V2/V3 的选择；DeepSeek-V4 已转向 CSA/HCA 等新架构（本仓《[MLA→CSA/HCA 进化](../../../vllm/module_analysis/deepseek_attention_evolution_mla_to_csa_hca.md)》另有拆解），MLA 的工程资产（FlashMLA、各引擎 MLA 后端）仍在服务存量模型
+- MLA 是 DeepSeek-V2/V3 的选择；DeepSeek-V4 已转向 CSA/HCA 等新架构（本仓《[MLA→CSA/HCA 进化](../../../vllm/module_analysis/08_deepseek_attention_evolution_mla_to_csa_hca.md)》另有拆解），MLA 的工程资产（FlashMLA、各引擎 MLA 后端）仍在服务存量模型
 - GLM-4.7-Flash 等非 DeepSeek 模型沿用同一缓存结构（transformers 官方实现自述沿用 Deepseek V2 的 MLA），但头维度是非对称的（$d_{\text{nope}} \ne d_v$），手搓时别把 DSv3 的形状照抄过去
 
 ## 源文件索引
@@ -146,7 +146,7 @@ MLA 的价值在一张表里看得最清楚：它用 2.25 组 GQA 的缓存拿�
 | SGLang `forward_mla.py`、`memory_pool.py`                       | 吸收实现、MQA 路径、缓存池                                          | :567-570、:739-745、:4456-4460           |
 | deepseek-ai/FlashMLA                                            | MLA decode kernel（初版口径）                                       | §六                                      |
 | 本仓：`03_hand_roll_kv_cache.md`、`17_roofline_optimization.md` | 分页机制、天花板分析                                                | §一                                      |
-| 本仓：`deepseek_attention_evolution_mla_to_csa_hca.md`          | MLA 之后的架构演进                                                  | §六                                      |
+| 本仓：`08_deepseek_attention_evolution_mla_to_csa_hca.md`          | MLA 之后的架构演进                                                  | §六                                      |
 | 配套脚本：`07_hand_roll_mla.py`                                 | 四种实现与真实权重验证                                              | 全文                                     |
 
 ## 参考资料

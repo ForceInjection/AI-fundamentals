@@ -52,7 +52,7 @@ V1 时代的 proposer 体系（`vllm/v1/spec_decode/` 下的 `NgramProposer` / `
 
 ![第 5 页](assets/ppt/slide-05.jpg)
 
-左边是旧教程与仓库旧文 `speculative_decoding_landscape.md` 里「vLLM 六法含 Medusa」的多头草稿路线；右边是当前 HEAD 的事实：method 合法值没有 medusa（config/speculative.py:113-123），类与文档均已移除，这条路线由 EAGLE3 / MTP 承接。旧材料的正确读法三条：保留「多头草稿」的问题定义与设计动机；不再照抄类名、配置和部署命令；以 `SpeculativeMethod` 合法值与当前实现为准，选 EAGLE / EAGLE3 / MTP 等在职路径。外面看到的「六法含 Medusa」说法就此作废。
+左边是旧教程与仓库旧文 `15_speculative_decoding_landscape.md` 里「vLLM 六法含 Medusa」的多头草稿路线；右边是当前 HEAD 的事实：method 合法值没有 medusa（config/speculative.py:113-123），类与文档均已移除，这条路线由 EAGLE3 / MTP 承接。旧材料的正确读法三条：保留「多头草稿」的问题定义与设计动机；不再照抄类名、配置和部署命令；以 `SpeculativeMethod` 合法值与当前实现为准，选 EAGLE / EAGLE3 / MTP 等在职路径。外面看到的「六法含 Medusa」说法就此作废。
 
 **掌握要点**：遇到「六法含 Medusa」能给出移除结论、承接路线与复核锚点（config/speculative.py:113-123）。
 

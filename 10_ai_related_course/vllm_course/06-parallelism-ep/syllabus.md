@@ -56,5 +56,5 @@
 - 官方：`docs/serving/parallelism_scaling.md`（选型指南）、`expert_parallel_deployment.md`、`data_parallel_deployment.md`、`context_parallel_deployment.md`
 - 设计：`docs/design/fused_moe_modular_kernel.md`、`moe_kernel_features.md`、`dbo.md`
 - 博客：「DeepSeek @ 2.2k tok/s/H200 with Wide-EP」（2025-12-17，厂商口径）
-- 演进素材：仓库 `09_inference_system/vllm/module_analysis/` 的 `mla_tp_kv_redundancy.md`（MLA TP 冗余）、`deepseek_blackwell_wide_ep.md`
+- 演进素材：仓库 `09_inference_system/vllm/module_analysis/` 的 `14_mla_tp_kv_redundancy.md`（MLA TP 冗余）、`deepseek_blackwell_wide_ep.md`
 - 对照：nano-vllm 先修课第 8 课（TP 部分）

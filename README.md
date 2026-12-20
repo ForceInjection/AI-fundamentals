@@ -527,17 +527,18 @@ SGLang 以 RadixAttention 前缀缓存和高效调度器著称，涵盖 KV Cache
 **vLLM 核心机制分析**：
 
 - [vLLM 推理系统优化与分析](09_inference_system/vllm/README.md) - vLLM 底层机制和系统架构的深度解构
-- [vLLM 注意力机制演进与支持全景](09_inference_system/vllm/module_analysis/attention_mha_mla_nsa.md) ([配套 PPT](09_inference_system/vllm/module_analysis/attention_mha_mla_nsa.pptx)) - 从 MHA 到 MLA 与 NSA 的架构解析及 vLLM 支持现状
-- [vLLM 内置 KV Cache Offloading 模块解析](09_inference_system/vllm/module_analysis/native_kv_offloading.md) - 原生 KV Cache CPU Offloading 功能原理与实现
-- [vLLM Hybrid KV Cache Manager](09_inference_system/vllm/module_analysis/hybrid_kv_cache_manager_deep_dive.md) - vLLM 针对混合注意力架构的显存优化机制
-- [权重加载慢在哪：vLLM 加载路径全链拆解](09_inference_system/vllm/module_analysis/weight_loading_deep_dive.md) - 默认路径逐帧慢放（mmap 流式 + 裸拷贝 + TP 读放大）、load_format 备选出口、两条 GDS 插件线与零拷贝重启
-- [vLLM CUDA Graphs 深度解析](09_inference_system/vllm/module_analysis/cuda_graph_deep_dive.md) - 深入探讨 vLLM 解码阶段 CUDA Graphs 的核心机制与实践
+- [vLLM 注意力机制演进与支持全景](09_inference_system/vllm/module_analysis/06_attention_mha_mla_nsa.md) ([配套 PPT](09_inference_system/vllm/module_analysis/06_attention_mha_mla_nsa.pptx)) - 从 MHA 到 MLA 与 NSA 的架构解析及 vLLM 支持现状
+- [vLLM 内置 KV Cache Offloading 模块解析](09_inference_system/vllm/module_analysis/01_native_kv_offloading.md) - 原生 KV Cache CPU Offloading 功能原理与实现
+- [vLLM KVConnector 生态源码深拆：PD 传输、存储池与分层卸载](09_inference_system/vllm/module_analysis/02_kv_connector_ecosystem.md) - 树内 18 个连接器按 KV 去向三分（PD 传输/存储池/组合）：Nixl 双向传输 480s TTL、mooncake 两种形态之辨、HF3FS 连接器、OffloadingConnector 分层引擎与无 TTL 淘汰，附 FSOffloadingSpec 文档与源码版本差声明
+- [vLLM Hybrid KV Cache Manager](09_inference_system/vllm/module_analysis/03_hybrid_kv_cache_manager_deep_dive.md) - vLLM 针对混合注意力架构的显存优化机制
+- [权重加载慢在哪：vLLM 加载路径全链拆解](09_inference_system/vllm/module_analysis/05_weight_loading_deep_dive.md) - 默认路径逐帧慢放（mmap 流式 + 裸拷贝 + TP 读放大）、load_format 备选出口、两条 GDS 插件线与零拷贝重启
+- [vLLM CUDA Graphs 深度解析](09_inference_system/vllm/module_analysis/04_cuda_graph_deep_dive.md) - 深入探讨 vLLM 解码阶段 CUDA Graphs 的核心机制与实践
 - [vLLM Router 架构解析](09_inference_system/vllm/routing/router.md) - 高性能、轻量级请求转发系统
 - [vLLM Semantic Router](09_inference_system/vllm/routing/semantic_router_deep_dive.md) - 基于语义的智能路由策略
-- [DeepSeek V4 长上下文注意力支持解析](09_inference_system/vllm/module_analysis/deepseek_v4_attention_support.md) - 深入探讨 vLLM 对 DeepSeek V4 模型高效注意力机制的底层实现与算子优化
-- [PagedAttention 退役的技术原因](09_inference_system/vllm/module_analysis/pagedattention_retirement.md) - 从 MLA 不兼容、两遍遍历浪费带宽、无原生 FP8 计算、模板爆炸等角度分析 PagedAttention 被取代的技术必然性
-- [gpu-memory-utilization 的谢幕：vLLM 如何用「实测」替代「估算」](09_inference_system/vllm/module_analysis/gpu-memory-utilization-retirement.md) - VMM 机制、四步显存核算流程与可增长 KV Cache 的前瞻分析
-- [MLA 的 TP 切分：KV Cache 冗余分析](09_inference_system/vllm/module_analysis/mla_tp_kv_redundancy.md) - MLA 将 KV cache 压缩到标准 MHA 的 ~1.4%（FP8 口径），但 TP 对其显存节省为 0%，冗余率达 87.5%
+- [vLLM 中的 DeepSeek V4：高效长上下文注意力](09_inference_system/vllm/module_analysis/07_deepseek_v4_attention_support.md) - 深入探讨 vLLM 对 DeepSeek V4 模型高效注意力机制的底层实现与算子优化
+- [PagedAttention 退役的技术原因](09_inference_system/vllm/module_analysis/12_pagedattention_retirement.md) - 从 MLA 不兼容、两遍遍历浪费带宽、无原生 FP8 计算、模板爆炸等角度分析 PagedAttention 被取代的技术必然性
+- [gpu-memory-utilization 的谢幕：vLLM 如何用「实测」替代「估算」](09_inference_system/vllm/module_analysis/13_gpu-memory-utilization-retirement.md) - VMM 机制、四步显存核算流程与可增长 KV Cache 的前瞻分析
+- [MLA 的 TP 切分：为什么 8 张 GPU 存了同一份 KV cache](09_inference_system/vllm/module_analysis/14_mla_tp_kv_redundancy.md) - MLA 将 KV cache 压缩到标准 MHA 的 ~1.4%（FP8 口径），但 TP 对其显存节省为 0%，冗余率达 87.5%
 
 **显存与缓存优化**：
 
@@ -624,7 +625,7 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 
 - [vLLM WideEP 架构](09_inference_system/vllm/hardware_optimization/deepseek_blackwell_wide_ep.md) - vLLM 宽端点 (Wide Endpoint) 架构解析
 - [Scaling DeepSeek on Blackwell](09_inference_system/vllm/hardware_optimization/scaling_deepseek_blackwell.pptx) - DeepSeek 在 Blackwell 平台上的扩展性优化
-- [从 MLA 到 CSA + HCA：DeepSeek 注意力架构的进化之路](09_inference_system/vllm/module_analysis/deepseek_attention_evolution_mla_to_csa_hca.md) - 结合 vLLM 推理引擎源码，深度解析 DeepSeek 注意力机制演进
+- [从 MLA 到 CSA + HCA：DeepSeek 注意力架构的进化之路](09_inference_system/vllm/module_analysis/08_deepseek_attention_evolution_mla_to_csa_hca.md) - 结合 vLLM 推理引擎源码，深度解析 DeepSeek 注意力机制演进
 - [155 万亿 tokens/天背后的引擎：DeepInfer 源码拆解](09_inference_system/deepinfer/deepinfer-source-deep-dive.md) - DeepSeek V4.1-Flash 生产推理引擎的源码级拆解：ZOS 异步流水线、DSpark 变长验证、YOCO/SWA 截断与 Wide-EP；引擎核心在仓库里，3FS KV 存储、Entrypoint 前缀匹配、请求级 LB 不在
 - [118 元一卡一小时：DeepInfer 昇腾生产代码拆解（二）](09_inference_system/deepinfer/deepinfer-source-deep-dive-v2.md) - 六周演进（社区 SM120 移植、昇腾代码落地）与关键机制重写（含行号对照），分平台账本：950DT $17.6 vs SM100 $47.5
 

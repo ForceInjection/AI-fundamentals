@@ -46,7 +46,7 @@
 
 - **上稿**（红色）：
   - method 合法值里没有 medusa（`config/speculative.py:113-123`）；类与文档全无
-  - 仓库旧文 `speculative_decoding_landscape.md` 的 Medusa 条目 = 演进素材
+  - 仓库旧文 `15_speculative_decoding_landscape.md` 的 Medusa 条目 = 演进素材
   - 路线被 EAGLE3/MTP 取代（吃 target 隐状态的草稿头，与 MTP 同构）
 - **口播**：「讲义一律以 HEAD 为准——你外面看到的『vLLM 六法含 Medusa』已经过期」
 

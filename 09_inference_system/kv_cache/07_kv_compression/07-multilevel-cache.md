@@ -501,7 +501,7 @@ V4 注册的池里除了锚点和 `swa` 其余五个都是 sidecar，V4.1 是六
 - [SGLang UnifiedRadixTree：一棵树，四种注意力](../../sglang/sglang-unified-radix-tree.md)——组件注册表与 FULL/SWA/MAMBA 各组件的语义，本文 §2.2 的 validator 机制在那里有完整讲解
 - [SGLang KV Pool 管理：物理存储、Radix Tree 索引与请求视图](../../sglang/sglang-kv-pool-management.md)——page size 如何贯穿整个栈
 - [不同注意力类型的 KV Cache 到底长什么样](../01_concepts/01_basic/05_attention_kv_cache_formats.md)——c4a/c128a 的压缩维度与逐 token 字节数
-- [vLLM 中的 DeepSeek V4：高效长上下文注意力](../../vllm/module_analysis/deepseek_v4_attention_support.md)——同一模型在 vLLM 侧的混合 KV 缓存实现
+- [vLLM 中的 DeepSeek V4：高效长上下文注意力](../../vllm/module_analysis/07_deepseek_v4_attention_support.md)——同一模型在 vLLM 侧的混合 KV 缓存实现
 
 ## 参考资料
 

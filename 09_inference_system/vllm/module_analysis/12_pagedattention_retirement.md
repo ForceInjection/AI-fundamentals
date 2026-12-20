@@ -36,7 +36,7 @@ const cache_t* __restrict__ v_cache,  // [num_blocks, num_kv_heads,
                                        //   head_size, block_size]
 ```
 
-但 2025 年以后，DeepSeek V2 引入 MLA——Multi-head Latent Attention。MLA 把 K 和 V 从独立的矩阵压缩为一个低秩表示 `[c_kv, k_rope]`。以 DeepSeek V3 为例，标准 MHA 每 token 每层的 KV 为 $2 \times \mathrm{num heads} \times (qk\_nope + rope + v\_head\_dim)\ \text{dims} = 128 \times (128+64+128) = 40{,}960$ 维；MLA 只存 $\mathrm{kv lora rank} + \mathrm{qk rope head dim} = 512+64 = 576$ 维——约为原来的 $1.4\%$（576/40960，缩减约 $98.6\%$）。
+但 2025 年以后，DeepSeek V2 引入 MLA——Multi-head Latent Attention。MLA 把 K 和 V 从独立的矩阵压缩为一个低秩表示 `[c_kv, k_rope]`。以 DeepSeek V3 为例，标准 MHA 每 token 每层的 KV 为 $\mathrm{num heads} \times (qk\_nope + rope + v\_head\_dim)\ \text{dims} = 128 \times (128+64+128) = 40{,}960$ 维；MLA 只存 $\mathrm{kv lora rank} + \mathrm{qk rope head dim} = 512+64 = 576$ 维——约为原来的 $1.4\%$（576/40960，缩减约 $98.6\%$）。
 
 PagedAttention 的 kernel 期望拿到两个独立的张量，一个叫 `k_cache`，一个叫 `v_cache`。MLA 只给一个压缩表示。PagedAttention 没有从 `[c_kv, k_rope]` 解压回 K 和 V 的代码路径。**这不是一个可以「修一修」就解决的问题——需要从存储格式、计算流程、到显存布局都重新设计。**
 
@@ -60,7 +60,7 @@ v0.25.0 的发布说明从侧面印证了这一点。DeepSeek V4 相关条目占
 
 但 DeepSeek V4-Flash 的 batch 可以达到数十甚至上百——每个请求的 KV 长度在 prefix caching 开启后可能上万 tokens。当 KV 总量远超 L2 cache 时，两遍遍历意味着对 HBM 的访问量翻倍——而 H100 的 FP8 matmul 是 A100 的 $6\times$，HBM 带宽只增长了 $1.7\times$。
 
-FlashMLA 和 FlashAttention 系列（FA1→FA2→FA3）通过 IO-aware tiling 把 QKV 融合为单次遍历——中间 attention matrix 永不离开 SRAM。这是整个 FlashAttention 家族共有的设计，而非 FA3 独有的特性。在 v0.25.0 中，FlashAttention 3 被明确标注为「built against the torch stable API」，意味着它不再是实验性后端，而是稳定接口之上的标准实现。这比 PagedAttention 快的最直接原因，就是少了一遍 HBM 遍历。
+FlashMLA 和 FlashAttention 系列（FA1→FA2→FA3）通过 IO-aware tiling 把 QKV 融合为单次遍历——中间 attention matrix 永不离开 SRAM。这是整个 FlashAttention 家族共有的设计，而非 FA3 独有的特性。IO-aware tiling 的逐层拆解见姊妹篇 [FlashAttention 深度解析](11_flashattention_deep_dive.md)——本篇讲退役原因，该篇讲替代原理。在 v0.25.0 中，FlashAttention 3 被明确标注为「built against the torch stable API」，意味着它不再是实验性后端，而是稳定接口之上的标准实现。这比 PagedAttention 快的最直接原因，就是少了一遍 HBM 遍历。
 
 ## 4. 当模型是 FP8 的，为什么还要 dequant？
 
@@ -95,7 +95,7 @@ switch (head_size) {
 
 $9 \times 3 \times 2 \times 2 \times 2 \times 2 \approx 400$ 个 kernel 实例。每个实例一份完整的 ~500 行模板展开。目的是「支持所有可能的模型配置」。
 
-代价是每一个 kernel 实例都必须在最低公分母硬件上运行——这意味着放弃了 H100 上三个关键能力：**TMA**（Tensor Memory Accelerator，硬件异步从 HBM 搬运数据到 shared memory，不占用 CUDA core 的计算周期）、**wgmma**（warp group 级别的异步 FP8 矩阵乘累加指令，一次发射代替多次 FMA）、**persistent kernel**（thread block 在 SM 上驻留不退出，跨多次迭代复用 register 和 shared memory，消除 kernel launch 开销）。PagedAttention 用的是一套从 A100 时代继承下来的编程模型——`WARP_SIZE=32`、`__syncthreads()` 同步、shared memory 手动管理。对 A100 来说，这套模型是当时最好的选择；对 H100 来说，它放弃了硬件近一半的有效吞吐。
+代价是每一个 kernel 实例都必须在最低公分母硬件上运行——这意味着放弃了 H100 上三个关键能力：**TMA**（Tensor Memory Accelerator，硬件异步从 HBM 搬运数据到 shared memory，不占用 CUDA core 的计算周期）、**wgmma**（warp group 级别的异步矩阵乘累加指令，一次发射代替多次 FMA）、**persistent kernel**（thread block 在 SM 上驻留不退出，跨多次迭代复用 register 和 shared memory，消除 kernel launch 开销）。PagedAttention 用的是一套从 A100 时代继承下来的编程模型——`WARP_SIZE=32`、`__syncthreads()` 同步、shared memory 手动管理。对 A100 来说，这套模型是当时最好的选择；对 H100 来说，它放弃了硬件近一半的有效吞吐。
 
 v0.25.0 的新后端体系正好相反。FlashMLA 按 SM 代独立实现——sm90 decode、sm90 sparse fp8 decode、sm100 prefill、sm100 decode——每一个 SM 代都有自己完整的 `.cu` 文件。但更关键的数字是：v0.25.0 的 `vllm/v1/attention/backends/` 顶层有 21 个通用后端模块，`mla/` 子目录另有 18 个模块、其中定义了 17 个具体 MLA backend 类（`flashattn_mla.py`、`flashattn_mla_sparse.py`、`flashinfer_mla.py`、`flashinfer_mla_sparse.py`、`flashmla.py`、`flashmla_sparse.py`、`triton_mla.py`、`cutlass_mla.py`、`rocm_aiter_mla.py`……此外还有按预填充路径拆分的 `prefill/` 子目录）。这不是冗余。这是承认注意力已经不再是一个可以用单一实现覆盖全部场景的问题。
 

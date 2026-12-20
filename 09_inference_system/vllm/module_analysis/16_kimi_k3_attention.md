@@ -217,3 +217,4 @@ Kimi K3 的注意力设计有两个层面的创新：
 - [Learn Linear Attention From Kimi K3's KDA Mechanism in 20 Lines of Python](https://dev.to/magickong/learn-linear-attention-from-kimi-k3s-kda-mechanism-in-20-lines-of-python-cop)
 - [Kimi K3 HuggingFace](https://huggingface.co/moonshotai/Kimi-K3)
 - [vLLM Recipe: Kimi K3](https://recipes.vllm.ai/moonshotai/Kimi-K3) — 部署配置：TP8/TEP16、all-to-all 后端选择、FP8 KV cache、硬件要求
+- [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](08_deepseek_attention_evolution_mla_to_csa_hca.md) — DeepSeek 侧对同一组长上下文问题的演进路线：MLA 低秩压缩 → NSA 稀疏索引 → CSA/HCA 时域压缩

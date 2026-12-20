@@ -60,6 +60,6 @@ Agent 负载的上下文持续增长，draft 模型自己维护历史既拖低�
 
 - **[Loop Transformer:当「多想一轮」的边际成本趋近零——智谱 GLM-5.4 机制与成本拆解](loop-transformer-glm54.md)**：GLM-5.4 发布文与官方英文博客逐段核对——改造路线为何绕开「从头训不如不共享」的七年包袱、三项工程改动的机制与代价、30B 同参数对照的两个发现（输出长度降 10–14%）、与 MoE 的「少算/深算」对照，以及权重开源前的六条适用边界
 
-> 相关阅读：KV Cache 层面的优化参见 [KV Cache 压缩技术](../kv_cache/01_concepts/06_compression/01_kv_cache_compression.md)；CUDA Graph 层面的解码优化参见 [vLLM CUDA Graphs 深度解析](../vllm/module_analysis/cuda_graph_deep_dive.md)。
+> 相关阅读：KV Cache 层面的优化参见 [KV Cache 压缩技术](../kv_cache/01_concepts/06_compression/01_kv_cache_compression.md)；CUDA Graph 层面的解码优化参见 [vLLM CUDA Graphs 深度解析](../vllm/module_analysis/04_cuda_graph_deep_dive.md)。
 >
 > 联动导航：结合 [`../memory_calc/`](../memory_calc/README.md) 做压缩后的显存重算，用 [`../cost_analysis/`](../cost_analysis/README.md) 验证量化 / 投机带来的单位 token 成本变化，在 [`../reference_design/`](../reference_design/README.md) 下进行整体架构权衡。

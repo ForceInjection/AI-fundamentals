@@ -81,5 +81,5 @@ PD 分离的 KV transfer（vLLM 的 `start_load_kv` 拉取接口、SGLang 的 Mo
 ## 参考资料
 
 - 本系列：[KV 复用总纲](01_kv-reuse-overview.md) · [KVLink](02_kvlink.md) · [DroidSpeak](03_droidspeak.md)
-- 本仓：[CacheBlend 专篇（LMCache 实现）](../02_systems/01_lmcache/14_cache_blend.md) · [SGLang UnifiedRadixTree 解读](../../sglang/sglang-0.5.16-release.md) · [HiCache 深入详解](../../sglang/hicache_deep_dive.md) · [vLLM 原生 KV Offloading](../../vllm/module_analysis/native_kv_offloading.md)
+- 本仓：[CacheBlend 专篇（LMCache 实现）](../02_systems/01_lmcache/14_cache_blend.md) · [SGLang UnifiedRadixTree 解读](../../sglang/sglang-0.5.16-release.md) · [HiCache 深入详解](../../sglang/hicache_deep_dive.md) · [vLLM 原生 KV Offloading](../../vllm/module_analysis/01_native_kv_offloading.md) · [KVConnector 生态深拆](../../vllm/module_analysis/02_kv_connector_ecosystem.md)
 - 上游：[vLLM](https://github.com/vllm-project/vllm) · [SGLang](https://github.com/sgl-project/sglang) · [LMCache](https://github.com/LMCache/LMCache)

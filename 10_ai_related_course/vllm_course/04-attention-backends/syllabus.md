@@ -56,5 +56,5 @@
 ## 参考材料
 
 - 官方：`docs/design/attention_backends.md`（由 `validate_configuration` 自动生成，与 HEAD 强绑定，本课程发现的唯一零滞后文档）
-- 深读（演进素材）：仓库 `09_inference_system/vllm/module_analysis/` 下的 `flashattention_deep_dive.md`（FA1→FA3 原理）、`attention_mha_mla_nsa.md`、`deepseek_attention_evolution_mla_to_csa_hca.md`
+- 深读（演进素材）：仓库 `09_inference_system/vllm/module_analysis/` 下的 `11_flashattention_deep_dive.md`（FA1→FA3 原理）、`06_attention_mha_mla_nsa.md`、`08_deepseek_attention_evolution_mla_to_csa_hca.md`
 - 对照：nano-vllm 先修课第 7 课（if-else 分支）

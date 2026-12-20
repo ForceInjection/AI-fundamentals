@@ -18,7 +18,7 @@ KV Cache 是 decode 阶段的开销主体。一个 70B 模型在 32K 上下文�
 
 ### 1.2 offloading 层只看时间戳，不看重要性
 
-当前 vLLM 的 [Native KV Offloading](../../../vllm/module_analysis/native_kv_offloading.md) 和 SGLang HiCache 的分层存储，卸载策略统一基于时间或访问计数：最久未访问的 block 优先移到 CPU，最常命中的 block（prefix cache）优先留在 GPU。
+当前 vLLM 的 [Native KV Offloading](../../../vllm/module_analysis/01_native_kv_offloading.md) 和 SGLang HiCache 的分层存储，卸载策略统一基于时间或访问计数：最久未访问的 block 优先移到 CPU，最常命中的 block（prefix cache）优先留在 GPU。
 
 这个策略在 prefix-heavy 场景下表现良好——多个请求共享同一段 system prompt，前缀的访问频率直接反映其缓存价值。但进入 decode 阶段后，每个请求的 KV 序列是独一无二的，时间戳无法区分一个"很久没被访问但即将被需要"的 block 和一个"很久没被访问也确实不再需要"的 block。两者的处理应该完全不同。
 
@@ -214,7 +214,7 @@ KV Cache 是 decode 阶段的开销主体。一个 70B 模型在 32K 上下文�
 
 ## 相关阅读
 
-- [投机解码方法全景](../../../vllm/module_analysis/speculative_decoding_landscape.md) — §5.4 讨论了稀疏注意力自投机（StreamingLLM/Vegas），本文从 offloading 视角展开其信号的应用空间
-- [Native KV Offloading 解析](../../../vllm/module_analysis/native_kv_offloading.md) — vLLM 当前 offloading 机制的实现细节，本文的对比基线
+- [投机解码方法全景](../../../vllm/module_analysis/15_speculative_decoding_landscape.md) — §5.4 讨论了稀疏注意力自投机（StreamingLLM/Vegas），本文从 offloading 视角展开其信号的应用空间
+- [Native KV Offloading 解析](../../../vllm/module_analysis/01_native_kv_offloading.md) — vLLM 当前 offloading 机制的实现细节，本文的对比基线
 - [KV Cache 淘汰策略：从滑动窗口到注意力引导的精确淘汰](../05_eviction/01_attention_sinks_and_eviction.md) — Attention Sinks 作为淘汰硬约束，H2O/SnapKV 的永久删除与本文的层级迁移对信号质量的不同要求（见 §4.4）
 - [KV Cache Prefetching：三层预取如何隐藏 KV 访问延迟](03_kv_cache_prefetching.md) — §4.3 的延伸阅读，prefetching 作为 offloading 的逆过程

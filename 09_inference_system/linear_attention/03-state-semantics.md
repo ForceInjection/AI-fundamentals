@@ -64,7 +64,7 @@ KDA 的 TP 切分与全注意力有本质差异。看 SGLang 的投影布局（`
 
 需要划清的是「无通信」的边界：**本地的是注意力计算本身**（状态更新与 chunk 内 attention 都在本卡 head 上完成，不交换 KV 或状态）；**层的输出投影不是**——`o_proj` 是 `RowParallelLinear`（`kimi_linear.py:324`），forward 末尾 `return self.o_proj(core_attn_out)[0]`（:431）仍有一次 all-reduce，与全注意力层相同。所以 KDA 层在 TP 下的**层间通信模式与其他层并无差别**，差别在注意力计算内部：全注意力的计算要处理跨卡可见的 KV（MLA 的 latent 在 TP 下冗余复制），KDA 的状态天然按 head 切开、零共享。
 
-这也让「TP 不能缩短串行步数」的因果关系更清楚（[总览 §2.1](linear-attention-serving.md)）：步数 = ⌈序列长度 / chunk 大小⌉，与并行度无关，加卡只缩短每步延迟。而 KDA 每步的加速空间受 head 数约束：head 是天然的切分维度，TP 超过 head 数后这一维度用尽，进一步的并行只能走 head_dim 切分或其他策略——这与 MLA 的对照点不同（MLA 的瓶颈是 latent KV 在 TP 下冗余复制，而非切分维度耗尽，见 [MLA 的 TP 切分分析](../vllm/module_analysis/mla_tp_kv_redundancy.md)）。
+这也让「TP 不能缩短串行步数」的因果关系更清楚（[总览 §2.1](linear-attention-serving.md)）：步数 = ⌈序列长度 / chunk 大小⌉，与并行度无关，加卡只缩短每步延迟。而 KDA 每步的加速空间受 head 数约束：head 是天然的切分维度，TP 超过 head 数后这一维度用尽，进一步的并行只能走 head_dim 切分或其他策略——这与 MLA 的对照点不同（MLA 的瓶颈是 latent KV 在 TP 下冗余复制，而非切分维度耗尽，见 [MLA 的 TP 切分分析](../vllm/module_analysis/14_mla_tp_kv_redundancy.md)）。
 
 ## 六、结语
 

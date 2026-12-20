@@ -212,7 +212,7 @@ class ARCOffloadingManager:
 
 ## 6. 与 Hybrid KV Cache Manager 的关系
 
-本章讨论 Native Offloading 与 Hybrid KV Cache Manager 之间的兼容性限制及其原因（以 v0.18.0 时点为准；现状见 §6.1 末尾更新说明）。
+本章讨论 Native Offloading 与 Hybrid KV Cache Manager 之间的兼容性限制及其原因（以 v0.18.0 时点为准；现状见 §6.1 末尾更新说明）。Hybrid KV Cache Manager 本身的分组策略与三层架构详见 [Hybrid KV Cache Manager 深度解析](03_hybrid_kv_cache_manager_deep_dive.md)。
 
 ### 6.1 v0.18.0 时的限制
 
@@ -423,7 +423,7 @@ vLLM 的 **Native KV Cache Offloading** 是一个轻量级、高性能的 CPU of
 **主要限制**：
 
 - v0.18.0 时不支持 Hybrid KV Cache Manager（Gemma-3、Qwen 3.5 MoE 等混合模型当时无法使用）；现已支持（`OffloadingConnector` 已实现 `SupportsHMA`）
-- 仅支持 CPU 内存，不支持 Disk / 远程存储
+- 仅支持 CPU 内存，不支持 Disk / 远程存储（注：分层规格 fs/obj/p2p 已在其后版本落地，本条已过时，见 [KVConnector 生态篇](02_kv_connector_ecosystem.md)）
 - 无内容感知去重，可能浪费存储空间
 
 对于生产环境，如果需要更强大的 offloading 能力（如多机共享、磁盘缓存），建议使用 LMCache Connector；如果只需要简单的单机扩展，native offloading 是更轻量的选择。

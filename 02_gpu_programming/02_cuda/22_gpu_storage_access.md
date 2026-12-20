@@ -98,7 +98,7 @@ GDS 有三个容易踩的前置条件。第一，文件必须以 `O_DIRECT` 打�
 
 这条警告在单机实测里可以直接验证（Hopper 代际单卡 + 一块 NVMe 数据盘，CUDA 12.8，`nvidia-fs.ko` 未安装，2 GiB 顺序读，冷缓存）：`cuFileDriverGetProperties` 返回 NVMe 直通位 = 0、compat 允许位 = 1；用不带 `O_DIRECT` 的 fd 注册后，`cuFileRead` 照常成功执行，测得 1.78 GB/s，与手工两跳（buffered `read()` 进 pinned 再 `cudaMemcpy`）的 1.95 GB/s 同档。回落发生了，报错没有发生，性能也确实退回 staging 一档。同一段数据改 `O_DIRECT` 直读进 pinned 再拷显存是 4.80 GB/s；而带 `O_DIRECT` 打开的 cuFileRead 也照样成功执行（直通位为 0，同样只能走 compat），2.20 GB/s，两条 compat 路径都没追上手工最优路径。实测程序与编译运行方法归档在 [code/22_storage_access_verify.cu](code/22_storage_access_verify.cu)。
 
-GDS 的接口仍是「文件偏移 + 长度」的块级传输，读什么由应用在提交时静态决定。checkpoint 加载、训练数据流式喂入这类大块顺序读是它的主场（vLLM 里的兑现是 `fastsafetensors`/`instanttensor` 两个加载出口，见[权重加载路径拆解](../../09_inference_system/vllm/module_analysis/weight_loading_deep_dive.md)）；至于「先算出该读哪几块、再去读」的场景，它接不住，这正是后两个方案的空间。GDS 在 GPUDirect 家族里的位置见[《GPUDirect RDMA 与 Storage 技术详解》](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)。
+GDS 的接口仍是「文件偏移 + 长度」的块级传输，读什么由应用在提交时静态决定。checkpoint 加载、训练数据流式喂入这类大块顺序读是它的主场（vLLM 里的兑现是 `fastsafetensors`/`instanttensor` 两个加载出口，见[权重加载路径拆解](../../09_inference_system/vllm/module_analysis/05_weight_loading_deep_dive.md)）；至于「先算出该读哪几块、再去读」的场景，它接不住，这正是后两个方案的空间。GDS 在 GPUDirect 家族里的位置见[《GPUDirect RDMA 与 Storage 技术详解》](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)。
 
 ## 四、BaM：GPU 自己提交 NVMe 命令
 

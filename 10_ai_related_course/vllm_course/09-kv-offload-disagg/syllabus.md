@@ -56,5 +56,5 @@
 ## 参考材料
 
 - 官方：`docs/features/kv_offloading_usage.md`（587 行，示例可用）、`disagg_prefill.md`、`mooncake_store_connector_usage.md`(XpYd)、`docs/design/nixl_kv_cache_lease.md`（租约）
-- 演进素材：仓库 `hybrid_kv_cache_manager_deep_dive.md`（LMCache 交叉核对，旧锚点）、`native_kv_offloading.md`（v0.18 三件套口径）
+- 演进素材：仓库 `03_hybrid_kv_cache_manager_deep_dive.md`（LMCache 交叉核对，旧锚点）、`01_native_kv_offloading.md`（v0.18 三件套口径）
 - 对照：你 fork 的 `nanovllm/engine/kv_swap.py` + `docs/design/kv-offload.md`（RTX 3090 实测）

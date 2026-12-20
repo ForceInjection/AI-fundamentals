@@ -93,5 +93,5 @@
 - [GPU 访问 SSD 的四种方式](../../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)：本文默认路径在其框架里的位置是 CPU staging，GDS 出口的机制背景。
 - [GPU-SSD 研究地图](../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)：机制线与应用线的谱系，本文的 serving 侧对照。
 - [GPUDirect Storage 与 cuFile](../../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[GDS 基础](../../../01_hardware_architecture/gpudirect/03_gds_basics.md)：fastsafetensors/instanttensor 依赖的 GDS 机制与部署前提。
-- [FlashAttention 深度解析](flashattention_deep_dive.md)：同目录姊妹篇，加载完成之后的计算侧。
+- [FlashAttention 深度解析](11_flashattention_deep_dive.md)：同目录姊妹篇，加载完成之后的计算侧。
 - 上游文档：preload（`docs/features/preload.md`）、layerwise weight updates（`docs/training/weight_updates/layerwise.md`）、ModelExpress（`docs/training/weight_updates/engines/modelexpress.md`）、InstantTensor（`docs/models/extensions/instanttensor.md`）。

@@ -1,6 +1,6 @@
 # vLLM 投机解码方法全景：六种草拟方法的工程选择
 
-> vLLM V1 支持六种投机解码方法——ngram、suffix、Medusa、EAGLE、draft_model、MTP。它们共享同一个 Proposer 抽象框架，但草拟信号的来源、模型依赖、接入成本和收益边界完全不同。本文从 vLLM 的工程视角出发，构建六种方法的分类地图，提供选型决策框架，并追踪 roadmap 中的演进趋势。（核对基线：vLLM 8b365ff949，2026-09-25；「六种」为截稿时口径——`dflash`、`gemma4_mtp`、`step3p5_mtp`、`dspark` 等更新方法已在后续版本出现。）
+> vLLM V1 支持六种投机解码方法——ngram、suffix、Medusa、EAGLE、draft_model、MTP。它们共享同一个 Proposer 抽象框架，但草拟信号的来源、模型依赖、接入成本和收益边界完全不同。本文从 vLLM 的工程视角出发，构建六种方法的分类地图，提供选型决策框架，并追踪 roadmap 中的演进趋势。（核对基线：vLLM 8b365ff949，2026-09-25；「六种」为截稿时口径——`dflash`、`gemma4_mtp`、`step3p5_mtp`、`dspark` 等更新方法已在后续版本出现；六种中的 `medusa` 亦已随 PR #61701 移除。）
 
 ---
 
@@ -163,7 +163,7 @@ MTP 在 vLLM 中走 self-speculation 执行路径：draft 和 target 共用同�
 
 **与 EAGLE 的路径相似但本质不同**。两者在 vLLM 中都走 self-speculation 模式（draft 消费 target 的 hidden state），但 MTP 的草拟结构是预训练产物，EAGLE 的草拟结构是微调/训练产物——前者的草拟质量来自海量预训练数据的优化，后者来自针对性微调的对齐。
 
-关于 MTP 的训练架构（级联模块、loss 设计、14B 参数代价）、推理机制（self-speculation 流程、接受率影响因素）、以及与投机解码的深层对比，参见 [MTP 深度解析：把投机能力训进模型里](../../model_optimization/mtp-multi-token-prediction.md)。
+关于 MTP 的训练架构（级联模块、loss 设计、11-14B 参数代价）、推理机制（self-speculation 流程、接受率影响因素）、以及与投机解码的深层对比，参见 [MTP 深度解析：把投机能力训进模型里](../../model_optimization/mtp-multi-token-prediction.md)。
 
 ---
 
@@ -176,7 +176,7 @@ MTP 在 vLLM 中走 self-speculation 执行路径：draft 和 target 共用同�
 | 额外参数量         |    0     |       0        |      ~0.1%       |        ~1%         |        完整模型        |     ~2%（内置）      |
 | 额外显存           |    0     |       0        |      MB 级       |      百 MB 级      |   GB 级（参数 + KV）   |       参数自带       |
 | 需要专用训练？     |    否    |       否       |       微调       |     微调/训练      |           否           |      预训练阶段      |
-| 需要独立模型文件？ |    否    |       否       | 否（heads 内嵌） |         是         |           是           |          否          |
+| 需要独立模型文件？ |    否    |       否       | 是（需单独 heads 文件） |         是         |           是           |          否          |
 | Draft 前向开销     |    0     |       0        |  极低（线性头）  | 低（轻量 decoder） | 高（完整模型 forward） |     极低（内置）     |
 | 接受率             |  低–中   |     低–中      |      中–高       |         高         |         中–高          |          高          |
 | 适用范围           | 全部模型 |    全部模型    |   特定微调模型   |    特定训练模型    |     同架构大小模型     |   内置 MTP 的模型    |

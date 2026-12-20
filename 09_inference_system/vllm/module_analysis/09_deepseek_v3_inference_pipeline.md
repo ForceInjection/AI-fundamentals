@@ -122,7 +122,7 @@ hidden_states, residual = self.input_layernorm(hidden_states, residual)
 
 ## 三、第二阶段：MLA Attention — 7168 维的压缩与展开
 
-MLA 的原理已有专文（[MLA 的 TP 切分：为什么 8 张 GPU 存了同一份 KV cache](mla_tp_kv_redundancy.md)），这里聚焦于**一个 token 在 attention forward 中的实时数据流**。
+MLA 的原理已有专文——压缩与矩阵吸收的数学推导见 [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](08_deepseek_attention_evolution_mla_to_csa_hca.md)，TP 切分下的冗余分析见 [MLA 的 TP 切分：为什么 8 张 GPU 存了同一份 KV cache](14_mla_tp_kv_redundancy.md)，这里聚焦于**一个 token 在 attention forward 中的实时数据流**。
 
 MLA 的思路可以用"写摘要"来理解。假设你每读一个词，要写一份信息卡片供后续查阅——标准 MHA 的做法是把词的完整信息（每个头 192 维的检索标签 K + 128 维的内容摘要 V，共 ~80 KB）一字不漏地抄下来。MLA 的发现是：每份卡片的信息冗余度很高，其实可以用极短的笔记（512 维的压缩状态 kv_c）概括全部内容，再配合一个不能省略的位置戳（64 维 k_rope，类似"第 37 页第 2 段"这样的坐标）。需要查阅时，把压缩笔记展开回完整的标签和摘要——恢复质量几乎无损耗，但卡片盒的厚度减少了 98%。
 
@@ -465,9 +465,10 @@ MoE FFN 占每层延迟的 ~72%——这是 DeepSeek-V3 decode 的最大性能�
 
 - [vLLM `deepseek_v2.py` 源码](https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/models/deepseek_v2.py)
 - [SGLang `deepseek_v2.py` 源码](https://github.com/sgl-project/sglang/blob/main/python/sglang/srt/models/deepseek_v2.py)
-- [DeepSeek-V4 端到端推理 Pipeline 走读](deepseek_v4_inference_pipeline.md) — V4 架构的根本性重构：mHC 多流残差、MQA+CSA/HCA、Hash-MoE
+- [DeepSeek-V4 端到端推理 Pipeline 走读](10_deepseek_v4_inference_pipeline.md) — V4 架构的根本性重构：mHC 多流残差、MQA+CSA/HCA、Hash-MoE
+- [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](08_deepseek_attention_evolution_mla_to_csa_hca.md) — MLA 数学推导与 V2→V3.2→V4 注意力演进
 - [DeepSeek-V3 配置](https://huggingface.co/deepseek-ai/DeepSeek-V3-Base/blob/main/configuration_deepseek.py)
-- [MLA 的 TP 切分：为什么 8 张 GPU 存了同一份 KV cache](mla_tp_kv_redundancy.md)
-- [投机解码方法全景：六种草拟策略的工程选择](speculative_decoding_landscape.md)
+- [MLA 的 TP 切分：为什么 8 张 GPU 存了同一份 KV cache](14_mla_tp_kv_redundancy.md)
+- [投机解码方法全景：六种草拟方法的工程选择](15_speculative_decoding_landscape.md)
 - [MTP 多 Token 预测：训练、推理与 Self-Speculation](../../model_optimization/mtp-multi-token-prediction.md)（`model_optimization/` 目录）
 - [专家并行（EP）深度解析](../../parallelism/expert_parallelism_deep_dive.md)

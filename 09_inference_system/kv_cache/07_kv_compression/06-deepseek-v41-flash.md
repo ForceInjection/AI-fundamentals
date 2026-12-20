@@ -68,7 +68,7 @@ _图源：DeepSeek-V4.1-Flash 技术报告 Figure 1(b)。_
 
 不对称激活（prefill 8B、decode 16B）则对着 Agent 负载的形态设计：输入重、输出轻。报告反复强调这一点：长程 Agent 让工作负载越来越 input-heavy，prefill 侧的参数激活量因此被单独拿出来优化。
 
-仓库里记录过 vLLM 官方博客的一组数据：V4 在 1M 上下文、bf16 下约 9.62 GiB 每序列（[vLLM 中的 DeepSeek V4](../../vllm/module_analysis/deepseek_v4_attention_support.md) §8.7 倍节省估算背后的算术）。它和 890 B/token 不能相除，两者不是同一件事：
+仓库里记录过 vLLM 官方博客的一组数据：V4 在 1M 上下文、bf16 下约 9.62 GiB 每序列（[vLLM 中的 DeepSeek V4](../../vllm/module_analysis/07_deepseek_v4_attention_support.md) §8.7 倍节省估算背后的算术）。它和 890 B/token 不能相除，两者不是同一件事：
 
 |          | 9.62 GiB（vLLM 博客）           | 890 B/token（报告）       |
 |----------|---------------------------------|---------------------------|
@@ -441,7 +441,7 @@ effort 25 → 100：8 个推理密集 benchmark 平均 Pass@1   67.1% → 76.3%
 
 **一处引擎自陈的局限**：SGLang cookbook 写明「output is not bitwise stable across batch composition today」，且 `--enable-deterministic-inference` 在该后端被拒绝。同一个请求在不同 batch 组成下输出可能不同。对做回归测试与结果复现的人来说，这是条硬约束。
 
-作为对照，V4 这边仓库里记录得更细：混合 KV 缓存用逻辑块 256 个原生 token 位置、按 `block_size × compress_ratio × per_entry_size` 归并成三种页面大小桶、压缩器状态注册为滑动窗口规范（[vLLM 中的 DeepSeek V4](../../vllm/module_analysis/deepseek_v4_attention_support.md)）。
+作为对照，V4 这边仓库里记录得更细：混合 KV 缓存用逻辑块 256 个原生 token 位置、按 `block_size × compress_ratio × per_entry_size` 归并成三种页面大小桶、压缩器状态注册为滑动窗口规范（[vLLM 中的 DeepSeek V4](../../vllm/module_analysis/07_deepseek_v4_attention_support.md)）。
 
 **对我们这边判断的修正。** 连同开头说的跨层共享，一共三处需要更新：
 
@@ -469,8 +469,8 @@ CSA2 的三个乘性维度也是同一路数：先搭一个坐标系，再找出
 
 - [条件记忆：DeepSeek V4.1 Engram 如何用 O(1) 查表换掉一层计算](../../engram/01-engram-deep-dive.md)：本文 §八 Engram 的源码级展开，官方 demo 与 SGLang 实现、LPDDR 换 HBM 的优势与代价
 - [当百万 Token KV Cache 从 250GB 降到 5GB](05-post-kv-cache-era.md)：本文的出发点，三处判断在本文中被更新
-- [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](../../vllm/module_analysis/deepseek_attention_evolution_mla_to_csa_hca.md)：V2→V3→V3.2→V4 的完整演进，含 vLLM 源码级实现
-- [vLLM 中的 DeepSeek V4：高效长上下文注意力](../../vllm/module_analysis/deepseek_v4_attention_support.md)：混合 KV 缓存、算子融合与多流编排
+- [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](../../vllm/module_analysis/08_deepseek_attention_evolution_mla_to_csa_hca.md)：V2→V3→V3.2→V4 的完整演进，含 vLLM 源码级实现
+- [vLLM 中的 DeepSeek V4：高效长上下文注意力](../../vllm/module_analysis/07_deepseek_v4_attention_support.md)：混合 KV 缓存、算子融合与多流编排
 - [不同注意力类型的 KV Cache 到底长什么样](../01_concepts/01_basic/05_attention_kv_cache_formats.md)：CSA/HCA 的存储形态与逐 token 字节数
 - [稀疏注意力分类学](../01_concepts/01_basic/06_sparse_attention_taxonomy.md)：CSA/HCA 在稀疏注意力三条路线中的位置
 - [一切皆插件：DeepSeek Harness 是怎么把 Agent 装起来的](../../../08_agentic_system/agent_infra/05_deepseek-harness-deep-dive.md)：V4.1 评测所用的 harness

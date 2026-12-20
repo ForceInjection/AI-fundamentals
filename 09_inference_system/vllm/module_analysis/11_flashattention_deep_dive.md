@@ -279,5 +279,6 @@ FlashAttention: Q分块 × K/V分块 → SRAM内完成 GEMM+softmax+output → �
 - [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-Precision](https://arxiv.org/abs/2407.08608) (Shah et al., 2024) — FA3 Hopper 优化
 - [vLLM FlashAttention Backend](https://github.com/vllm-project/vllm/blob/main/vllm/v1/attention/backends/flash_attn.py) — 工业集成
 - [vLLM `flash_attn_interface.py`](https://github.com/vllm-project/vllm/blob/main/vllm/vllm_flash_attn/flash_attn_interface.py) — FA2/FA3/FA4 版本选择
-- [PagedAttention 退役的技术原因](pagedattention_retirement.md)
-- [MLA 的 TP 切分：为什么 8 张 GPU 存了同一份 KV cache](mla_tp_kv_redundancy.md)
+- [PagedAttention 退役的技术原因](12_pagedattention_retirement.md)
+- [权重加载慢在哪：vLLM 加载路径全链拆解](05_weight_loading_deep_dive.md)
+- [MLA 的 TP 切分：为什么 8 张 GPU 存了同一份 KV cache](14_mla_tp_kv_redundancy.md)

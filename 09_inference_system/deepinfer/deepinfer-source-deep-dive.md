@@ -193,5 +193,5 @@ README 第 38 行列了三项缺失：KV cache system、VE/Prefill/Decode disagg
 - [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)，模型权重。
 - [deepseek-recipe](https://github.com/deepseek-ai/deepseek-recipe)，MIT，API 协议与 token 编解码组件。
 - [vLLM](https://github.com/vllm-project/vllm)、[SGLang](https://github.com/sgl-project/sglang)，对照框架。
-- 本站：[DeepSeek-V4 端到端推理 Pipeline 走读](../vllm/module_analysis/deepseek_v4_inference_pipeline.md)、[Engram：条件记忆与主机内存参数](../engram/01-engram-deep-dive.md)、[vLLM WideEP 架构](../vllm/hardware_optimization/deepseek_blackwell_wide_ep.md)。
+- 本站：[DeepSeek-V4 端到端推理 Pipeline 走读](../vllm/module_analysis/10_deepseek_v4_inference_pipeline.md)、[Engram：条件记忆与主机内存参数](../engram/01-engram-deep-dive.md)、[vLLM WideEP 架构](../vllm/hardware_optimization/deepseek_blackwell_wide_ep.md)。
 - 本站：[DeepSeek 推理集群单卡经济学](../cost_analysis/deepseek_inference_cluster_unit_economics.md)，这篇算的是账本，本篇拆的是引擎。

@@ -56,7 +56,7 @@ SGLang 在 2026-09-18 合入了运行时角色切换（PR #28403），是上游�
 
 三个值得跟踪的观察点：上游（SGLang/vLLM）会不会吸收 branch 信号，radix 树的 extra_key 机制离「按分支隔离/复用」只差一个语义升级；Mooncake/3FS 存储生态会不会实现「直读对端 L2」绕开 L3 三跳（vLLM 的 Mooncake connector 已经在 GPU 内存直注册的方向上）；以及 Evolving Infra 会不会开源，论文发布即公开了 trace 数据集，代码是下一个自然动作。
 
-与本仓锚点：四连锁的诊断见 [总纲](01_agent-workload-serving.md)；三件套的机制与数字见 [Evolving Infra 论文精读](02_evolving-infra.md)；分支计数的复用语义与本仓 [KV 复用总纲](../kv_cache/06_kv_reuse/01_kv-reuse-overview.md) §六 的「可声明接口」展望互为印证；HiCache 的 L1/L2/L3 分层与 Dynamo KV 事件机制分别见 [HiCache 深入详解](../sglang/hicache_deep_dive.md) 与 [Native KV Offloading](../vllm/module_analysis/native_kv_offloading.md)。
+与本仓锚点：四连锁的诊断见 [总纲](01_agent-workload-serving.md)；三件套的机制与数字见 [Evolving Infra 论文精读](02_evolving-infra.md)；分支计数的复用语义与本仓 [KV 复用总纲](../kv_cache/06_kv_reuse/01_kv-reuse-overview.md) §六 的「可声明接口」展望互为印证；HiCache 的 L1/L2/L3 分层与 Dynamo KV 事件机制分别见 [HiCache 深入详解](../sglang/hicache_deep_dive.md) 与 [Native KV Offloading](../vllm/module_analysis/01_native_kv_offloading.md)。
 
 ## 参考资料
 

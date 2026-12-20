@@ -799,7 +799,7 @@ c128a_sliding_window = 128        # coff * compress_ratio
 ## 参考
 
 1. DeepSeek-V2 技术报告：<https://arxiv.org/abs/2405.04434>
-2. vLLM 项目源码：<https://github.com/vllm-project/vllm> (2026年5月8日)
+2. vLLM 项目源码：<https://github.com/vllm-project/vllm>（正文行号核对基线 8b365ff949，2026-09-25，见附录 A.2）
 3. DeepSeek-V4 技术报告（2026年4月）：<https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/DeepSeek_V4.pdf>
 4. FlashMLA 开源实现：<https://github.com/deepseek-ai/FlashMLA>
 5. vLLM DeepSeek V4 官方博客：<https://vllm.ai/blog/deepseek-v4>

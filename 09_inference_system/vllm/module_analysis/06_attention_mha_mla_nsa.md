@@ -382,17 +382,17 @@ vllm serve THUDM/glm-5-9b --trust-remote-code --attention-backend FLASHMLA_SPARS
 
 ## 参考文献
 
-1. vLLM Project. _Attention Backends_. https://github.com/vllm-project/vllm/blob/main/docs/design/attention_backends.md
-2. vLLM Project. _标准注意力与 MLA 层实现_. https://github.com/vllm-project/vllm/tree/main/vllm/model_executor/layers/attention
-3. vLLM Project. _后端枚举与平台选择_. https://github.com/vllm-project/vllm/blob/main/vllm/v1/attention/backends/registry.py
-4. vLLM Project. _自动选择与手动校验机制_. https://github.com/vllm-project/vllm/blob/main/docs/design/attention_backends.md
-5. vLLM Project. _DeepSeek 模型路径与 Indexer 集成_. https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/models/deepseek_v2.py
-6. vLLM Project. _MLA 架构识别_. https://github.com/vllm-project/vllm/blob/main/vllm/transformers_utils/model_arch_config_convertor.py
+1. vLLM Project. _[Attention Backends](https://github.com/vllm-project/vllm/blob/main/docs/design/attention_backends.md)_.
+2. vLLM Project. _[标准注意力与 MLA 层实现](https://github.com/vllm-project/vllm/tree/main/vllm/model_executor/layers/attention)_.
+3. vLLM Project. _[后端枚举与平台选择](https://github.com/vllm-project/vllm/blob/main/vllm/v1/attention/backends/registry.py)_.
+4. vLLM Project. _[自动选择与手动校验机制](https://github.com/vllm-project/vllm/blob/main/docs/design/attention_backends.md)_.
+5. vLLM Project. _[DeepSeek 模型路径与 Indexer 集成](https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/models/deepseek_v2.py)_.
+6. vLLM Project. _[MLA 架构识别](https://github.com/vllm-project/vllm/blob/main/vllm/transformers_utils/model_arch_config_convertor.py)_.
 7. A. Liu et al., "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model," arXiv preprint arXiv:2405.04434, 2024.
-8. vLLM Project. _ModelConfig.use_mla 配置逻辑_. https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py
-9. vLLM Project. _稀疏 MLA 后端约束_. https://github.com/vllm-project/vllm/blob/main/vllm/v1/attention/backends/mla/flashinfer_mla_sparse.py
-10. vLLM Project. _DeepSeek-V3.2 Indexer 后端_. https://github.com/vllm-project/vllm/blob/main/vllm/v1/attention/backends/mla/indexer.py
-11. vLLM Project. _KV Cache Offloading 配置与流转_. https://github.com/vllm-project/vllm/blob/main/vllm/config/vllm.py
-12. vLLM Project. _统一 KV Cache 规格校验_. https://github.com/vllm-project/vllm/blob/main/vllm/v1/core/kv_cache_utils.py
-13. KuntaiDu. _\[Core\]\[Hybrid allocator + kv connector 1/n\] Enable hybrid allocator + KV cache connector_. https://github.com/vllm-project/vllm/pull/25712
-14. vLLM Project. _OffloadingConnector（已实现 SupportsHMA）_. https://github.com/vllm-project/vllm/blob/main/vllm/distributed/kv_transfer/kv_connector/v1/offloading_connector.py
+8. vLLM Project. _[ModelConfig.use_mla 配置逻辑](https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py)_.
+9. vLLM Project. _[稀疏 MLA 后端约束](https://github.com/vllm-project/vllm/blob/main/vllm/v1/attention/backends/mla/flashinfer_mla_sparse.py)_.
+10. vLLM Project. _[DeepSeek-V3.2 Indexer 后端](https://github.com/vllm-project/vllm/blob/main/vllm/v1/attention/backends/mla/indexer.py)_.
+11. vLLM Project. _[KV Cache Offloading 配置与流转](https://github.com/vllm-project/vllm/blob/main/vllm/config/vllm.py)_.
+12. vLLM Project. _[统一 KV Cache 规格校验](https://github.com/vllm-project/vllm/blob/main/vllm/v1/core/kv_cache_utils.py)_.
+13. KuntaiDu. _[\[Core\]\[Hybrid allocator + kv connector 1/n\] Enable hybrid allocator + KV cache connector](https://github.com/vllm-project/vllm/pull/25712)_.
+14. vLLM Project. _[OffloadingConnector（已实现 SupportsHMA）](https://github.com/vllm-project/vllm/blob/main/vllm/distributed/kv_transfer/kv_connector/v1/offloading_connector.py)_.

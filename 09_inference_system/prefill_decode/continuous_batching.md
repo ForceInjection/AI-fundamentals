@@ -368,5 +368,5 @@ vLLM V1 和 SGLang 在这个共同框架下做了不同的选择：
 - [SGLang Schedule Policy 源码](https://github.com/sgl-project/sglang/blob/main/python/sglang/srt/managers/schedule_policy.py) — `PrefillAdder`（L621），`add_one_req()`（L1347）
 - [SGLang 调度器：请求编排与 Batch 调度](../sglang/sglang-scheduler.md) — SGLang 调度器的完整源码分析
 - [SGLang Chunked Prefill — 原理与代码实现](../sglang/chunked_prefill.md)
-- [PagedAttention 退役的技术原因](../vllm/module_analysis/pagedattention_retirement.md)
+- [PagedAttention 退役的技术原因](../vllm/module_analysis/12_pagedattention_retirement.md)
 - [SGLang KV Cache Pool 三层管理模型](../sglang/sglang-kv-pool-management.md)

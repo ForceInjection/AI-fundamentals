@@ -147,7 +147,7 @@ Full CUDA Graph 的 padding 只浪费计算，不占 KV Cache 空间——paddin
 - [PagedAttention 原理介绍](../01_basic/02_paged_attention.md) — Block table 的虚拟→物理映射机制
 - [投机解码如何与 KV Cache 交互](../03_scheduling/02_vllm_spec_decode.md) — `num_spec_tokens` 改变 query_len 导致 re-capture
 - [KV Cache Prefetching](../07_offloading/03_kv_cache_prefetching.md) — `requires_piecewise_for_cudagraph` 与异步 KV 加载的交互
-- [vLLM CUDA Graph 深度解析](../../../vllm/module_analysis/cuda_graph_deep_dive.md) — 从模型执行视角的完整 CUDA Graph 分析
+- [vLLM CUDA Graph 深度解析](../../../vllm/module_analysis/04_cuda_graph_deep_dive.md) — 从模型执行视角的完整 CUDA Graph 分析
 
 [^1]: vLLM 配置源码 [`vllm/config/compilation.py`](https://github.com/vllm-project/vllm/blob/main/vllm/config/compilation.py) 与 [`vllm/config/vllm.py`](https://github.com/vllm-project/vllm/blob/main/vllm/config/vllm.py) — `CUDAGraphMode` 枚举定义 `NONE`/`PIECEWISE`/`FULL`/`FULL_DECODE_ONLY`/`FULL_AND_PIECEWISE` 五种模式；`cudagraph_capture_sizes` 的默认集合由 `VllmConfig._set_cudagraph_sizes` 计算：`[1, 2, 4] + list(range(8, 256, 8)) + list(range(256, max_size + 1, 16))`，`max_size` 默认 512、数据中心版 Blackwell GPU 为 1024；`FULL_AND_PIECEWISE` 为 V1 默认。
 

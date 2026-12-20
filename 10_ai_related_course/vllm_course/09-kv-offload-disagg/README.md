@@ -71,7 +71,7 @@
 
 | 内容                           | 本讲           | 去处                                                                                  |
 | ------------------------------ | -------------- | ------------------------------------------------------------------------------------- |
-| LMCache / NIXL / Mooncake 内部 | 只讲接口与角色 | 各自官方文档；仓库旧文 `hybrid_kv_cache_manager_deep_dive.md`（LMCache 交叉核对沿用） |
+| LMCache / NIXL / Mooncake 内部 | 只讲接口与角色 | 各自官方文档；仓库旧文 `03_hybrid_kv_cache_manager_deep_dive.md`（LMCache 交叉核对沿用） |
 | NIXL 协议与租约实现            | 只讲租约语义   | `docs/design/nixl_kv_cache_lease.md`                                                  |
 | tiering 二级层各 manager 实现  | 只讲接口与注册 | 源码自读                                                                              |
 

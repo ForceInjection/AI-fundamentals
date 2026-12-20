@@ -15,9 +15,9 @@ DeepSeek-V4 不是 V3 的增量升级。这是一次根本性的架构重构—�
 | 每 token 激活专家 | 8/256 + 1 shared              | **6/256** + 1 shared                                      |
 | 输出投影          | 标准 Linear                   | **Grouped Output Projection**（8 组低秩压缩）             |
 
-V4 的设计方向很明确：**用一半的隐藏维度、更少的层数，通过更复杂的每层计算，在相同参数预算下获得更强的性能。** 本文以 V4-Flash（285B 参数）的标准配置为舞台，跟踪一个 decode token 穿越 43 层 V4 的完整旅程。注意 V4-Pro（1.6T 参数）有 61 层（30 CSA + 31 HCA），架构设计相同但层数和参数规模更大。已有文章（[DeepSeek 注意力架构进化](deepseek_attention_evolution_mla_to_csa_hca.md)）附录中的 61 层配置是针对 V4-Pro 的。
+V4 的设计方向很明确：**用一半的隐藏维度、更少的层数，通过更复杂的每层计算，在相同参数预算下获得更强的性能。** 本文以 V4-Flash（285B 参数）的标准配置为舞台，跟踪一个 decode token 穿越 43 层 V4 的完整旅程。注意 V4-Pro（1.6T 参数）有 61 层（30 CSA + 31 HCA），架构设计相同但层数和参数规模更大。已有文章（[DeepSeek 注意力架构进化](08_deepseek_attention_evolution_mla_to_csa_hca.md)）附录中的 61 层配置是针对 V4-Pro 的。
 
-> 已有专文覆盖 DeepSeek 注意力从 MLA 到 CSA/HCA 的演进（[DeepSeek 注意力架构进化](deepseek_attention_evolution_mla_to_csa_hca.md)）。本文聚焦于 **forward pipeline 的完整数据流**——各组件以什么顺序被调用、什么形状的 tensor 在传递、数据依赖关系如何——不重复展开注意力机制的数学推导。
+> 已有专文覆盖 DeepSeek 注意力从 MLA 到 CSA/HCA 的演进（[DeepSeek 注意力架构进化](08_deepseek_attention_evolution_mla_to_csa_hca.md)）。本文聚焦于 **forward pipeline 的完整数据流**——各组件以什么顺序被调用、什么形状的 tensor 在传递、数据依赖关系如何——不重复展开注意力机制的数学推导。
 
 ---
 
@@ -37,17 +37,17 @@ Embedding: nn.Embedding(129280, 4096)      → hidden_states: (1, 4096)
   └─────────────────────────────────────────────────────────┘
   │
   ▼
-┌─ Layer 0 (Hash-MoE + HCA, compress_rate=128) ──────────────┐
-│  attn_hc → Attention(sliding 128 + HCA compressor) → mix   │
+┌─ Layer 0 (Hash-MoE + 滑窗, 无压缩支路) ────────────────────┐
+│  attn_hc → Attention(sliding 128)                → mix     │
 │  ffn_hc  → HashMoE(frozen routing)               → mix     │
 └───────────────────────────────────────────────────────────┘
   │
   ▼
-  ... Layers 1–2 (Hash-MoE + HCA) ...
+  ... Layer 1 (Hash-MoE + 滑窗) · Layer 2 (Hash-MoE + CSA, rate=4) ...
   │
   ▼
-┌─ Layer 3 (MoE + CSA, compress_rate=4) ─────────────────────┐
-│  attn_hc → Attention(sliding 128 + CSA compressor+Indexer)│
+┌─ Layer 3 (MoE + HCA, compress_rate=128) ───────────────────┐
+│  attn_hc → Attention(sliding 128 + HCA compressor)        │
 │  ffn_hc  → MoE(top-6 from 256)                            │
 └───────────────────────────────────────────────────────────┘
   │
@@ -229,11 +229,11 @@ self.kv_proj = nn.Linear(config.hidden_size, self.head_dim, bias=False)
 
 | 类型                | 压缩率 | 索引器            | 默认使用情况                       |
 | ------------------- | ------ | ----------------- | ---------------------------------- |
-| `sliding_attention` | 无压缩 | 无                | 可选，但默认配置中不使用           |
-| HCA                 | 128:1  | 无                | 默认配置的前 2 层，后续与 CSA 交替 |
+| `sliding_attention` | 无压缩 | 无                | 默认配置的前 2 层（Layer 0/1）     |
+| HCA                 | 128:1  | 无                | Layer 3 起与 CSA 交替              |
 | CSA                 | 4:1    | Lightning Indexer | 默认配置中与 HCA 交替              |
 
-滑动窗口（128 token）是**所有类型的公共基础**——即使是 HCA/CSA 层也保留窗口内的完整 KV。HCA/CSA 在窗口之上增加了压缩支路：HCA 每 128 token 压 1 条摘要，CSA 每 4 token 压 1 条并用 Indexer 做稀疏检索。默认配置中前 3 层为 HCA（前 2 层 bootstrap + 交替以 HCA 起始），后续 CSA 与 HCA 交替排列。
+滑动窗口（128 token）是**所有类型的公共基础**——即使是 HCA/CSA 层也保留窗口内的完整 KV。HCA/CSA 在窗口之上增加了压缩支路：HCA 每 128 token 压 1 条摘要，CSA 每 4 token 压 1 条并用 Indexer 做稀疏检索。默认配置的前两层为纯滑窗层（`compress_ratios` 前两项为 0，vLLM `get_compress_ratios` docstring 原话 0 = sliding window），Layer 2 起 CSA 与 HCA 交替排列，首个 HCA 在 Layer 3；43 层中共 CSA 21 层、HCA 20 层。
 
 以下动画演示了 CSA（c4a）注意力处理 13 个 token 的过程——压缩 token（彩色方块）如何覆盖滑动窗口外的历史，Indexer 如何选出最相关的几条参与注意力计算：
 
@@ -366,7 +366,7 @@ logits = self.lm_head(hidden_states)              # (1, 129280)
 
 MTP 的原理已有专文（[MTP 多 Token 预测](../../model_optimization/mtp-multi-token-prediction.md)），这里简化为它在 V4 forward pipeline 中的位置。
 
-DeepSeek-V4 配置 `num_nextn_predict_layers=1`（1 个 MTP 模块）。MTP forward 发生在主模型 forward 之后、采样之前，读取多个中间层的 hidden states 来预测后续 token：
+DeepSeek-V4 配置 `num_nextn_predict_layers=1`（1 个 MTP 模块）。MTP forward 发生在主模型 forward 之后、采样之前，读取主模型的 pre-hc_head 残差流（`get_mtp_target_hidden_states()` 返回的单一缓冲，vLLM `nvidia/model.py:1435`）来预测后续 token：
 
 ```text
 Step T:   主 forward → sampled token t_{T+1}
@@ -436,7 +436,8 @@ V4 的设计哲学是 **"少即是多"**。隐藏维度减半（4096）、层数
 - [DeepseekV4Config 源码](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Base/blob/main/configuration_deepseek_v4.py)
 - [vLLM DeepseekV4Config](https://github.com/vllm-project/vllm/blob/main/vllm/transformers_utils/configs/deepseek_v4.py)
 - [SGLang `deepseek_v4.py` 源码](https://github.com/sgl-project/sglang/blob/main/python/sglang/srt/models/deepseek_v4.py)
-- [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](deepseek_attention_evolution_mla_to_csa_hca.md) — CSA/HCA 的详细数学推导与设计权衡
-- [DeepSeek-V3 端到端推理 Pipeline 走读](deepseek_v3_inference_pipeline.md) — V3 架构的对照参考
+- [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](08_deepseek_attention_evolution_mla_to_csa_hca.md) — CSA/HCA 的详细数学推导与设计权衡
+- [vLLM 中的 DeepSeek V4：高效长上下文注意力](07_deepseek_v4_attention_support.md) — vLLM 官方博客译文：c4a/c128a 设计动机、KV cache 节省估算附录与部署命令
+- [DeepSeek-V3 端到端推理 Pipeline 走读](09_deepseek_v3_inference_pipeline.md) — V3 架构的对照参考
 - [MTP 多 Token 预测：训练、推理与 Self-Speculation](../../model_optimization/mtp-multi-token-prediction.md)
 - [专家并行（EP）深度解析](../../parallelism/expert_parallelism_deep_dive.md)

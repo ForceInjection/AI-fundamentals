@@ -108,7 +108,7 @@ decode 节点只写不读：decode 从 host 取数会停整批，上游 SGLang �
 
 **适用边界**：做 agent serving 基础设施的读者，§3 的动机实验与 §4.3 的计数规则是全文信息密度最高的两节；引用数字全部注意作者自报口径与「up to」取最好设置；复现或选型要对照三个 commit（Dynamo v1.5.1、SGLang 带 role-switch PR、Arrow 重实现）与 36 卡 GB300 的硬件前提；harness 侧需要评估打点改造的成本。
 
-与本仓库已有内容的锚点：[Agent 推理服务总纲](01_agent-workload-serving.md)诊断的四个连锁问题（KV 生命周期错配、调度语义失真、会话粘性、容量公式失效）在这篇论文里逐一有了基础设施侧的回应，续篇《基础设施的回应》将按此映射展开；[KV 复用总纲](../kv_cache/06_kv_reuse/01_kv-reuse-overview.md) §六 的可声明接口展望与本文 §四/判断三对读；[CloudMatrix384 论文](../cloudmatrix_infer/cloudmatrix384-tokenfactory.md)的 PDC 三池固定角色与本文的对称角色 + 在线换角色是同一解耦思想的两个端点；[SGLang HiCache](../sglang/hicache_deep_dive.md) 与 [Dynamo KV 路由](../vllm/module_analysis/native_kv_offloading.md)是本文 §4.2/4.3 直接改造的机制底座。
+与本仓库已有内容的锚点：[Agent 推理服务总纲](01_agent-workload-serving.md)诊断的四个连锁问题（KV 生命周期错配、调度语义失真、会话粘性、容量公式失效）在这篇论文里逐一有了基础设施侧的回应，续篇《基础设施的回应》将按此映射展开；[KV 复用总纲](../kv_cache/06_kv_reuse/01_kv-reuse-overview.md) §六 的可声明接口展望与本文 §四/判断三对读；[CloudMatrix384 论文](../cloudmatrix_infer/cloudmatrix384-tokenfactory.md)的 PDC 三池固定角色与本文的对称角色 + 在线换角色是同一解耦思想的两个端点；[SGLang HiCache](../sglang/hicache_deep_dive.md) 与 [Dynamo KV 路由](../vllm/module_analysis/01_native_kv_offloading.md)是本文 §4.2/4.3 直接改造的机制底座。
 
 ## 论文图表索引
 

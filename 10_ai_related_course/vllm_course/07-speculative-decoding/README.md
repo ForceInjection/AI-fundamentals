@@ -18,7 +18,7 @@
 
 - V1 时代：proposer 体系（`NgramProposer`/`EagleProposer` 等在 `vllm/v1/spec_decode/`）——GPU MODE Lecture 22 讲的就是这一代。
 - MRV2 时代(HEAD)：整体改名 **Speculator** 并迁移到 `vllm/v1/worker/gpu/spec_decode/`；统一接口 `BaseSpeculator.propose`（`speculator.py:74`，抽象签名 `:100-128`）；类层级：`DraftModelSpeculator`（`:165`）→ `AutoRegressiveSpeculator`（`autoregressive/speculator.py:24`，多步 draft 循环与图融合在此）→ `TargetDependentARSpeculator`（`target_dependent_ar/speculator.py:23`，EAGLE/MTP 这类吃 target 隐状态的）→ 各方法类。旧目录只剩 `metrics.py`。
-- **Medusa 已移除**：method 合法值（`config/speculative.py:113-123`）、类、文档全无。仓库旧文 `speculative_decoding_landscape.md` 里的 Medusa 条目作为演进素材保留——「多头草稿」这条路线被 EAGLE3/MTP 取代。
+- **Medusa 已移除**：method 合法值（`config/speculative.py:113-123`）、类、文档全无。仓库旧文 `15_speculative_decoding_landscape.md` 里的 Medusa 条目作为演进素材保留——「多头草稿」这条路线被 EAGLE3/MTP 取代。
 
 ## 三、现状走读
 

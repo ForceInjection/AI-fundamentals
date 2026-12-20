@@ -88,7 +88,7 @@
 
 | 内容                             | 本讲                                   | 去处                                                                                                                                                                          |
 | -------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FlashAttention / MLA kernel 数学 | 不展开（只讲选择）                     | 仓库 `09_inference_system/vllm/module_analysis/` 下的 `flashattention_deep_dive.md`、`attention_mha_mla_nsa.md`、`deepseek_attention_evolution_mla_to_csa_hca.md`（演进素材） |
+| FlashAttention / MLA kernel 数学 | 不展开（只讲选择）                     | 仓库 `09_inference_system/vllm/module_analysis/` 下的 `11_flashattention_deep_dive.md`、`06_attention_mha_mla_nsa.md`、`08_deepseek_attention_evolution_mla_to_csa_hca.md`（演进素材） |
 | page table 怎么传给 kernel       | 只到 `block_table` 参数（第 3 讲已铺） | —                                                                                                                                                                             |
 | 量化 attention（turboquant 等）  | 不展开                                 | —                                                                                                                                                                             |
 

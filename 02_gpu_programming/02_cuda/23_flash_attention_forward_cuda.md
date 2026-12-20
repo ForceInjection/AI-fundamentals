@@ -131,7 +131,7 @@ m = m_new;
 |-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
 | [23_flash_attention_forward.cu](code/23_flash_attention_forward.cu)                                   | 四版本实现 + CPU double 参考 + 逐元素验证 + cudaEvent 计时    |
 | [21_write_attention_from_scratch.md](21_write_attention_from_scratch.md)                              | numpy 四版（本篇的算法前身），数值边界（fp16 11.1/fp32 88.9） |
-| [FlashAttention 深度解析](../../09_inference_system/vllm/module_analysis/flashattention_deep_dive.md) | 生产 kernel 的 IO-aware tiling 与 Hopper 异步                 |
+| [FlashAttention 深度解析](../../09_inference_system/vllm/module_analysis/11_flashattention_deep_dive.md) | 生产 kernel 的 IO-aware tiling 与 Hopper 异步                 |
 
 ## 参考
 

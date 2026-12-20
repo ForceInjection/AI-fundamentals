@@ -18,7 +18,7 @@ roofline 模型解释不了这类时间。roofline 的两个天花板（算力�
 
 **墙一：单 kernel 的天花板。** 手写 kernel 优化的终点是 roofline 上的 speed-of-light：算术强度决定该看算力天花板还是带宽天花板，ncu 的 speed-of-light 指标给出距离。到顶之后，这个 kernel 内部已经没有空间了。
 
-**墙二：边界锁死了重叠。** kernel-per-operator 执行模型里，下一个 kernel 要等上一个全部算完才启动。跨算子的软件流水（A 还没算完就开工 B 的就绪部分）、通信与计算的重叠（collective 等全部结果到齐才开始），在边界面前都无从下手。MPK 论文 §1 列出这个执行模型的三条限制，其中两条正落在这里。现行系统的补丁是 CUDA Graph：把发射序列录制回放（机制见仓内《[CUDA Graphs 深度解析](../../09_inference_system/vllm/module_analysis/cuda_graph_deep_dive.md)》）。Graph 管摊薄提交，管不了边界内的串行。
+**墙二：边界锁死了重叠。** kernel-per-operator 执行模型里，下一个 kernel 要等上一个全部算完才启动。跨算子的软件流水（A 还没算完就开工 B 的就绪部分）、通信与计算的重叠（collective 等全部结果到齐才开始），在边界面前都无从下手。MPK 论文 §1 列出这个执行模型的三条限制，其中两条正落在这里。现行系统的补丁是 CUDA Graph：把发射序列录制回放（机制见仓内《[CUDA Graphs 深度解析](../../09_inference_system/vllm/module_analysis/04_cuda_graph_deep_dive.md)》）。Graph 管摊薄提交，管不了边界内的串行。
 
 **墙三：组合爆炸。** TVM 论文 §3 指出，融合模式的实现数量随数据布局、数据类型、加速器指令的种类组合级增长；§7 补充，每个硬件后端与算子变体的组合都需要一份工程投入。手写 kernel 是逐点解题，覆盖不了这个乘积空间。
 
@@ -142,7 +142,7 @@ CUDA_VISIBLE_DEVICES=<空闲卡> ./launch_overhead_bench
 | FLUX（arXiv 2406.06858）                             | collective 在依赖路径的规模与 kernel 内重叠收益          | §四 overlap-bound 段           |
 | 仓内：`02_cuda/17_roofline_optimization.md`          | roofline 定位与 ncu 诊断                                 | §一、§四                       |
 | 仓内：`04_profiling/06、07`                          | nsys / ncu 判别方法                                      | §四                            |
-| 仓内：`vllm/module_analysis/cuda_graph_deep_dive.md` | CUDA Graph 机制                                          | §二                            |
+| 仓内：`vllm/module_analysis/04_cuda_graph_deep_dive.md` | CUDA Graph 机制                                          | §二                            |
 
 ## 参考资料
 

@@ -58,6 +58,6 @@
 ## 参考材料
 
 - 官方：`docs/design/paged_attention.md`（文档自述为历史文档，现状描述准确）、`prefix_caching.md`（主体准确，Note 1 与组件图滞后）、`hybrid_kv_cache_manager.md`（文档自述为早期阶段；「仅 2 组」已失效）
-- 深读（演进素材，旧锚点）：仓库 `09_inference_system/vllm/module_analysis/pagedattention_retirement.md`、`hybrid_kv_cache_manager_deep_dive.md`
+- 深读（演进素材，旧锚点）：仓库 `09_inference_system/vllm/module_analysis/12_pagedattention_retirement.md`、`03_hybrid_kv_cache_manager_deep_dive.md`
 - 纵深：KV Cache 八讲第 4-5 讲（对象图与复用分层）
 - 论文：PagedAttention SOSP 2023(arXiv:2309.06180)——机制思想仍然有效

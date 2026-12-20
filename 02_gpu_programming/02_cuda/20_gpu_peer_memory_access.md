@@ -193,13 +193,13 @@ VMM 的 host allocation 不支持 IPC。`CU_MEM_LOCATION_TYPE_HOST` 的 allocati
 
 ### 5.1 分块计算把中间矩阵留在 SRAM
 
-FlashAttention 的 forward 没有改 attention 公式，改的是计算顺序。Q 按块进入 SRAM（CUDA 的共享内存，SMEM），K/V 也按块加载。每个 `(Q_i, K_j)` 的分数、online softmax 和输出累加都在 SRAM 完成，中间矩阵不写回 HBM，最后只写归一化的 O。算法流程与 HBM/SRAM 层级关系见文末参考的 [FlashAttention 深度解析](../../09_inference_system/vllm/module_analysis/flashattention_deep_dive.md)。
+FlashAttention 的 forward 没有改 attention 公式，改的是计算顺序。Q 按块进入 SRAM（CUDA 的共享内存，SMEM），K/V 也按块加载。每个 `(Q_i, K_j)` 的分数、online softmax 和输出累加都在 SRAM 完成，中间矩阵不写回 HBM，最后只写归一化的 O。算法流程与 HBM/SRAM 层级关系见文末参考的 [FlashAttention 深度解析](../../09_inference_system/vllm/module_analysis/11_flashattention_deep_dive.md)。
 
 K/V tile 从 HBM 读入 SRAM，Tensor Core 和 softmax 在片上消费。HBM 流量与序列长度、head 维度、SRAM 大小有关。decode、长上下文里的小 batch 场景，attention 经常先撞 HBM 带宽，而不是 Tensor Core 算力。
 
 ### 5.2 推理时的 KV 是分页池，不是连续张量
 
-推理引擎通常把 KV 放进分页池。block table 把逻辑 token 页映射到物理 block；FlashInfer 这类 paged attention kernel 直接接收 block table，在 kernel 内完成页地址转换，K/V tile 按转换后的块地址加载。`flashattention_deep_dive.md:249` 的原文是「KV cache 不是连续存储，而是分布在物理不连续的 block 中。FlashInfer 的 kernel 接受 block table 作为输入，在 SRAM 中做地址转换 + attention 计算」。
+推理引擎通常把 KV 放进分页池。block table 把逻辑 token 页映射到物理 block；FlashInfer 这类 paged attention kernel 直接接收 block table，在 kernel 内完成页地址转换，K/V tile 按转换后的块地址加载。`11_flashattention_deep_dive.md:249` 的原文是「KV cache 不是连续存储，而是分布在物理不连续的 block 中。FlashInfer 的 kernel 接受 block table 作为输入，在 SRAM 中做地址转换 + attention 计算」。
 
 block table 里的编号是本地物理页的索引，kernel 的 tile load 和 SRAM 布局也围绕本地 HBM 设计。
 
@@ -368,7 +368,7 @@ host 侧还有 `--enable-linker-mla-dedup`（需要 rank-replicated pool、TP>1 
 - [GPU 访问系统内存：MMU、IOMMU、MMIO、mmap、ioremap 五种机制对照](19_gpu_system_memory_access.md)
 - [GPU 内存管理：从推理工程师的日常问题出发](12_gpu_memory_management.md)
 - [Multi-GPU CUDA 编程：从 P2P 到 NCCL](15_multi_gpu_programming.md)
-- [FlashAttention 深度解析：从 IO-Aware Tiling 到 Hopper 异步计算](../../09_inference_system/vllm/module_analysis/flashattention_deep_dive.md)：`L17-L20` HBM/SRAM 层级、`L85-L103` tiling 与 online softmax、`L249` paged KV 与 block table。
+- [FlashAttention 深度解析：从 IO-Aware Tiling 到 Hopper 异步计算](../../09_inference_system/vllm/module_analysis/11_flashattention_deep_dive.md)：`L17-L20` HBM/SRAM 层级、`L85-L103` tiling 与 online softmax、`L249` paged KV 与 block table。
 - [PCIe 与 NVLink 速度参考](../../01_hardware_architecture/performance/05_pcie_nvlink_speed_reference.md)：各代 PCIe/NVLink 带宽口径。
 - [GPU P2P 带宽实测：NVLink vs PCIe](../04_profiling/08_p2p_bandwidth.md)
 - [GPUDirect P2P 技术详解](../../01_hardware_architecture/gpudirect/02_gpudirect_p2p.md)

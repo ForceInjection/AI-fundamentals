@@ -195,7 +195,7 @@ def post_warmup_available_memory(
 
 ### 4.2 为什么增长不破坏已捕获的 Graph
 
-整套方案的可行性支点在一个不变式上：**每个 block 在 layout segment 内的 offset 固定，base pointer 从不移动**。由此，layer views 与已捕获的 CUDA Graphs 在增长后依然有效——`extend_kv_cache()` 只是把新的物理页映射到已预留、已录制的地址区间，**无需 re-view、无需 re-capture**。这是「先预留地址」这个设计的最直接回报：如果显存块在增长时需要搬家，CUDA Graph 捕获的地址固化特性会让整个方案失去意义。
+整套方案的可行性支点在一个不变式上：**每个 block 在 layout segment 内的 offset 固定，base pointer 从不移动**。由此，layer views 与已捕获的 CUDA Graphs 在增长后依然有效——`extend_kv_cache()` 只是把新的物理页映射到已预留、已录制的地址区间，**无需 re-view、无需 re-capture**。这是「先预留地址」这个设计的最直接回报：如果显存块在增长时需要搬家，CUDA Graph 捕获的地址固化特性会让整个方案失去意义（CUDA Graph 的录制与地址固化机制详见 [CUDA Graphs 深度解析](04_cuda_graph_deep_dive.md)）。
 
 ### 4.3 新的 margin 账本
 

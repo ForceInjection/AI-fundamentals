@@ -84,7 +84,7 @@
 
 ![第 9 页](assets/ppt/slide-09.jpg)
 
-工厂函数 `get_kv_cache_coordinator`（kv_cache_coordinator.py:828-878）按两个条件三选一：`enable_caching=False` → `NoPrefixCache`（`:843`）；组数 == 1 → `UnitaryKVCacheCoordinator`（`:856`）；组数 > 1 → `HybridKVCacheCoordinator`（`:870`）。常见误区在辨析框里：「HMA」是生态叫法（混合内存注意力），HEAD 里的类名是 `HybridKVCacheCoordinator`，拿「HMA」当类名去 grep 找不到东西；旧文 `hybrid_kv_cache_manager_deep_dive.md`（HMA 口径）作演进素材读，类名以本讲为准。自测一条（homework 自测题 3）：45 层全 full attention 走 Unitary，其中 10 层换成 sliding window 就走 Hybrid。
+工厂函数 `get_kv_cache_coordinator`（kv_cache_coordinator.py:828-878）按两个条件三选一：`enable_caching=False` → `NoPrefixCache`（`:843`）；组数 == 1 → `UnitaryKVCacheCoordinator`（`:856`）；组数 > 1 → `HybridKVCacheCoordinator`（`:870`）。常见误区在辨析框里：「HMA」是生态叫法（混合内存注意力），HEAD 里的类名是 `HybridKVCacheCoordinator`，拿「HMA」当类名去 grep 找不到东西；旧文 `03_hybrid_kv_cache_manager_deep_dive.md`（HMA 口径）作演进素材读，类名以本讲为准。自测一条（homework 自测题 3）：45 层全 full attention 走 Unitary，其中 10 层换成 sliding window 就走 Hybrid。
 
 **掌握要点**：能背出三选一的条件与三个行号，并纠正「HMA 是类名」的说法。
 

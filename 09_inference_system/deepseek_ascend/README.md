@@ -10,4 +10,4 @@ DeepSeek 把生产栈搬上了昇腾：六个组件与英伟达版一一对应�
 
 - [Ascend950 微架构速查](../../01_hardware_architecture/ascend/Ascend950_微架构速查.md)：硬件信息整理
 - [Ascend950 稀疏注意力 Forward 算子与优化技术简析](../../01_hardware_architecture/ascend/Ascend950_稀疏注意力Forward算子与优化技术简析.md)：一手资料存档（转载）
-- [DeepSeek-V3 端到端推理 Pipeline 走读](../vllm/module_analysis/deepseek_v3_inference_pipeline.md) · [DeepSeek-V4 端到端推理 Pipeline 走读](../vllm/module_analysis/deepseek_v4_inference_pipeline.md)：英伟达侧的对照实现
+- [DeepSeek-V3 端到端推理 Pipeline 走读](../vllm/module_analysis/09_deepseek_v3_inference_pipeline.md) · [DeepSeek-V4 端到端推理 Pipeline 走读](../vllm/module_analysis/10_deepseek_v4_inference_pipeline.md)：英伟达侧的对照实现
