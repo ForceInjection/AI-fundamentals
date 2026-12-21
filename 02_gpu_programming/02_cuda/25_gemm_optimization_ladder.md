@@ -86,9 +86,9 @@ K5 的 tile/寄存器结构不动，加双缓冲：全局 tile 先读进寄存�
 
 ## 四、三个反直觉发现
 
-**① padding 修 bank conflict，在 A100 上反而变慢（K1→K2，30.3%→23.5%）。** 教科书口径是 32 路 conflict 要付 32 倍 SMEM 访问代价，padding 是标准修法。实测方向相反。假设：A100 的 SMEM 硬件对同 bank 连续访问的合并处理 + 该 kernel 的 SMEM 读占比不足以让 conflict 成为瓶颈，而 padding 后的 33 列布局拖累了装载阶段的 SMEM 写形态。验证手段是用 ncu 对比两版的 `l1tex__data_bank_conflicts_pipe_lsu_mem_shared` 计数（见 [17 篇](17_roofline_optimization.md) §2），本文留作延伸实验。
+**① padding 修 bank conflict，在 A100 上反而变慢（K1→K2，30.3%→23.5%）。** 教科书口径是 32 路 conflict 要付 32 倍 SMEM 访问代价，padding 是标准修法。实测方向相反。假设：A100 的 SMEM 硬件对同 bank 连续访问的合并处理 + 该 kernel 的 SMEM 读占比不足以让 conflict 成为瓶颈，而 padding 后的 33 列布局拖累了装载阶段的 SMEM 写形态。验证手段是用 ncu 对比两版的 `l1tex__data_bank_conflicts_pipe_lsu_mem_shared` 计数（见 [Roofline 调优方法论](17_roofline_optimization.md) §2），本文留作延伸实验。
 
-**② tile 更大 + 向量化 ≠ 更快（K4→K5，80.1%→71.7%）。** 128×128 tile 让每线程背 64 个寄存器输出，寄存器压力直接压 occupancy——每个 SM 能驻留的 block 数减少，warp 切换掩盖延迟的能力同步缩水。这与 [23 篇](23_flash_attention_forward_cuda.md) 的 v3 教训同构：128 KB 双缓冲 SMEM 压掉 occupancy 的账，在这里换成了寄存器版本。资源账要落在 occupancy 数字上，不能只看「tile 更大复用更多」。
+**② tile 更大 + 向量化 ≠ 更快（K4→K5，80.1%→71.7%）。** 128×128 tile 让每线程背 64 个寄存器输出，寄存器压力直接压 occupancy——每个 SM 能驻留的 block 数减少，warp 切换掩盖延迟的能力同步缩水。这与 [手搓 FA forward](23_flash_attention_forward_cuda.md) 的 v3 教训同构：128 KB 双缓冲 SMEM 压掉 occupancy 的账，在这里换成了寄存器版本。资源账要落在 occupancy 数字上，不能只看「tile 更大复用更多」。
 
 **③ naive 并没有惨烈到 1%（14.0%）。** siboehm 在 A6000 上测到 1.3%，本仓 A100 是 14.0%。差异来自缓存层级：A100 的 40 MB L2 能装下大部分工作集，无复用 kernel 的重复读很多落在 L2 而不是显存。「naive 有多惨」取决于缓存层级，不是常数——跨架构引用这类基线数字时要带口径。
 
@@ -108,7 +108,7 @@ K5 的 tile/寄存器结构不动，加双缓冲：全局 tile 先读进寄存�
 ## 六、没走到的台阶
 
 - **warptiling**：在 block tile 内再按 warp 划分子块、每线程微块，siboehm 的 10 级达到 93.7%；配合 **autotuning**（9 级，枚举 TM/TN/WN 组合选最优）。这两级是「从 80% 到 93%+」的主路径，工程量大，留作本系列的下一篇候选。
-- **Tensor Core**：全程刻意 FP32 FFMA。换 WMMA/MMA 的对照见 [11 篇](11_tensor_core_gemm.md) 实测（A100 FP16 52.5 TFLOPS）。
+- **Tensor Core**：全程刻意 FP32 FFMA。换 WMMA/MMA 的对照见 [Tensor Core GEMM](11_tensor_core_gemm.md) 实测（A100 FP16 52.5 TFLOPS）。
 
 ## 适用边界
 
@@ -127,5 +127,5 @@ K5 的 tile/寄存器结构不动，加双缓冲：全局 tile 先读进寄存�
 
 - siboehm, [CUDA MMM: How to optimize a SGEMM?](https://siboehm.com/articles/22/CUDA-MMM) 与 [siboehm/SGEMM_CUDA](https://github.com/siboehm/SGEMM_CUDA)（阶梯结构与 11 级口径来源）
 - PMPP: Hwu, Kirk, El Hajj, _Programming Massively Parallel Processors_（第 5 版，矩阵乘优化章）
-- 本系列：[17 篇 Roofline 调优方法论](17_roofline_optimization.md)（ncu 归因）、[23 篇手搓 FA forward](23_flash_attention_forward_cuda.md)（姊妹篇）、[11 篇 Tensor Core GEMM](11_tensor_core_gemm.md)（TC 对照）
+- 本系列：[Roofline 调优方法论](17_roofline_optimization.md)（ncu 归因）、[手搓 FA forward](23_flash_attention_forward_cuda.md)（姊妹篇）、[Tensor Core GEMM](11_tensor_core_gemm.md)（TC 对照）
 - 学习路径：[99_courses/cuda-learning-path.md](../99_courses/cuda-learning-path.md) Stage 2（本篇是其自研实战部分）

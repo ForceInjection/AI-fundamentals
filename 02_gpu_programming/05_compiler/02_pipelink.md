@@ -52,7 +52,7 @@ Qwen3-32B 的 MLP GEMM 与 SwiGLU 融合：每个 GPU 家族有自己打包的 G
 
 1. **生成的代码只在 CTA 内搬数据、不做算术**：CTA 之间、GPU 之间的流量要写在 stage 代码里，链接器只检查并绑定计数器、信号与对端/组播内存；
 2. **tensor import 一次交一代**：要多代在飞，得自己在 stage 代码里写 multi-slot ring（T2 教程）；
-3. **链接器查声明、不查实现**：契约匹配了仍可能有数值错误——每个组合仍需数值验证与 sanitizer（这一条与 [18 篇](../02_cuda/18_cuda_debugging.md) 的 compute-sanitizer 流程正好衔接）；
+3. **链接器查声明、不查实现**：契约匹配了仍可能有数值错误——每个组合仍需数值验证与 sanitizer（这一条与 [CUDA 调试实战](../02_cuda/18_cuda_debugging.md) 的 compute-sanitizer 流程正好衔接）；
 4. **Triton 不在前端列表**：支持的 stage 语言是 CUDA、CUTLASS/CuTe、ThunderKittens 与 TileLang（T6，且需 TileLang 补丁版后端）；Triton stage 暂不可链。
 
 ## 五、与前作决策轴的对照
@@ -72,8 +72,8 @@ Qwen3-32B 的 MLP GEMM 与 SwiGLU 融合：每个 GPU 家族有自己打包的 G
 
 ## 七、阅读路径与本仓落位
 
-- 前置：[01 篇 launch、occupancy、overlap](01_kernel-compiler-megakernel.md)（三 regime 决策轴与三堵墙）
-- 同目录对照：[03_tilelang/01 TileLang 快速入门](../../03_tilelang/01_tilelang_quick_start.md)（T6 的语言侧）、[27 篇 Triton 入门](../02_cuda/27_triton_intro_vs_cuda.md)（Triton 为何不在 PipeLink 前端列表——它是「生成 stage」的语言，PipeLink 目前链接的是 CUDA/CUTLASS/ThunderKittens/TileLang 写的 stage）
+- 前置：[launch、occupancy、overlap](01_kernel-compiler-megakernel.md)（三 regime 决策轴与三堵墙）
+- 同目录对照：[03_tilelang/01 TileLang 快速入门](../../03_tilelang/01_tilelang_quick_start.md)（T6 的语言侧）、[Triton 入门](../02_cuda/27_triton_intro_vs_cuda.md)（Triton 为何不在 PipeLink 前端列表——它是「生成 stage」的语言，PipeLink 目前链接的是 CUDA/CUTLASS/ThunderKittens/TileLang 写的 stage）
 - 下游呼应：[MiniMax-M3 稀疏注意力](../../09_inference_system/minimax_m4/minimax-m4-report.md) 是 PipeLink attention showcase 的对象之一；MSA2 的 selected-block 模式与 showcase 的 selected-block load 同构
 - 本篇落位：`05_compiler/02_pipelink.md`，作为 01 篇「三编译器」之后的第四条路线（组件链接）
 
@@ -81,4 +81,4 @@ Qwen3-32B 的 MLP GEMM 与 SwiGLU 融合：每个 GPU 家族有自己打包的 G
 
 - 仓库：[PKU-DAIR/PipeLink](https://github.com/PKU-DAIR/PipeLink) · 论文：[PipeLink: Contract-Guided Linking of GPU Kernel Components](https://arxiv.org/abs/2610.37200)（arXiv:2610.37200）
 - showcase 涉及的上游：[HazyResearch/Megakernels](https://github.com/HazyResearch/Megakernels) · [cursor/mixture-of-kittens](https://github.com/cursor/mixture-of-kittens) · FlashAttention-3
-- 本仓：[01 launch、occupancy、overlap](01_kernel-compiler-megakernel.md) · [TileLang 快速入门](../../03_tilelang/01_tilelang_quick_start.md) · [18 CUDA 调试实战](../02_cuda/18_cuda_debugging.md)
+- 本仓：[launch、occupancy、overlap](01_kernel-compiler-megakernel.md) · [TileLang 快速入门](../../03_tilelang/01_tilelang_quick_start.md) · [CUDA 调试实战](../02_cuda/18_cuda_debugging.md)

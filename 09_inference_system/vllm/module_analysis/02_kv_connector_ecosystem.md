@@ -1,6 +1,6 @@
 # vLLM KVConnector 生态源码深拆：PD 传输、存储池与分层卸载
 
-> **元信息**：核对日期 2026-12-20。源码基线：vLLM `2f5d8a2b14`（2026-11-25，main）、SGLang `f4de6abee6`（2026-09-28），本地克隆逐文件核对，机制断言带 `file:line`。官方博客数字标「博客口径」，官方文档描述标「文档口径」，与基线源码不一致处（第四节、第六节）如实标注。本文是 [04 篇框架支持现状](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) §1.3 那张 connector 表的展开：只写跨请求这一层，引擎内前缀缓存与路由层分别见 04 篇与 [agent_serving/05 网关路由对照](../../agent_serving/05_gateway-routing.md)。
+> **元信息**：核对日期 2026-12-20。源码基线：vLLM `2f5d8a2b14`（2026-11-25，main）、SGLang `f4de6abee6`（2026-09-28），本地克隆逐文件核对，机制断言带 `file:line`。官方博客数字标「博客口径」，官方文档描述标「文档口径」，与基线源码不一致处（第四节、第六节）如实标注。本文是 [框架支持现状篇](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) §1.3 那张 connector 表的展开：只写跨请求这一层，引擎内前缀缓存与路由层分别见 04 篇与 [agent_serving/05 网关路由对照](../../agent_serving/05_gateway-routing.md)。
 
 ## 结论先行
 
@@ -30,7 +30,7 @@ PD 传输搬完就结束，存储池型的目标是让**下一个请求**命中�
 
 HF3FSKVConnector（`hf3fs/hf3fs_connector.py:3-5`）的 docstring 原话：「uses the 3FS for storing and retrieving KV cache data」。目录里除连接器本体（含后台异步存取线程）外，还带一个 key-based 元数据服务器（`hf3fs_metadata_server.py`）。这是 DeepSeek 3FS 在 vLLM 侧的接入落点：3FS 侧的 KV Cache 语义（TTL 是需求语义、可丢弃、命中率是 SLO）见 [3FS 论文拆解](../../../03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md)第八节，数据面共享内存通道的源码深拆见 [USRBIO 篇](../../../03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md)。
 
-其余存储池型连接器一句话带过：`FlexKVConnectorV1` 把 KV 卸载到 FlexKV（`flexkv_connector.py:35-36`）；`UMBPStoreConnector` 接 UMBP 对象式存储（`umbp/connector.py:101`）；`HiSparseConnector` 做稀疏 KV 卸载（`hisparse/connector.py:225`）；`LMCacheMPConnector` 是 LMCache 多进程模式的连接器（`lmcache_mp_connector.py:486-487`），单进程模式走 `lmcache/lmcache_connector.py:68` 的 `LMCacheConnectorV1`。SGLang 侧的对应物是 L3 存储后端注册表（mooncake/hf3fs/nixl/aibrix 等 12 个后端）与 radix-cache 整体替换两条路，[04 篇 §1.3](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) 已有对照表，不重复。
+其余存储池型连接器一句话带过：`FlexKVConnectorV1` 把 KV 卸载到 FlexKV（`flexkv_connector.py:35-36`）；`UMBPStoreConnector` 接 UMBP 对象式存储（`umbp/connector.py:101`）；`HiSparseConnector` 做稀疏 KV 卸载（`hisparse/connector.py:225`）；`LMCacheMPConnector` 是 LMCache 多进程模式的连接器（`lmcache_mp_connector.py:486-487`），单进程模式走 `lmcache/lmcache_connector.py:68` 的 `LMCacheConnectorV1`。SGLang 侧的对应物是 L3 存储后端注册表（mooncake/hf3fs/nixl/aibrix 等 12 个后端）与 radix-cache 整体替换两条路，[§1.3](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) 已有对照表，不重复。
 
 ## 四、卸载引擎：OffloadingConnector 与分层 KV
 
@@ -62,7 +62,7 @@ CPU 卸载核心的机制细节（OffloadingManager 的 LRU/ARC 实现、Worker 
 - `block_size` 网传「默认 16」是旧口径，当前默认 64（`vllm/config/cache.py:184`），且用户未显式指定时 attention 后端可按平台偏好覆盖（`platforms/interface.py:800`）。
 - 各官方博客的测试条件互不相同（模型、卡型、命中率场景），本文全部单独标注，未做跨实验横比；数字会随版本变化，复核时以对应 PR 与 dashboard 为准。
 - 闭源推理栈（MindIE Motor 等）不在本文范围；昇腾侧的机密推理与金融集群实践属另一条线，公开材料有限，本文不做转述。
-- 引擎内前缀缓存（APC 哈希链、抢占语义、KV events）见 [04 篇](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md)与 `agent_serving` 系列；LMCache 的 blend 机制与前缀缓存的互斥问题见 [04 篇第三节](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md)与 [CacheBlend 专篇](../../kv_cache/02_systems/01_lmcache/14_cache_blend.md)；分层卸载的学术路线（DirectKV、eLLM、Strata）见 [内存分层专题](../../kv_cache/04_memory_tiering/01_memory-tiering-overview.md)。
+- 引擎内前缀缓存（APC 哈希链、抢占语义、KV events）见 [框架支持现状篇](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md)与 `agent_serving` 系列；LMCache 的 blend 机制与前缀缓存的互斥问题见 [框架支持现状篇第三节](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md)与 [CacheBlend 专篇](../../kv_cache/02_systems/01_lmcache/14_cache_blend.md)；分层卸载的学术路线（DirectKV、eLLM、Strata）见 [内存分层专题](../../kv_cache/04_memory_tiering/01_memory-tiering-overview.md)。
 
 ## 参考与链接
 
@@ -73,7 +73,7 @@ CPU 卸载核心的机制细节（OffloadingManager 的 LRU/ARC 实现、Worker 
 - [KV Offloading 使用文档](https://docs.vllm.ai/en/stable/features/kv_offloading_usage)（文档口径，含 FSOffloadingSpec）
 - [vLLM Q4 2026 Roadmap](https://github.com/vllm-project/vllm/issues/61024)（agent hints、cache-tier TTL、selective recovery）
 - [GDS kv offloading RFC #54777](https://github.com/vllm-project/vllm/issues/54777)
-- 本仓相关：[04 篇框架支持现状](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) · [agent_serving/01](../../agent_serving/01_agent-workload-serving.md) · [agent_serving/05](../../agent_serving/05_gateway-routing.md) · [3FS 论文拆解](../../../03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md) · [USRBIO 源码深拆](../../../03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md)
+- 本仓相关：[框架支持现状篇](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) · [agent_serving/01](../../agent_serving/01_agent-workload-serving.md) · [agent_serving/05](../../agent_serving/05_gateway-routing.md) · [3FS 论文拆解](../../../03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md) · [USRBIO 源码深拆](../../../03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md)
 
 ## 源文件索引
 

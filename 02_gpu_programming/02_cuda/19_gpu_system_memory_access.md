@@ -308,7 +308,7 @@ lspci -vv -s <bdf>
 
 GPU 访问系统内存的复杂度集中在地址经过的翻译、映射和同步上：MMU 和 IOMMU 管翻译，MMIO 管 CPU 访问设备窗口，mmap 和 ioremap 管软件映射。GPU 侧对应的是 GPU 页表、系统 IOMMU、BAR0/BAR1、CUDA VMM 和驱动 ioremap。五条端到端路径，是这些层在不同组合下的结果。
 
-如果要把这些机制落到调优，下一篇可以接着读[《GPU 内存管理》](12_gpu_memory_management.md)；BAR1 和 ReBAR 的实测细节在[《GPU BAR1 内存映射机制》](../../01_hardware_architecture/pcie/05_bar1_memory_mapping.md)；P2P、GPUDirect 和 GDS 的路径分别在[PCIe P2PDMA](../../01_hardware_architecture/pcie/02_p2pdma_technology.md)和[GPUDirect](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)里展开。
+如果要把这些机制落到调优，下一篇可以接着读[《GPU 内存管理》](12_gpu_memory_management.md)；BAR1 和 ReBAR 的实测细节在[《GPU BAR1 内存映射机制》](../../01_hardware_architecture/pcie/05_bar1_memory_mapping.md)；P2P、GPUDirect 和 GDS 的路径分别在[PCIe P2PDMA](../../01_hardware_architecture/pcie/02_p2pdma_technology.md)和[GPUDirect](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)里展开。本篇表格里「CPU 读 GPU 结果」一行（小数据用 BAR1）的反向完整实现与实测，见[《CPU 直接访问 GPU 显存》](28_cpu_direct_gpu_memory_access.md)。
 
 ## 源文件索引
 

@@ -129,9 +129,9 @@ precompiling for 22 choices
 
 - PyTorch 仓库：[pytorch/pytorch](https://github.com/pytorch/pytorch)（本文源码基线 2.12.0）
 - torch.compile 教程：[torch_compile_tutorial](https://pytorch.org/tutorials/intermediate/torch_compile_tutorial.html)
-- Triton 编译器栈深拆（本仓姊妹篇）：[05 篇 num_stages 到底调了什么](05_triton_compiler_stack.md)
-- 手写 vs 编译器决策轴（本仓）：[01 篇 launch、occupancy、overlap](01_kernel-compiler-megakernel.md)
-- kernel 间边界的链接器路线（本仓）：[02 篇 PipeLink 调研](02_pipelink.md)
+- Triton 编译器栈深拆（本仓姊妹篇）：[num_stages 到底调了什么](05_triton_compiler_stack.md)
+- 手写 vs 编译器决策轴（本仓）：[launch、occupancy、overlap](01_kernel-compiler-megakernel.md)
+- kernel 间边界的链接器路线（本仓）：[PipeLink 调研](02_pipelink.md)
 
 ## 源文件索引
 

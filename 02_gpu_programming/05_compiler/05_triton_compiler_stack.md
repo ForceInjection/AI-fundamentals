@@ -123,9 +123,9 @@ key = f"{triton_key()}-{src.hash()}-{backend.hash()}-{backend_options.hash()}-{s
 ## 参考与链接
 
 - OpenAI Triton 仓库：[openai/triton](https://github.com/openai/triton)（本文源码基线 3.6.0）
-- Triton 入门与写法对比（本仓）：[27 篇 Triton 入门](../02_cuda/27_triton_intro_vs_cuda.md)
-- AI 生成 kernel 视角（本仓）：[03 篇 AI 生成 GPU kernel 现状](03_ai-kernel-generation.md)
-- GEMM 优化阶梯（手写参照系，本仓）：[25 篇 GEMM 优化阶梯](../02_cuda/25_gemm_optimization_ladder.md)
+- Triton 入门与写法对比（本仓）：[Triton 入门](../02_cuda/27_triton_intro_vs_cuda.md)
+- AI 生成 kernel 视角（本仓）：[AI 生成 GPU kernel 现状](03_ai-kernel-generation.md)
+- GEMM 优化阶梯（手写参照系，本仓）：[GEMM 优化阶梯](../02_cuda/25_gemm_optimization_ladder.md)
 
 ## 源文件索引
 

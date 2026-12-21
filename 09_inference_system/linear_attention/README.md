@@ -5,9 +5,9 @@ delta-rule 线性注意力（Qwen3-Next/3.5/3.8 的 Gated DeltaNet、Kimi Linear
 ## 内容导航
 
 - **[总览：没有 KV Cache 的模型](linear-attention-serving.md)** — 谱系、三个被打破的系统假设（prefill 串行 / 前缀缓存重写为状态检查点 / 双账本）、vLLM 与 SGLang 双引擎实现对照。**从这里读起。**
-- **[01 · KDA 机制拆解](01-kda-mechanism.md)** — 从 DeltaNet 到通道级门控：delta rule 递推、DPLR 特化、衰减门替代 RoPE，机制层面的地基。
-- **[02 · chunkwise 串行 prefill 的调度](02-chunkwise-scheduling.md)** — 分清模型级串行与调度级切块：引擎已解决的与真正缺的原语。
-- **[03 · 状态语义深水区](03-state-semantics.md)** — 投机解码的状态回滚、beam 分叉的 COW 关闭、检查点重放一致性、TP 按头切分后的本地计算与通信边界。
+- **[KDA 机制拆解](01-kda-mechanism.md)** — 从 DeltaNet 到通道级门控：delta rule 递推、DPLR 特化、衰减门替代 RoPE，机制层面的地基。
+- **[chunkwise 串行 prefill 的调度](02-chunkwise-scheduling.md)** — 分清模型级串行与调度级切块：引擎已解决的与真正缺的原语。
+- **[状态语义深水区](03-state-semantics.md)** — 投机解码的状态回滚、beam 分叉的 COW 关闭、检查点重放一致性、TP 按头切分后的本地计算与通信边界。
 
 ## 阅读顺序
 

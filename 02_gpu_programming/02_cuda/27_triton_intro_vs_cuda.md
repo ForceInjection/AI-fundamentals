@@ -2,13 +2,13 @@
 
 > **元信息**：基于 A100 实测，2026-12-14。运行环境为 vLLM 0.34 镜像（torch 2.14.0+cu130，triton 3.8.0）；对照基线为同环境 PyTorch 原生算子（softmax/matmul 走 cuBLAS 系）。全部数字来自配套脚本 [27_triton_vs_cuda.py](code/27_triton_vs_cuda.py)（warmup 10 + 50 iter 均值）。
 
-[Triton](https://github.com/triton-lang/triton) 是 OpenAI 开源的 GPU kernel 语言：程序员以 **block** 为单位描述计算（一次加载/计算一整块数据），coalescing、Shared Memory 管理、同步、bank conflict 这些 CUDA 里要亲手处理的事，交给了编译器。[25 篇](25_gemm_optimization_ladder.md)里手写的 6 级阶梯，在 Triton 里大多是「编译器帮你做了」。这篇用 4 个例子从 CUDA 视角过一遍 Triton，每个例子给 PyTorch 基线实测。
+[Triton](https://github.com/triton-lang/triton) 是 OpenAI 开源的 GPU kernel 语言：程序员以 **block** 为单位描述计算（一次加载/计算一整块数据），coalescing、Shared Memory 管理、同步、bank conflict 这些 CUDA 里要亲手处理的事，交给了编译器。[手搓 GEMM 阶梯](25_gemm_optimization_ladder.md)里手写的 6 级阶梯，在 Triton 里大多是「编译器帮你做了」。这篇用 4 个例子从 CUDA 视角过一遍 Triton，每个例子给 PyTorch 基线实测。
 
 ## 一、编程模型的差别：thread-level vs block-level
 
 CUDA 的单位是 thread：每线程算一个（或一小块寄存器块的）输出，程序员负责 warp 组织、SMEM 装载、`__syncthreads()`、bank conflict。Triton 的单位是 block：kernel 函数里写「这一块数据怎么算」，`tl.arange(0, BLOCK)` 生成块内下标，`tl.load/tl.store` 整块读写，`tl.sum/tl.max` 块内归约——编译器决定块内怎么并行、怎么放 SMEM。
 
-与 [04 篇](04_simt_vs_tile_based.md)的 cuTile、[TileLang](../03_tilelang/01_tilelang_quick_start.md) 同属 block-level 家族；与 [05 篇](../05_compiler/01_kernel-compiler-megakernel.md)的 kernel 编译器决策问题互为参照。
+与 [SIMT vs Tile-Based](04_simt_vs_tile_based.md)的 cuTile、[TileLang](../03_tilelang/01_tilelang_quick_start.md) 同属 block-level 家族；与 [launch、occupancy、overlap](../05_compiler/01_kernel-compiler-megakernel.md)的 kernel 编译器决策问题互为参照。
 
 ## 二、例 1：vector add——grid / BLOCK / mask 三件套
 
@@ -36,7 +36,7 @@ def sum_kernel(x_ptr, part_ptr, n, BLOCK: tl.constexpr):
     tl.store(part_ptr + pid, tl.sum(x, axis=0))   # 块内求和，输出部分和
 ```
 
-[10 篇](10_reduction.md)里 CUDA 归约的核心是 warp shuffle 逐级折半 + SMEM 跨 warp；Triton 里这一整套是 `tl.sum(x, axis=0)` 一个原语。部分和数组需要第二阶段归并（宿主或第二次 kernel）——与 CUDA 的两阶段归约结构相同。实测 n=16M：**1342.4 GB/s**，`torch.sum` 1286.5 GB/s。
+[Reduction](10_reduction.md)里 CUDA 归约的核心是 warp shuffle 逐级折半 + SMEM 跨 warp；Triton 里这一整套是 `tl.sum(x, axis=0)` 一个原语。部分和数组需要第二阶段归并（宿主或第二次 kernel）——与 CUDA 的两阶段归约结构相同。实测 n=16M：**1342.4 GB/s**，`torch.sum` 1286.5 GB/s。
 
 ## 四、例 3：fused softmax——Triton 真正的价值所在
 
@@ -52,7 +52,7 @@ def softmax_kernel(x_ptr, o_ptr, stride, n_cols, BLOCK: tl.constexpr):
     tl.store(o_ptr + row * stride + cols, e / denom, mask=mask)
 ```
 
-4096×1024 的一行装进一个 BLOCK（2048 容量 + `-inf` 填充），max/exp/sum/div 在**一个 kernel 里完成**——中间量不出 SMEM。CUDA 写同款逻辑需要逐行 block + 手工归约（本文 [26 篇](26_flash_attention_backward.md)的 `blockSum128` 那一套），或者拆成多个 kernel 各付一遍显存流量。实测：**1499.0 GB/s**，`torch.softmax` 1253.6 GB/s——**Triton 快了约 20%**，赢在融合：torch 的 softmax 是多个 kernel 串联，中间张量多走一遍显存。
+4096×1024 的一行装进一个 BLOCK（2048 容量 + `-inf` 填充），max/exp/sum/div 在**一个 kernel 里完成**——中间量不出 SMEM。CUDA 写同款逻辑需要逐行 block + 手工归约（本文 [手搓 FA Backward](26_flash_attention_backward.md)的 `blockSum128` 那一套），或者拆成多个 kernel 各付一遍显存流量。实测：**1499.0 GB/s**，`torch.softmax` 1253.6 GB/s——**Triton 快了约 20%**，赢在融合：torch 的 softmax 是多个 kernel 串联，中间张量多走一遍显存。
 
 ## 五、例 4：matmul——`tl.dot` 与 25 篇阶梯的对照
 
@@ -77,7 +77,7 @@ def matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K,
     tl.store(c_ptr + rm[:, None] * N + rn[None, :], acc.to(tl.float16))
 ```
 
-4096³ fp16，BM=BN=128、BK=64：**213.3 TFLOPS**，cuBLAS（`torch.matmul`）218.3 TFLOPS——**98%**。对照 [25 篇](25_gemm_optimization_ladder.md)：手搓 CUDA 阶梯写了 6 级才到 fp32 的 82.7%（14.29 TFLOPS，CUDA core 单元），这里十几行 Triton 直上 fp16 tensor core 的 213 TFLOPS——精度与硬件单元不同不能直接比数字，但代码量的对比是真实的：SMEM 装载、流水线预取、`tl.dot` 到 MMA 指令的映射全部由编译器完成。对拍与 cuBLAS 逐位一致（同 k 序 fp32 累加的确定性，见 25 篇第二节的机制说明）。
+4096³ fp16，BM=BN=128、BK=64：**213.3 TFLOPS**，cuBLAS（`torch.matmul`）218.3 TFLOPS——**98%**。对照 [手搓 GEMM 阶梯](25_gemm_optimization_ladder.md)：手搓 CUDA 阶梯写了 6 级才到 fp32 的 82.7%（14.29 TFLOPS，CUDA core 单元），这里十几行 Triton 直上 fp16 tensor core 的 213 TFLOPS——精度与硬件单元不同不能直接比数字，但代码量的对比是真实的：SMEM 装载、流水线预取、`tl.dot` 到 MMA 指令的映射全部由编译器完成。对拍与 cuBLAS 逐位一致（同 k 序 fp32 累加的确定性，见 25 篇第二节的机制说明）。
 
 ## 六、实测总表与选型
 
@@ -88,7 +88,7 @@ def matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K,
 | softmax fused (GB/s) | 1499.0       | 1253.6            | **+20%** |
 | matmul fp16 (TFLOPS) | 213.3        | 218.3 (cuBLAS)    | -2%     |
 
-选型口径：**融合算子、快速迭代、无 SM 细节需求的场景选 Triton**（softmax 的 +20% 就是融合收益的直接体现）；**需要极致调度控制（warp specialization、寄存器级调优、TMA）的场景留 CUDA**——[25 篇](25_gemm_optimization_ladder.md)的 warptiling 那两级，Triton 目前由编译器自动近似，无法手工干预。中间地带（TileLang、CUTLASS）的位置见 [03_tilelang](../03_tilelang/01_tilelang_quick_start.md) 与 [05 篇](../05_compiler/01_kernel-compiler-megakernel.md)。
+选型口径：**融合算子、快速迭代、无 SM 细节需求的场景选 Triton**（softmax 的 +20% 就是融合收益的直接体现）；**需要极致调度控制（warp specialization、寄存器级调优、TMA）的场景留 CUDA**——[手搓 GEMM 阶梯](25_gemm_optimization_ladder.md)的 warptiling 那两级，Triton 目前由编译器自动近似，无法手工干预。中间地带（TileLang、CUTLASS）的位置见 [03_tilelang](../03_tilelang/01_tilelang_quick_start.md) 与 [launch、occupancy、overlap](../05_compiler/01_kernel-compiler-megakernel.md)。
 
 ## 适用边界
 
@@ -106,5 +106,5 @@ def matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K,
 ## 参考
 
 - Triton 官方教程：[triton-lang/triton tutorials](https://triton-lang.org/main/getting-started/tutorials/)（fused softmax 与 matmul 的原始版本）
-- 本系列对照：[25 篇手搓 GEMM 阶梯](25_gemm_optimization_ladder.md)、[10 篇 Reduction](10_reduction.md)、[04 篇 cuTile](04_simt_vs_tile_based.md)、[03_tilelang](../03_tilelang/01_tilelang_quick_start.md)
+- 本系列对照：[手搓 GEMM 阶梯](25_gemm_optimization_ladder.md)、[Reduction](10_reduction.md)、[cuTile](04_simt_vs_tile_based.md)、[03_tilelang](../03_tilelang/01_tilelang_quick_start.md)
 - 学习路径：[99_courses/cuda-learning-path.md](../99_courses/cuda-learning-path.md) Stage 3（Triton-Puzzles、gpu-mode L14/L29）

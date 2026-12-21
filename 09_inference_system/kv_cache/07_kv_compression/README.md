@@ -6,19 +6,19 @@
 
 ## 1. 论文专题：压缩表示的二次决策（01–04）
 
-- **[01 · 当压缩表示被继续使用：三篇论文给出的三种二次决策](01_kv-compression-overview.md)** — 三篇正式录用论文的横切总纲，按条件选路的对号表与「数字怎么读」口径清单。
-- **[02 · Self-Indexing KVCache](02_self-indexing.md)**（AAAI '26）— 压缩码兼任稀疏检索索引。
-- **[03 · SALS](03_sals.md)**（NeurIPS 2025）— pre-RoPE 潜空间选 token。
-- **[04 · EchoKV](04_echokv.md)**（NeurIPS 2026）— 丢弃维度 + 轻量重建。
+- **[当压缩表示被继续使用：三篇论文给出的三种二次决策](01_kv-compression-overview.md)** — 三篇正式录用论文的横切总纲，按条件选路的对号表与「数字怎么读」口径清单。
+- **[Self-Indexing KVCache](02_self-indexing.md)**（AAAI '26）— 压缩码兼任稀疏检索索引。
+- **[SALS](03_sals.md)**（NeurIPS 2025）— pre-RoPE 潜空间选 token。
+- **[EchoKV](04_echokv.md)**（NeurIPS 2026）— 丢弃维度 + 轻量重建。
 - 精读报告（Agent 逐条页码核对）：[Self-Indexing](references/self-indexing-report.md) · [SALS](references/sals-report.md) · [EchoKV](references/echokv-report.md)；论文原文 PDF 在 `references/papers/`。
 
 ## 2. 架构侧：KV 被推到极限之后（05–07）
 
 2026 年，杠杆从「每层压多少」转向「几层共用一份」；一个 token 的状态不再是一段连续张量，而是一组异构池，里面还混着不是 KV 的压缩器状态。三篇按发生的先后顺序排列。
 
-- **[05 · 当百万 Token KV Cache 从 250GB 降到 5GB](05-post-kv-cache-era.md)** — V4 与 K3 各自的稀疏化路线、1M 上下文下每 token 的 FLOPs 与 KV 体积账，以及旧优化技术在新架构下的位置重排（对照 vLLM/SGLang 源码交叉验证，逐条标注 ✓）。**从这里读起。**
-- **[06 · 把 KV Cache 压缩推到极限](06-deepseek-v41-flash.md)** — DeepSeek-V4.1-Flash 技术报告精读：全局 KV 再压到 1/4、持久化压到 1/8，CED 架构、CSA2 跨层复用、单入口 mHC、Engram、FP4 main KV。它推翻了 05 的三处判断（报告章节与官方 `config.json` 对照）。
-- **[07 · 七池与八池](07-multilevel-cache.md)** — 压缩之后的系统后果。以 SGLang HiCache 为对象，对照 V4 的七个池与 V4.1 的八个池（数量只差一个，组成几乎全换），拆三个结构性冲突与上游对策，以及 V4.1 落在这套机制之外的两处例外（SGLang 源码逐条核对，引用均带 `文件:行号`）。
+- **[当百万 Token KV Cache 从 250GB 降到 5GB](05-post-kv-cache-era.md)** — V4 与 K3 各自的稀疏化路线、1M 上下文下每 token 的 FLOPs 与 KV 体积账，以及旧优化技术在新架构下的位置重排（对照 vLLM/SGLang 源码交叉验证，逐条标注 ✓）。**从这里读起。**
+- **[把 KV Cache 压缩推到极限](06-deepseek-v41-flash.md)** — DeepSeek-V4.1-Flash 技术报告精读：全局 KV 再压到 1/4、持久化压到 1/8，CED 架构、CSA2 跨层复用、单入口 mHC、Engram、FP4 main KV。它推翻了 05 的三处判断（报告章节与官方 `config.json` 对照）。
+- **[七池与八池](07-multilevel-cache.md)** — 压缩之后的系统后果。以 SGLang HiCache 为对象，对照 V4 的七个池与 V4.1 的八个池（数量只差一个，组成几乎全换），拆三个结构性冲突与上游对策，以及 V4.1 落在这套机制之外的两处例外（SGLang 源码逐条核对，引用均带 `文件:行号`）。
 - Engram（条件记忆 / N-gram Embedding）是 V4.1-Flash 的配套机制但主题独立，专文见 [`../../engram/`](../../engram/README.md)。
 
 ## 阅读顺序

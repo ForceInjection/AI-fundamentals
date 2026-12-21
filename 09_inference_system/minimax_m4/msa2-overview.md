@@ -99,7 +99,7 @@ CP 切分按每 query chunk 的可见祖先扫描量（Path Mask 真实扫描量
 - 参数与设计链的核对基准：[M4 报告精读](minimax-m4-report.md)（78 页报告逐节精读，MSA2 设计链推演）
 - 推理侧 KV 分层：[MFlashKV 论文解读](mflashkv-paper.md)、[MFlashKV 开源解析](mflashkv-open-source.md)、[与 memory-tiering 的路线对照](mflashkv-vs-tiering.md)
 - 部署侧：[m4-deployment-stack.md](m4-deployment-stack.md)（五对策与硬件归属）
-- 本系列对照：[25 手搓 GEMM 阶梯](../../02_gpu_programming/02_cuda/25_gemm_optimization_ladder.md)（稠密 fp32 阶梯，理解 MSA2 kernel 优化的前置直觉）、[10 Reduction](../../02_gpu_programming/02_cuda/10_reduction.md)
+- 本系列对照：[手搓 GEMM 阶梯](../../02_gpu_programming/02_cuda/25_gemm_optimization_ladder.md)（稠密 fp32 阶梯，理解 MSA2 kernel 优化的前置直觉）、[Reduction](../../02_gpu_programming/02_cuda/10_reduction.md)
 
 ## 参考与链接
 

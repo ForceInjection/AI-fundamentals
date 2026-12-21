@@ -1,6 +1,6 @@
 # USRBIO 源码深拆：3FS 怎么把 FUSE 的数据路径搬进共享内存
 
-> **元信息**：核对日期 2026-12-20。源码基线：`deepseek-ai/3FS` vnext 分支 HEAD `690c46a`（2026-12-18，本地完整克隆逐文件核对，所有断言带 `file:line`）。姊妹篇：[01 篇 3FS 论文拆解](01_deepseek_3fs_paper.md)（论文口径）、[04_cloud 的 design_notes 拆解](../../04_cloud_native_ai_platform/storage/deepseek_3fs/01_deepseek_3fs_design_notes.md)（2025-03 版设计笔记）。本文按「为什么搬 / 怎么搬 / 效果如何 / 有什么要注意」四问组织；GPUDirect 与存储后端不在口径内。
+> **元信息**：核对日期 2026-12-20。源码基线：`deepseek-ai/3FS` vnext 分支 HEAD `690c46a`（2026-12-18，本地完整克隆逐文件核对，所有断言带 `file:line`）。姊妹篇：[3FS 论文拆解](01_deepseek_3fs_paper.md)（论文口径）、[04_cloud 的 design_notes 拆解](../../04_cloud_native_ai_platform/storage/deepseek_3fs/01_deepseek_3fs_design_notes.md)（2025-03 版设计笔记）。本文按「为什么搬 / 怎么搬 / 效果如何 / 有什么要注意」四问组织；GPUDirect 与存储后端不在口径内。
 
 ## 结论先行
 
@@ -109,7 +109,7 @@ USRBIO 把数据路径搬出了 FUSE，但整个 3FS 客户端仍以 FUSE 文件
 ## 参考与链接
 
 - 源码仓库：[deepseek-ai/3FS](https://github.com/deepseek-ai/3FS)（vnext 分支 HEAD `690c46a`，2026-12-18）
-- 论文与本仓姊妹篇：[01 篇 3FS 论文拆解](01_deepseek_3fs_paper.md) · [design_notes 拆解](../../04_cloud_native_ai_platform/storage/deepseek_3fs/01_deepseek_3fs_design_notes.md)
+- 论文与本仓姊妹篇：[3FS 论文拆解](01_deepseek_3fs_paper.md) · [design_notes 拆解](../../04_cloud_native_ai_platform/storage/deepseek_3fs/01_deepseek_3fs_design_notes.md)
 - FUSE 实例（第七节）：[ForceInjection/securefs](https://github.com/ForceInjection/securefs)（透明加密 FUSE 文件系统，上游 2015 年起维护）
 - 应用侧手册：仓库 README（USRBIO 接口与 fio 引擎说明）
 

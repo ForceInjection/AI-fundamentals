@@ -80,7 +80,7 @@ chunk 的块分配用 RocksDB 里的 bitmap 管理。
 
 3FS 在需求层面的选择，是保留一套带一致性的文件系统、把「保存多久、丢了怎么办」交给部署层按 workload 回答（KV Cache 专用实例、checkpoint 走通用实例），而不是为可丢弃数据单独砍掉一致性、造一个「缓存专用文件系统」。丢可以，不一致不行：缓存块被多个推理副本共享读取，版本互相不一致是正确性问题。
 
-**对比口径**：本节只在需求层面对比；实现层面（3FS 的 chain 复制与 FDB 元数据 vs 传统系统的具体机制）论文没有给出正面对照基准，我们也没有实测数据，不做结论；支撑这套需求的机制拆解见 [03 篇 chain 复制与故障恢复](03_chain_replication.md)。相关工作引用的只有 Lustre 内核模块路线的取舍（论文行 507-511）。
+**对比口径**：本节只在需求层面对比；实现层面（3FS 的 chain 复制与 FDB 元数据 vs 传统系统的具体机制）论文没有给出正面对照基准，我们也没有实测数据，不做结论；支撑这套需求的机制拆解见 [chain 复制与故障恢复](03_chain_replication.md)。相关工作引用的只有 Lustre 内核模块路线的取舍（论文行 507-511）。
 
 ## 九、3FS 的新角色：DSec 里的 sandbox 镜像存储
 
@@ -88,7 +88,7 @@ DSec（arXiv:2609.22978）是 DeepSeek 为大规模 agentic 训练建的沙箱�
 
 ## 十、落地衔接
 
-- 本文与本仓 [22 篇 GPU 存储访问](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md) 互补：22 篇讲 GPUDirect Storage 的单机直通路径，论文并未给 3FS 配 GPUDirect Storage（全文无 GPUDirect 表述，论文行 183 只提 checkpoint I/O 受 GPU 节点 PCIe 带宽限制），3FS 的客户端直通走的是 RDMA + 共享内存；
+- 本文与本仓 [GPU 存储访问](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md) 互补：22 篇讲 GPUDirect Storage 的单机直通路径，论文并未给 3FS 配 GPUDirect Storage（全文无 GPUDirect 表述，论文行 183 只提 checkpoint I/O 受 GPU 节点 PCIe 带宽限制），3FS 的客户端直通走的是 RDMA + 共享内存；
 - BIBD 放置与第六节的 chain table 思路，对自建分布式存储（如 Ceph 的数据分布调优）是一个可借鉴的参照系；
 - DSec 一审中的 ATC 2026 若录用，值得跟进其正式版：sandbox 存储这一节大概率会补充 3FS 的生产运维细节。
 
@@ -99,7 +99,7 @@ DSec（arXiv:2609.22978）是 DeepSeek 为大规模 agentic 训练建的沙箱�
 - DSec 论文：[arXiv:2609.22978](https://arxiv.org/abs/2609.22978)（ACM SIGOPS ATC 2026 一审中，见 arXiv 页面备注）
 - 开源周 Day 5 社区解读：[In-Depth Analysis of 3FS and Smallpond](https://substack.com/home/post/p-158109566)
 - 3FS 性能实测笔记：[Henry Zhu: 3FS Performance Journal](https://maknee.github.io/blog/2025/3FS-Performance-Journal-1)
-- 本仓相关：[22 篇 GPU 存储访问](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)
+- 本仓相关：[GPU 存储访问](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)
 
 ## 源文件索引
 

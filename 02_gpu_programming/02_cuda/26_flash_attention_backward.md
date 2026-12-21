@@ -1,6 +1,6 @@
 # 手搓 FlashAttention Backward：dQ、dK、dV 与重算
 
-> **元信息**：基于 A100（CUDA 12.8）实测，2026-12-14。fp32 单头，D=128；S=256/512 对 CPU double 参考做全量验证（6 个输出相对误差 ≤1.4e-6），S=1024 计时。本文是 [23 篇手搓 FA forward](23_flash_attention_forward_cuda.md) 的下半场；所有数字来自配套程序 [26_fa_backward.cu](code/26_fa_backward.cu)。本机未装 CUDA 版 PyTorch，SDPA 对照基线不在本文口径内（23 篇的 H100 SDPA 数字可供参照）。
+> **元信息**：基于 A100（CUDA 12.8）实测，2026-12-14。fp32 单头，D=128；S=256/512 对 CPU double 参考做全量验证（6 个输出相对误差 ≤1.4e-6），S=1024 计时。本文是 [手搓 FA forward](23_flash_attention_forward_cuda.md) 的下半场；所有数字来自配套程序 [26_fa_backward.cu](code/26_fa_backward.cu)。本机未装 CUDA 版 PyTorch，SDPA 对照基线不在本文口径内（23 篇的 H100 SDPA 数字可供参照）。
 
 ## 一、backward 要算什么
 
@@ -99,5 +99,5 @@ FLOPs 账：forward = 4S²D（QKᵀ 与 PV 各 2S²D），backward = 8S²D（dV�
 ## 参考
 
 - FlashAttention: Dao et al., _FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness_（arXiv:2205.14135）；backward 的 delta 技巧与重算策略源头
-- 本系列：[23 篇手搓 FA forward](23_flash_attention_forward_cuda.md)（m/l/O 的产生端）、[24 篇 cooperative reduction](24_cooperative_reduction.md)（dK 原子累加的替代方案：grid 级归约）
+- 本系列：[手搓 FA forward](23_flash_attention_forward_cuda.md)（m/l/O 的产生端）、[cooperative reduction](24_cooperative_reduction.md)（dK 原子累加的替代方案：grid 级归约）
 - 量化与低精度视角的 FA 变体题库：[LeetCUDA](https://github.com/xlite-dev/LeetCUDA) Hard 系 6 种 FlashAttention 变体（学习路径 Stage 3）

@@ -44,7 +44,7 @@ kernelbench.com 与 Stanford KernelBench **同名不同物**：前者是大模�
 
 其余代表：**KernelAgent**（多 agent + 硬件性能信号循环，面向 Triton，公开材料以演示为主）；直接用通用 coding agent（Claude Code / Codex CLI 等）写 kernel，这是 kernelbench.com 榜单的主体；**Databricks** 公开了内部系统的 agentic 生成 + 严格验证配方，算工程侧背书。
 
-这套人工流程 [18 篇 CUDA 调试实战](../02_cuda/18_cuda_debugging.md) 里手搓过，agentic 流水线做的是把整个过程自动化。
+这套人工流程 [CUDA 调试实战](../02_cuda/18_cuda_debugging.md) 里手搓过，agentic 流水线做的是把整个过程自动化。
 
 ### 3. RL 训练专用模型（把「写 kernel」训成模型能力）
 
@@ -82,7 +82,7 @@ NVIDIA 自己也在把这条赛道正规化，四个动作：
 2026 年的共识正在从「能不能写」转向「能不能保证对」：
 
 - kernelbench.com 的审计机制（sequential idle-GPU regrade + 逐次 reward-hack/污染/规则泄露审查，238 会话剔除 14 个）是目前公开实践里最完整的一套；
-- [18 篇](../02_cuda/18_cuda_debugging.md)的 compute-sanitizer 四工具（memcheck/racecheck/initcheck/synccheck）就是这套审计的工具层：AI 生成的 kernel 与人写的 kernel 过同一套检验。
+- [CUDA 调试实战](../02_cuda/18_cuda_debugging.md)的 compute-sanitizer 四工具（memcheck/racecheck/initcheck/synccheck）就是这套审计的工具层：AI 生成的 kernel 与人写的 kernel 过同一套检验。
 
 落到操作上：任何 AI 生成的 kernel，上线前过一遍 `compute-sanitizer` 全家桶，加上与参考实现的对拍；这一步的成本远低于静默错误。
 

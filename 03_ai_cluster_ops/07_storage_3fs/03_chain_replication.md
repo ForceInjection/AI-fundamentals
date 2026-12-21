@@ -1,6 +1,6 @@
 # chain 复制与故障恢复源码深拆：3FS 的读写提交语义
 
-> **元信息**：核对日期 2026-12-20。源码基线：`deepseek-ai/3FS` vnext 分支 HEAD `690c46a`（2026-12-18，本地完整克隆逐文件核对，所有断言带 `file:line`）。姊妹篇：[01 篇 3FS 论文拆解](01_deepseek_3fs_paper.md)、[02 篇 USRBIO 源码深拆](02_usrbio_io_ring.md)。本文拆复制写路径、读写提交语义、故障检测与恢复；CRAQ 理论论文（OSDI 2004）为背景引用，不逐行核对。
+> **元信息**：核对日期 2026-12-20。源码基线：`deepseek-ai/3FS` vnext 分支 HEAD `690c46a`（2026-12-18，本地完整克隆逐文件核对，所有断言带 `file:line`）。姊妹篇：[3FS 论文拆解](01_deepseek_3fs_paper.md)、[USRBIO 源码深拆](02_usrbio_io_ring.md)。本文拆复制写路径、读写提交语义、故障检测与恢复；CRAQ 理论论文（OSDI 2004）为背景引用，不逐行核对。
 
 ## 结论先行
 
@@ -69,13 +69,13 @@ vnext 分支的 EC 是「CR→EC 双形态」子系统：数据先按复制写�
 
 3FS 的「回收」有三个不同层面：其一，CoW 旧 chunk 块的回收在 chunk engine 的 allocator 里（先持久化回收事件再改内存状态，见 chunk_engine 的 README）；其二，meta 侧的 `GcManager` 维护文件/目录回收站（`trashDir_` / `orphanDir_`，`src/meta/components/GcManager.h:91`、`:226`）；其三，`src/gc_worker/` 是独立的 KV-cache blob GC 服务：按容量预算、空闲时限与 LRU 规则删除 blob（删除用元数据 etag 做 CAS），与 CoW 回收无关。测试覆盖见 `tests/storage/sync/`、`tests/mgmtd/`（含 `TestUpdateChain`、`TestMgmtdLeaseExtender`）、`tests/storage/client/`（failover/路由刷新/故障注入）。
 
-**回到 01 篇的设计取舍**：[01 篇](01_deepseek_3fs_paper.md) 第八节讨论过，KV Cache 是可丢弃数据（TTL 语义、命中率是 SLO），checkpoint 是不可丢数据（持久性是 SLO）。本文拆的这套机制同时服务两者：一致性是多副本共享读取的正确性前提，块丢了可以重算，版本不一致不行；故障后的 generateNewChain 重排与 ResyncWorker 补齐恢复的则是冗余度本身。冗余回来了，可丢弃 workload 的损失上限是故障窗口内的重算，不可丢 workload 的损失上限是零。01 篇「按 workload 分实例部署」的结论，前提正是文件系统这一层不因数据可丢弃而缩减语义。
+**回到 01 篇的设计取舍**：[3FS 论文拆解](01_deepseek_3fs_paper.md) 第八节讨论过，KV Cache 是可丢弃数据（TTL 语义、命中率是 SLO），checkpoint 是不可丢数据（持久性是 SLO）。本文拆的这套机制同时服务两者：一致性是多副本共享读取的正确性前提，块丢了可以重算，版本不一致不行；故障后的 generateNewChain 重排与 ResyncWorker 补齐恢复的则是冗余度本身。冗余回来了，可丢弃 workload 的损失上限是故障窗口内的重算，不可丢 workload 的损失上限是零。01 篇「按 workload 分实例部署」的结论，前提正是文件系统这一层不因数据可丢弃而缩减语义。
 
 ## 参考与链接
 
 - 源码仓库：[deepseek-ai/3FS](https://github.com/deepseek-ai/3FS)（vnext 分支 HEAD `690c46a`，2026-12-18）
 - CRAQ 理论：[Chain Replication with Apportioned Queries (OSDI 2004)](https://www.usenix.org/legacy/event/osdi04/tech/full_papers/vanrenesse/vanrenesse.pdf)
-- 姊妹篇：[01 篇 3FS 论文拆解](01_deepseek_3fs_paper.md) · [02 篇 USRBIO 源码深拆](02_usrbio_io_ring.md)
+- 姊妹篇：[3FS 论文拆解](01_deepseek_3fs_paper.md) · [USRBIO 源码深拆](02_usrbio_io_ring.md)
 - 本仓相关：[04_cloud 的 design_notes 拆解](../../04_cloud_native_ai_platform/storage/deepseek_3fs/01_deepseek_3fs_design_notes.md)
 
 ## 源文件索引

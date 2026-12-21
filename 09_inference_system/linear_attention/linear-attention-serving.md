@@ -88,11 +88,11 @@ SGLang 走得更远，把状态检查点做成了独立的缓存子系统：`mem
 
 上面三个系统问题在本目录另有深入拆解：
 
-- **prefill 串行**（§2.1）→ [02 · chunkwise 串行 prefill 的调度](02-chunkwise-scheduling.md)：区分模型级串行与调度级切块。结论是轮间插 decode 两引擎早已解决，真正缺的是三个调度原语：串行权重、完成时限、检查点感知切块。
-- **状态检查点**（§2.2）→ [01 · KDA 机制拆解](01-kda-mechanism.md) 讲串行的机制来源，[03 · 状态语义深水区](03-state-semantics.md) 讲检查点在回滚、分叉、重放一致性上的语义代价。
+- **prefill 串行**（§2.1）→ [chunkwise 串行 prefill 的调度](02-chunkwise-scheduling.md)：区分模型级串行与调度级切块。结论是轮间插 decode 两引擎早已解决，真正缺的是三个调度原语：串行权重、完成时限、检查点感知切块。
+- **状态检查点**（§2.2）→ [KDA 机制拆解](01-kda-mechanism.md) 讲串行的机制来源，[状态语义深水区](03-state-semantics.md) 讲检查点在回滚、分叉、重放一致性上的语义代价。
 - **双账本与容量**（§2.3、§4.3）→ [03](03-state-semantics.md) 的 COW 关闭与状态独占分析，以及它对 [Agent 负载篇 §2.4](../agent_serving/01_agent-workload-serving.md) 容量公式的补充。
 
-三篇之后仍然开放的问题：**状态感知的准入**（池满时拒绝新会话还是驱逐旧检查点？SGLang 的 per-path 限额只管「存多少」，不管「谁进来」）；**ReplaySSM 的覆盖面**（缓冲刷写限定 Triton 后端 + 非投机 decode）；**chunk 间隙的调度原语**（见 [02 篇 §四](02-chunkwise-scheduling.md) 的三点设计空间）。
+三篇之后仍然开放的问题：**状态感知的准入**（池满时拒绝新会话还是驱逐旧检查点？SGLang 的 per-path 限额只管「存多少」，不管「谁进来」）；**ReplaySSM 的覆盖面**（缓冲刷写限定 Triton 后端 + 非投机 decode）；**chunk 间隙的调度原语**（见 [§四](02-chunkwise-scheduling.md) 的三点设计空间）。
 
 待实测项挂 InferenceX 排期：同一多轮 trace 在「状态检查点开/关」「chunk 大小」两轴下的 turn-resume TTFT。线性层的 resume 成本曲线和 KV 模型形状不同，值得单独测。
 

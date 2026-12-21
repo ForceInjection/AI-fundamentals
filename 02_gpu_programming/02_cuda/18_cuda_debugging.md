@@ -238,7 +238,7 @@ compute-sanitizer --tool initcheck ./my_program
 | `--tool initcheck`          | ~15×                               | 出现随机正确/错误时                      |
 | `cuda-gdb` (-G debug build) | ~33×                               | 精确定位 NaN、单步排查逻辑               |
 
-> ¹ 实测口径：A100 (CUDA 12.8)，[10 篇](10_reduction.md)的 reduction bench（N=262144，每 kernel 100 iter 的 cudaEvent 均值），2026-12-14。比值与 kernel 时长强相关——μs 级短 kernel 的固定插桩成本占绝对主导（racecheck 对 SMEM 访问做串行回放，惩罚最重），长 kernel 下会明显收敛。
+> ¹ 实测口径：A100 (CUDA 12.8)，[Reduction](10_reduction.md)的 reduction bench（N=262144，每 kernel 100 iter 的 cudaEvent 均值），2026-12-14。比值与 kernel 时长强相关——μs 级短 kernel 的固定插桩成本占绝对主导（racecheck 对 SMEM 访问做串行回放，惩罚最重），长 kernel 下会明显收敛。
 
 ### 2.6 读懂 sanitizer 输出：线程坐标是线索
 

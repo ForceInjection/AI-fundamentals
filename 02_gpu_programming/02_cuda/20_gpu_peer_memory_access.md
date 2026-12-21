@@ -334,6 +334,8 @@ host 侧还有 `--enable-linker-mla-dedup`（需要 rank-replicated pool、TP>1 
 
 先回答这三个问题，再决定用直接读、拷贝还是分片。
 
+单机访问的反方向——CPU 经 BAR1 直接读写 GPU 显存（GDRCopy），见 [CPU 直接访问 GPU 显存](28_cpu_direct_gpu_memory_access.md)。
+
 ## 源文件索引
 
 ### CUDA 文档与 API
