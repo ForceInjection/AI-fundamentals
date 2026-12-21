@@ -95,6 +95,8 @@ Platonic INTACT 的解法分三层：
 
 **12-18 复查**：审计仓无新 commit（HEAD 仍为 83d3af6b，最新 push 12-16）；作者 GitHub（DavidSunok）无新仓库，CLEAR-LeWM 之后无新 push；zju3dv 新增仓库 NeuralCut（ICLR 2027 的数据无关神经降阶切割模拟），与 JEPA 无关；arXiv 仍无「Platonic INTACT」论文——官方发布继续缺位，本复现仓仍是唯一可检验实现。热度增速放缓：658★ → **746★**（+88，不再翻倍）。
 
+**12-21 复查**：审计仓无新 commit（HEAD 仍为 83d3af6b，最后 push 12-16）；zju3dv 无新动态、arXiv 仍无「Platonic INTACT」论文——官方发布继续缺位，本复现仓仍是唯一可检验实现。热度回升：746★ → **886★**（两天 +140，12-18「增速放缓」的判断未获延续）。
+
 ## 十一、源码拆解：三个仓库
 
 想自己验证或复用，三个仓库的定位与代码结构如下（2026-12-17 检索）。
