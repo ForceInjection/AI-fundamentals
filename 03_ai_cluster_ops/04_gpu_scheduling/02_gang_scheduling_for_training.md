@@ -11,7 +11,7 @@ PyTorch DDP 初始化时，所有 rank 需要同时执行 `init_process_group`�
 一个典型场景：
 
 ```text
-集群: 2 节点 × 8 GPU，节点 A 还剩 6 GPU，节点 B 还剩 4 GPU
+集群: 2 节点 × 8 GPU，节点 A 还剩 6 GPU，节点 B 已被其他作业占满
 作业: TP=8 训练，需要 8 GPU
 
 K8s 默认调度器逐个处理 8 个 Pod:
@@ -21,7 +21,7 @@ K8s 默认调度器逐个处理 8 个 Pod:
 结果:
   Pod 0-5 启动 → init_process_group → 等 Pod 6-7 → 阻塞
   节点 A 的 6 GPU 被占但零计算
-  节点 B 的 4 GPU 空闲但 Pod 6-7 不够分配
+  节点 B 的 GPU 被占满导致 Pod 6-7 不够分配
   整个作业卡死
 ```
 
