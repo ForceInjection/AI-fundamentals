@@ -144,4 +144,4 @@ GPTQ 的简化：OBQ 的复杂度是 O(d⁴)（d 为权重矩阵大小），无�
 - [AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978) (Lin et al., 2023)
 - [GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers](https://arxiv.org/abs/2210.17323) (Frantar et al., 2023)
 - [KV Cache 量化深度解析](../kv_cache/01_concepts/06_compression/02_kv_cache_quantization.md) — per-tensor/per-token-head 模式与 vLLM 实现
-- [NVIDIA Model Optimizer 技术详解](nvidia_model_optimizer.md) — 量化工具链
+- [NVIDIA Model Optimizer 技术详解](06_nvidia_model_optimizer.md) — 量化工具链

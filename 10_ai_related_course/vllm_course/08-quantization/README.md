@@ -78,7 +78,7 @@ nano 只有裸 BF16：权重怎么存就怎么加载，一次乘法一次反量�
 
 | 内容                    | 本讲     | 去处                                                            |
 | ----------------------- | -------- | --------------------------------------------------------------- |
-| GPTQ/AWQ 算法数学       | 不展开   | 深读：`inference_quantization.md`                               |
+| GPTQ/AWQ 算法数学       | 不展开   | 深读：`05_inference_quantization.md`                            |
 | Marlin kernel CUDA 内部 | 只讲路由 | `02_gpu_programming/06_quant_gemm/01_marlin-deep-dive.md`       |
 | 精度评估方法论          | 一句带过 | `kv_cache/08_methodology/02_inference-benchmark-methodology.md` |
 

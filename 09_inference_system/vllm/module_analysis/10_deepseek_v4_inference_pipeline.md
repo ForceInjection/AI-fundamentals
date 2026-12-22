@@ -364,7 +364,7 @@ logits = self.lm_head(hidden_states)              # (1, 129280)
 
 ## 七、第六阶段：MTP — Self-Speculation
 
-MTP 的原理已有专文（[MTP 多 Token 预测](../../model_optimization/mtp-multi-token-prediction.md)），这里简化为它在 V4 forward pipeline 中的位置。
+MTP 的原理已有专文（[MTP 多 Token 预测](../../model_optimization/02_mtp-multi-token-prediction.md)），这里简化为它在 V4 forward pipeline 中的位置。
 
 DeepSeek-V4 配置 `num_nextn_predict_layers=1`（1 个 MTP 模块）。MTP forward 发生在主模型 forward 之后、采样之前，读取主模型的 pre-hc_head 残差流（`get_mtp_target_hidden_states()` 返回的单一缓冲，vLLM `nvidia/model.py:1435`）来预测后续 token：
 
@@ -439,5 +439,5 @@ V4 的设计哲学是 **"少即是多"**。隐藏维度减半（4096）、层数
 - [DeepSeek 注意力架构进化：从 MLA 到 CSA/HCA](08_deepseek_attention_evolution_mla_to_csa_hca.md) — CSA/HCA 的详细数学推导与设计权衡
 - [vLLM 中的 DeepSeek V4：高效长上下文注意力](07_deepseek_v4_attention_support.md) — vLLM 官方博客译文：c4a/c128a 设计动机、KV cache 节省估算附录与部署命令
 - [DeepSeek-V3 端到端推理 Pipeline 走读](09_deepseek_v3_inference_pipeline.md) — V3 架构的对照参考
-- [MTP 多 Token 预测：训练、推理与 Self-Speculation](../../model_optimization/mtp-multi-token-prediction.md)
+- [MTP 多 Token 预测：训练、推理与 Self-Speculation](../../model_optimization/02_mtp-multi-token-prediction.md)
 - [专家并行（EP）深度解析](../../parallelism/expert_parallelism_deep_dive.md)

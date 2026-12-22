@@ -6,7 +6,7 @@
 
 ## 一、投机解码的"最后一公里"
 
-投机解码的理论图景已经清晰：[图解投机解码](../../model_optimization/illustrated-speculative-decoding.md) 详细拆解了草拟-验证状态机和接受率 $\alpha$ 与耗时比 $\rho$ 的性能模型。但从理论到工程落地，有一个被低估的问题：**草拟信号从哪来？**
+投机解码的理论图景已经清晰：[图解投机解码](../../model_optimization/01_illustrated-speculative-decoding.md) 详细拆解了草拟-验证状态机和接受率 $\alpha$ 与耗时比 $\rho$ 的性能模型。但从理论到工程落地，有一个被低估的问题：**草拟信号从哪来？**
 
 ### 1.1 同一个问题，六种答案
 
@@ -163,7 +163,7 @@ MTP 在 vLLM 中走 self-speculation 执行路径：draft 和 target 共用同�
 
 **与 EAGLE 的路径相似但本质不同**。两者在 vLLM 中都走 self-speculation 模式（draft 消费 target 的 hidden state），但 MTP 的草拟结构是预训练产物，EAGLE 的草拟结构是微调/训练产物——前者的草拟质量来自海量预训练数据的优化，后者来自针对性微调的对齐。
 
-关于 MTP 的训练架构（级联模块、loss 设计、11-14B 参数代价）、推理机制（self-speculation 流程、接受率影响因素）、以及与投机解码的深层对比，参见 [MTP 深度解析：把投机能力训进模型里](../../model_optimization/mtp-multi-token-prediction.md)。
+关于 MTP 的训练架构（级联模块、loss 设计、11-14B 参数代价）、推理机制（self-speculation 流程、接受率影响因素）、以及与投机解码的深层对比，参见 [MTP 深度解析：把投机能力训进模型里](../../model_optimization/02_mtp-multi-token-prediction.md)。
 
 ---
 
@@ -250,6 +250,6 @@ vLLM 的六种投机解码方法覆盖了从"零成本模式匹配"到"训练时
 
 ## 相关阅读
 
-- [图解投机解码](../../model_optimization/illustrated-speculative-decoding.md) — 投机解码的完整原理、算法家族与性能模型
-- [MTP 深度解析：把投机能力训进模型里](../../model_optimization/mtp-multi-token-prediction.md) — MTP 的训练架构、推理机制与投机解码的深层对比
+- [图解投机解码](../../model_optimization/01_illustrated-speculative-decoding.md) — 投机解码的完整原理、算法家族与性能模型
+- [MTP 深度解析：把投机能力训进模型里](../../model_optimization/02_mtp-multi-token-prediction.md) — MTP 的训练架构、推理机制与投机解码的深层对比
 - [投机解码与 KV Cache 交互](../../kv_cache/01_concepts/03_scheduling/02_vllm_spec_decode.md) — Placeholder、回滚、草稿 KV 的工程实现细节

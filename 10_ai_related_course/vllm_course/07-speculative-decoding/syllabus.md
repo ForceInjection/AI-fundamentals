@@ -56,4 +56,4 @@
 - 官方：`docs/features/speculative_decoding/`（README 选型表 + 各方法文件 + `acceptance_metrics`.md 对账表，与代码一致）
 - 论文/讲座：GPU MODE Lecture 22（V1 时代机制；命名与路径按本讲校准）
 - 演进素材：仓库 `15_speculative_decoding_landscape.md`（含已移除的 Medusa；选型决策框架仍有效）
-- 深读：仓库 `model_optimization/illustrated-speculative-decoding.md`、`mtp-multi-token-prediction.md`
+- 深读：仓库 `model_optimization/01_illustrated-speculative-decoding.md`、`02_mtp-multi-token-prediction.md`

@@ -24,7 +24,7 @@
 >
 > **SOSP 2026 论文精读**：OS 顶会怎么收 AI 系统——本届约 65 篇中选 13 篇全文精读（AI 相关 9 篇 + CXL 内存介质层 4 篇），四条线：推理服务（Janus 多 LLM 双时间尺度调度、Bedrock 全球多区域 WLM、LLM-42 按请求计费的确定性推理、ACDC 离线推理刻画与在离线混合调度）、GPU 系统（StreamEP 无屏障 MoE 解码、CrystalLLM 少卡仿真万卡训练、Ave 用数据流不变量做 agent 优化内核的过程奖励）、Agent × OS（YoloFS 的 290 份事故研究与 Agent 原生文件系统、Skill VM 把技能当源码编译）、CXL 与内存（与 AI 负载无关的介质层：Borges 共享日志、Disk-Based LSMs 可更新表面积、StarfishOS 状态分区单系统映像、XTRA 一致性域缩到有界目录）。综述入口：**[从推理调度到 CXL 一致性](sosp2026/sosp2026-systems-review.md)**（负载假设 → 四条线综述 → 四条主线与适用边界；分篇笔记与 PDF 归档见 [目录门户](sosp2026/README.md)，生产系统数字均标厂商口径）。
 >
-> **循环深度**：模型优化的第三条轴出现——GLM-5.4 把基座中间 28 层改成共享权重跑两轮，750B 参数宣称 2-3T 级智能，配套门控渐进更新、KV 全局共享 + 滑窗独立、稀疏索引复用，把多一轮循环的显存、检索、输出三笔账压到接近零，输出长度反降 10–14%。详见 **[Loop Transformer:当「多想一轮」的边际成本趋近零——智谱 GLM-5.4 机制与成本拆解](model_optimization/loop-transformer-glm54.md)**（发布文与官方英文博客逐段核对，厂商口径逐条标注，权重开源前六条适用边界）。
+> **循环深度**：模型优化的第三条轴出现——GLM-5.4 把基座中间 28 层改成共享权重跑两轮，750B 参数宣称 2-3T 级智能，配套门控渐进更新、KV 全局共享 + 滑窗独立、稀疏索引复用，把多一轮循环的显存、检索、输出三笔账压到接近零，输出长度反降 10–14%。详见 **[Loop Transformer：当「多想一轮」的边际成本趋近零——智谱 GLM-5.4 机制与成本拆解](model_optimization/08_loop-transformer-glm54.md)**（发布文与官方英文博客逐段核对，厂商口径逐条标注，权重开源前七条适用边界）。
 >
 > **算力约束下的前沿**：MiniMax M4（2.74T 总参/66B 激活）为 HBM 受限的国产芯片反向定制——68 层注意力全用 MSA2 稀疏注意力（128 query 头共享 1 KV 头，块 16 选 128），MFlashKV 把 decode 路径 KV Cache 的一级存储搬到 SSD（两层提前选块 + 4 KiB 页对齐 + GPU 驱动异步 I/O），950DT 上 100 tps/用户跑到 1,589 tps/卡（厂商口径，GB300 对比数据来自 SemiAnalysis）。精读入口：**[MiniMax M4 技术报告精读](minimax_m4/minimax-m4-report.md)**（78 页 PDF 逐节核对，官方发布文与新智元实测的 13 条口径差异对照、适用边界；[目录门户](minimax_m4/README.md)，权重未开源、PDF 已归档）。路线对照篇：**[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照](minimax_m4/mflashkv-vs-tiering.md)**（四个咬合点、第六条路线「计划暴露」、vLLM/SGLang 支持快照与移植路径推断）。开源解析：**[MFlashKV 开源解析：把 GPU 驱动的 SSD I/O 引擎拆开看](minimax_m4/mflashkv-open-source.md)**（2026-12-06 开源，I/O 引擎单层 MIT；公告表述逐句核对、论文三观察四对策、CUDA/昇腾代码走读；MSA2 索引器与规划器未开源，复现吞吐需补模型侧并续训）。论文解读篇：**[MFlashKV 论文解读](minimax_m4/mflashkv-paper.md)**（论文文本层全文通读、逐数核对：companion paper 定位与 NVIDIA/昇腾两套硬件生态分界、三观察四对策、评估全表复核、模型质量代价与论文自报边界）。部署栈拆解：**[算力受限下的万亿 MoE：M4 的五个系统对策](minimax_m4/m4-deployment-stack.md)**（§3.3 五个对策逐节拆解：950DT 规格差与 1,589 tps/卡、超节点三项内核优化、AFD 工作点与 EP16 论证、功耗墙外部性、Fast MegaEngine 持久内核链；硬件归属表与五条存疑口径说明）。
 
@@ -88,13 +88,14 @@
 
 推理引擎提供了执行框架，模型层面的优化则进一步压缩算力和显存开销。
 
-- **[模型优化技术](model_optimization/README.md)** — 从模型下手（量化压缩）与从解码协议下手（投机解码）两条路径的技术导航。
-- **[推理量化技术基础](model_optimization/inference_quantization.md)** — FP8 格式（E4M3 vs E5M2）、四种量化粒度、权重 vs 激活 vs KV Cache 的量化差异、SmoothQuant / AWQ / GPTQ 三种权重量化算法对比。
-- **[图解投机解码](model_optimization/illustrated-speculative-decoding.md)** — draft model 草拟 K 个候选、target model 批量验证，"猜和验"的核心机制。
-- **[MTP 深度解析](model_optimization/mtp-multi-token-prediction.md)** — 训练时植入多 token 预测能力，推理时以 self-speculation 消除独立 draft forward，与投机解码并行的另一条加速路径。
-- **[DFlash 2 块扩散投机解码](model_optimization/dflash-block-diffusion-speculative-decoding.md)** — 用块扩散把草稿生成也并行化（mask 占位 + 一次前向整块预测），路径选择器与局部卷积补齐 DFlash 1 的选择余量与块尾衰减缺口，四引擎内置、Blackwell 最高 15× 吞吐。
-- **[DLite 无历史投机解码](model_optimization/dlite-history-free-speculative-decoding.md)** — 把历史建模留给 target，draft 只消费 target hidden states 做局部预测；Agent 负载下 2.07–2.74× 加速，含两阶段训练、消融与工程边界。
-- **[NVIDIA 模型优化器](model_optimization/nvidia_model_optimizer.md)** — 工具链详解与优化实践。
+- **[模型优化技术](model_optimization/README.md)** — 覆盖量化压缩、投机解码、显存受限下的系统方法与循环深度架构的路径导航。
+- **[推理量化技术基础](model_optimization/05_inference_quantization.md)** — FP8 格式（E4M3 vs E5M2）、四种量化粒度、权重 vs 激活 vs KV Cache 的量化差异、SmoothQuant / AWQ / GPTQ 三种权重量化算法对比。
+- **[图解投机解码](model_optimization/01_illustrated-speculative-decoding.md)** — draft model 草拟 K 个候选、target model 批量验证，"猜和验"的核心机制。
+- **[MTP 深度解析](model_optimization/02_mtp-multi-token-prediction.md)** — 训练时植入多 token 预测能力，推理时以 self-speculation 消除独立 draft forward，与投机解码并行的另一条加速路径。
+- **[DFlash 2 块扩散投机解码](model_optimization/03_dflash-block-diffusion-speculative-decoding.md)** — 用块扩散把草稿生成也并行化（mask 占位 + 一次前向整块预测），路径选择器与局部卷积补齐 DFlash 1 的选择余量与块尾衰减缺口，四引擎内置、Blackwell 最高 15× 吞吐。
+- **[DLite 无历史投机解码](model_optimization/04_dlite-history-free-speculative-decoding.md)** — 把历史建模留给 target，draft 只消费 target hidden states 做局部预测；Agent 负载下 2.07–2.74× 加速，含两阶段训练、消融与工程边界。
+- **[NVIDIA 模型优化器](model_optimization/06_nvidia_model_optimizer.md)** — 工具链详解与优化实践。
+- **[显存不够时系统怎么办：vLLM-Moet 方法栈](model_optimization/07_vllm-moet-moe-on-consumer-gpus.md)** — 2-bit 专家平面、CUDA 图内 CPU 专家握手、trellis-kv 4-bit KV 与 PCIe 自写集合通信的消费级部署方法栈，附位精确验证纪律拆解与自报数字折扣清单。
 - 相关：KV Cache 层面的压缩与量化见 §1 中 [KV Cache 技术体系](kv_cache/README.md) 的压缩章节与 [KV Cache 量化深度解析](kv_cache/01_concepts/06_compression/02_kv_cache_quantization.md)。
 
 ---

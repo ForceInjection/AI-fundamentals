@@ -218,7 +218,7 @@
   - **省存**（记忆压缩）：MLA（KV 压进潜空间，省 93%）· 4-bit 量化（权重读取量减 3/4）· PagedAttention（显存按格出租）· 前缀缓存（命中即免 prefill 重算）· KV Offloading（HBM 放不下，分层放内存/盘）
   - **省传**（拓扑与分离）：专家本地化（把专家放回常客身边）· PD 分离（读题吃算力、生成吃带宽，拆开跑互不拖累，KV 跟着搬）· 拓扑感知调度（通信路由避开慢链路）
   - **省时**（引擎调度）：连续批处理（利用率 30% → 80%）· 投机解码（小模型打草稿、大模型验证）· 动态批处理（闲时凑单、忙时拆单）
-- 观众 takeaway：**没有一招鲜——每代技术各压一维，合起来才是"单价跌 140 倍"的原因**（深度源码拆解见本仓库 `09_inference_system/`：vllm · sglang · model_optimization · prefill_decode；MTP 彩蛋若有技术观众追问，见 `model_optimization/mtp-multi-token-prediction.md`——训练时学会"一次想好几步"，V4-Flash 实测输出提速近 3 倍）
+- 观众 takeaway：**没有一招鲜——每代技术各压一维，合起来才是"单价跌 140 倍"的原因**（深度源码拆解见本仓库 `09_inference_system/`：vllm · sglang · model_optimization · prefill_decode；MTP 彩蛋若有技术观众追问，见 `model_optimization/02_mtp-multi-token-prediction.md`——训练时学会"一次想好几步"，V4-Flash 实测输出提速近 3 倍）
 
 ### 4.3 计算维：参数越来越多怎么办 → MoE + DSA + Engram（页面 12，1.5 分钟）
 

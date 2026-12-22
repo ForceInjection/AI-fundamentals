@@ -54,5 +54,5 @@
 ## 参考材料
 
 - 官方：`docs/features/quantization/`（README + formats + kernels 表格自动生成，零滞后；README 有两条老口径更正：Marlin 恒 16-bit 激活、`fp_quant`/QuTLASS 已删）、`llm_compressor/` 子目录（fp8/int4/int8_w4a8/int8_w8a8 四篇）
-- 深读：仓库 `02_gpu_programming/06_quant_gemm/01_marlin-deep-dive.md`（CUDA 层，基线 43d691ec6b 仍准）、`09_inference_system/model_optimization/inference_quantization.md`
+- 深读：仓库 `02_gpu_programming/06_quant_gemm/01_marlin-deep-dive.md`（CUDA 层，基线 43d691ec6b 仍准）、`09_inference_system/model_optimization/05_inference_quantization.md`
 - 外部：DeepLearning.AI 短课量化模块；LLM Compressor 仓库文档
