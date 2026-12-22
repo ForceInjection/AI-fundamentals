@@ -22,7 +22,7 @@
 
 **CAM（ICDE 2025，浙大 RC4ML）**：分工方案。GPU 发起、CPU 托管：SSD 管理与批处理调度交还 CPU，GPU 保留发起权，对程序员暴露同步风格 API（出版页口径）。开源在 [RC4ML/CAM](https://github.com/RC4ML/CAM)。后续有 ANNS 方向的跟进（arXiv:2507.10070 把它改成 SSD 到 GPU 显存的直传；FlashANNS 做异步流水）。
 
-**CoPilotIO（OSDI 2026，港科大广州）**：把完成轮询从 GPU 挪回 CPU，CPU 以「副驾驶」身份处理 IO 完成事件，GPU 只发请求、不被 IO 干扰（[USENIX 页](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)口径）。MFlashKV 论文引用它时补了一句限制：「把轮询挪回 CPU 又只覆盖本地 PCIe」，即远端场景不适用。工件开源于 [ScaleXLab/OSDI26-CoPilotIO](https://github.com/ScaleXLab/OSDI26-CoPilotIO)（论文脚注 1 给的 HKUST-GZ-SYSTEMS 地址 2026-12-22 核实已 404）。已全文精读：[笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)，论文自身三处口径不一致与公开工件五点差异见笔记。
+**CoPilotIO（OSDI 2026，港科大广州）**：把完成轮询从 GPU 挪回 CPU，CPU 以「副驾驶」身份处理 IO 完成事件，GPU 只发请求、不被 IO 干扰（[USENIX 页](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)口径）。MFlashKV 论文引用它时补了一句限制：「把轮询挪回 CPU 又只覆盖本地 PCIe」，即远端场景不适用。仓库开源于 [ScaleXLab/OSDI26-CoPilotIO](https://github.com/ScaleXLab/OSDI26-CoPilotIO)（论文脚注 1 给的 HKUST-GZ-SYSTEMS 地址 2026-12-22 核实已 404）。已全文精读：[笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)；机制与仓库复验见[深拆篇](05_copilotio-deep-dive.md)，论文自身三处口径不一致与公开仓库五点差异见两篇。
 
 **GORIO（arXiv:2607.04415，2026-07）**：本地路径推广到远端。图 ANNS 的下一次访问要在 GPU 的图遍历里才发现，CPU 居中转发的远端存储路径对此错配；GORIO 把查询演化、缺页生成、恢复决策全留在 GPU，CPU 只做 NVMe-oF 传输与完成代理。自报数字（摘要口径）：SIFT1M DiskANN 式负载、RDMA NVMe-oF 路径，比 state-of-the-art 远端参考路径快 1.31×，比直连远端 page-cache 路径快 4.89×。
 
@@ -53,7 +53,7 @@
 | BaM            | ASPLOS'23   | 机制     | GPU SM              | 发起线程自旋           | 应用数据依赖     | 是（研究原型）           |
 | AGILE          | arXiv 25.04 | 机制     | GPU                 | 异步重叠               | 应用数据依赖     | 是                       |
 | CAM            | ICDE'25     | 机制     | GPU（CPU 托管）     | CPU 侧批处理           | 应用数据依赖     | 是（RC4ML/CAM）          |
-| CoPilotIO      | OSDI'26     | 机制     | GPU（CPU 轮询）     | CPU 副驾驶             | 应用数据依赖     | 是（工件）               |
+| CoPilotIO      | OSDI'26     | 机制     | GPU（CPU 轮询）     | CPU 副驾驶             | 应用数据依赖     | 是（研究原型）           |
 | GORIO          | arXiv 26.07 | 机制     | GPU（CPU 传输代理） | 分阶段远端操作         | 图 ANNS 页       | 未标注                   |
 | uGDS           | arXiv 26.10 | 机制     | CPU（GDS 替代）     | 直通模式               | 应用文件         | —                        |
 | Mooncake       | FAST'25     | 应用     | CPU                 | 预取/分离              | 全段 KV          | 是                       |

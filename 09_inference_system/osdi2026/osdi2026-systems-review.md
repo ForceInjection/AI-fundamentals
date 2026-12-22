@@ -10,7 +10,7 @@ OSDI '26 把 AI Infra 收进了专场：KV Cache and Long Context、Resource-Eff
 
 - KV 分层的核心矛盾是页尺寸两难：页从 1 token 拉到 512，命中率下滑使平均与 P90 TTFT 最差涨 2× 和 2.9×；而 8192 token 按页 32 传输只跑出 PCIe 5.0 理论带宽的 22%（GH200 上 5%）。Strata 的答案是布局解耦：GPU 池保持计算友好的 layer-first，host 与外存保持传输友好的 page-first，搬运侧用 128 字节粒度的 GPU 辅助 I/O 做换布局（§4.2）
 - KV 卸载的吞吐收益来自并发抬升而非预取：ECHO 对 SGLang 最高 2.15×，主因是 HBM 卸载后有效 batch 从约 30 抬起来；预取机制本身的端到端贡献只有 +4%，代价是轻载延迟 +15.9–19.2%（§6.2–6.4）
-- GPU I/O 的下一步是分工而非搬家：CoPilotIO 把完成轮询交给 CPU、保留 GPU 的发起权，24 个 SM 打满 25 GB/s，BaM/AGILE 要 72 个以上；「切绑不迁移」（只改新完成项的队列归属、不动轮询线程）是可借走的设计（§5.4）
+- GPU I/O 的下一步是分工而非搬家：CoPilotIO 把完成轮询交给 CPU、保留 GPU 的发起权，24 个 SM 打满 25 GB/s，BaM/AGILE 要 72 个以上；「切绑不迁移」（只改新完成项的队列归属、不动轮询线程）是可借鉴的设计（§5.4）
 - 消费级 MoE 存在两条不重叠的路线：本目录 09 篇用 1.15 TB CPU DRAM 常驻原精度权重换 21.5 tokens/s 的 FP8 decode，vLLM-Moet 用 2-bit 专家平面压进 GPU 显存换单流 145 tokens/s（其项目自测口径）——前者保精度、后者保吞吐，前提不同，数字不可互比
 
 ## 一、这届 OSDI 为什么值得整体读
@@ -64,7 +64,7 @@ Strata 与 ECHO 常被并排摆放，实际是两代思路：Strata 做 request-
 
 ### 4.1 CoPilotIO：GPU 发起，CPU 副驾驶
 
-本目录与研究地图机制线（BaM→AGILE→CAM→CoPilotIO→GORIO→uGDS）的共同一站。问题定义干净：GPU-centric I/O 的三类轮询停顿逐一微基准量化（intra-warp 停顿最高 1.87×、共跑拖慢 1.71×、跨 SM 争用后 I/O 带宽 5.82→3.22 GB/s），解法是组合拳：SQ 留 GPU 保提交、CQ 进主机内存保轮询、cuda::barrier 把等待 warp 挂起而非空转、按 CQ 积压在 CPU/GPU 双 agent 间切绑。「切绑不迁移」是全文最值得借走的设计。引用数字前先看[笔记](references/06-copilotio-cpu-copilot-gpu-io.md)的疑点节：摘要的「停顿降 55.5%」在正文找不到对应实验，「SM 减少 50%」与 §5.4 实测的 24 对 72+（约 3 倍）对不齐；公开工件（论文脚注地址已 404，实际为 ScaleXLab 仓库）与论文存在五点机制差异，复现前需确认版本。
+本目录与研究地图机制线（BaM→AGILE→CAM→CoPilotIO→GORIO→uGDS）的共同一站。问题定义干净：GPU-centric I/O 的三类轮询停顿逐一微基准量化（intra-warp 停顿最高 1.87×、共跑拖慢 1.71×、跨 SM 争用后 I/O 带宽 5.82→3.22 GB/s），解法是组合拳：SQ 留 GPU 保提交、CQ 进主机内存保轮询、cuda::barrier 把等待 warp 挂起而非空转、按 CQ 积压在 CPU/GPU 双 agent 间切绑。「切绑不迁移」是全文最值得借鉴的设计。引用数字前先看[笔记](references/06-copilotio-cpu-copilot-gpu-io.md)的疑点节：摘要的「停顿降 55.5%」在正文找不到对应实验，「SM 减少 50%」与 §5.4 实测的 24 对 72+（约 3 倍）对不齐；公开仓库（论文脚注地址已 404，实际为 ScaleXLab 下的同名仓库）与论文存在五点机制差异，复现前需确认版本。
 
 ## 五、GPU 编译线（0/2，待补）
 
