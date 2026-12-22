@@ -89,10 +89,15 @@ GPU 性能分析不宜只看一个指标，实践上一般从三个视角交叉�
 
 ## 5. [Kernel 编译器与 Megakernel](05_compiler/README.md)
 
-手写 kernel 到顶之后，性能还藏在三个地方：层级之间的联合重排、kernel 之间的边界、算子与硬件的乘积空间。三篇论文各攻一处，抽象层级一级比一级高：TVM 把「每个硬件手写一遍」变成 schedule 搜索，Mirage 把「逐层手调」变成三层联合超优，MPK 把整个模型推理编译成单一 megakernel。
+手写 kernel 到顶之后，性能还藏在三个地方：层级之间的联合重排、kernel 之间的边界、算子与硬件的乘积空间。收录的路线从三篇论文的递进出发（TVM 的 schedule 搜索、Mirage 的三层联合超优、MPK 的整模型 megakernel），延伸到 kernel 链接、AI 生成 kernel、torch.compile 与 Triton 的编译链路源码拆解，以及 cubit/sasskit 在编译器之下的 SASS 级工具链。
 
 - [launch、occupancy、overlap：什么时候手写 kernel，什么时候交给编译器](05_compiler/01_kernel-compiler-megakernel.md) - 三篇论文递进拆解 + launch/天花板/overlap 三种 regime 的决策轴，配单卡 launch-bound 微基准（eager 2.35 μs/op → CUDA Graph 1.05 → fused 0.004）。
 - [launch_overhead_bench.cu](05_compiler/01_launch_overhead_bench.cu) - 微基准源码，eager / CUDA Graph / fused 三模式等量工作对比，可复现。
+- [PipeLink 调研：把 megakernel 拆成包，再用链接器合回来](05_compiler/02_pipelink.md) - PKU-DAIR 的 GPU kernel 链接器：stage 打包成 .plink（LTO IR + manifest），pipec2 合成 fused kernel，接缝 ≤0.2%；megakernel 拆 9 包重链 0.9996×、只换 attention 包 2.16×。
+- [大模型生成 GPU kernel 现状：常规算子能上线，极致性能仍靠人](05_compiler/03_ai-kernel-generation.md) - 四类方案谱系（基准竞技场 / agentic 流水线 / RL 专用模型 / 进化搜索），含 NVIDIA 官方动作与「跨项目数字不可直读」的口径分析。
+- [torch.compile 深拆：一行装饰器到 Triton kernel 的完整链路](05_compiler/04_torch_compile_inductor.md) - Dynamo 捕图 + Inductor codegen 两段式源码拆解（torch 2.12.0 逐条 file:line），三档 mode 真实选项表；GPU 实测 default −13.5% / reduce-overhead −16.7%。
+- [num_stages 到底调了什么：Triton 编译流水线源码拆解（3.6 口径）](05_compiler/05_triton_compiler_stack.md) - @triton.jit 到 cubin 五阶段逐 pass 拆解：水线只进 make_ttgir、Blackwell 代际分叉、缓存键连 .so 都哈希。
+- [绕过 ptxas：Blackwell SASS 级 GPU 编程的完整工具链](05_compiler/06_sass_programming.md) - cubit Rust 汇编器（严格往返门禁与 BUG 台账）、sm_120/sm_103a 微架构探针方法、sasskit 14-pass 编译后重写与四道认证门，vLLM-Moet 612 个 cubin 产物链端到端案例。
 
 ---
 
