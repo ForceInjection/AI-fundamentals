@@ -145,3 +145,4 @@ CacheSlide 的做法分三层：**CCPE** 按学习到的任务模式切块，块
 - [openEuler ModelFS](https://atomgit.com/openeuler/ModelFS) · [SJTU-Storage-Lab/CacheSlide](https://github.com/SJTU-Storage-Lab/CacheSlide)
 - 第三方解读（数字互核一致）：[marsggbo 的 CacheSlide 论文解读](https://marsggbo.github.io/blog/2026/cacheslide/)
 - 同仓库相关：[可编程页缓存单篇精读](../../deployment/fast26-programmable-page-cache.md) · [KV Cache 技术体系门户](../README.md)
+- 对照阅读：[HBM 装不下 KV Cache 之后：OSDI 2026 KV 与推理服务线的五个答案](../../osdi2026/kv-capacity-problem-space.md)——半年后 OSDI '26 的五篇把问题从介质侧推进到内存侧（分层缓存/动态卸载/零拷贝/显存气球/调度），与本文四处同构呼应（布局迁就介质、调度看见加载时延等）
