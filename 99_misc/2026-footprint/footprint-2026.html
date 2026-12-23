@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; zoom: 2; background: #FBF8F1; }
+  #art { width: 1080px; height: 840px; position: relative; font-family: 'LXGW WenKai', 'PingFang SC', sans-serif; }
+  text { font-family: 'LXGW WenKai', 'PingFang SC', sans-serif; }
+  #btn { position: absolute; right: 40px; top: 30px; padding: 4px 18px; font-size: 22px;
+         border: 2px solid #2b2b2b; border-radius: 6px; background: #F9E9A0; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="art"><svg id="svg" width="1080" height="840" viewBox="0 0 1080 840"></svg><div id="btn">▶ 播放</div></div>
+<script>
+const DATA = {
+  themes: ['推理与 KV','课程讲义','Agent 系统','GPU 与 NPU 编程','集群与存储','理论与其他'],
+  colors: ['#3D6DB5','#3B8A5A','#C97A2B','#7A5AA8','#2E8B8B','#7a7368'],
+  months: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+  // 推理与KV, 课程, Agent, GPU与NPU, 集群存储, 理论其他
+  vals: [[16,0,0,11,2,15],[5,0,1,2,1,0],[15,0,3,4,1,10],[12,0,17,0,0,1],[8,1,3,75,7,10],
+         [6,0,0,10,9,6],[30,0,0,0,0,0],[6,3,6,2,0,18],[21,0,5,2,0,16],[51,54,14,1,2,9],
+         [43,68,17,18,1,12],[18,11,18,13,10,7]],
+  // 章节卡：月份 → [章题, 代表作]
+  chapters: {
+    1:['1 月 · 开年双线','代表作：《KV 卸载与 LMCache 分析》'],
+    4:['4 月 · Agent 系统专题','代表作：《Agent 架构全景深拆》'],
+    5:['5 月 · 昇腾 CANN 量化月','代表作：《NPU 上的 LLM 推理》'],
+    7:['7 月 · SGLang 深读与全仓公式治理','代表作：《FlashAttention 深拆》'],
+    10:['10 月 · KV Cache 八讲课程','代表作：《AI Native 手册解读》'],
+    11:['11 月 · SOSP 2026 精读季','代表作：《SOSP 2026 十三篇精读》'],
+    12:['12 月 · OSDI \'26 专题与深拆月','代表作：《CoPilotIO 深拆》《SASS 编程工具链》']
+  },
+  // 播放节奏（秒）：开场 + 12 月 + 统计卡，总约 12 秒；重要月略停、淡月快过
+  durations: [0.5, 0.9, 0.4, 0.7, 0.9, 1.5, 0.5, 1.0, 0.4, 0.7, 1.4, 1.5, 1.3, 1.2]
+};
+const W = 1080, H = 840, svg = document.getElementById('svg');
+const NS = 'http://www.w3.org/2000/svg';
+const INK = '#2b2b2b', GRAY = '#7a7368', RED = '#D9483B';
+function el(tag, attrs, txt) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (txt) e.textContent = txt; svg.appendChild(e); return e;
+}
+el('rect', {x:0, y:0, width:W, height:H, fill:'#FBF8F1'});
+el('text', {x:70, y:64, 'font-size':40, fill:INK, 'font-weight':'bold',
+  transform:'rotate(-1 70 64)'}, 'AI-fundamentals · 2026 足迹');
+el('text', {x:70, y:104, 'font-size':24, fill:GRAY}, '727 篇新增文章 · 796 次提交 · 六条主题线');
+
+// 图表区
+const GX = 90, GY = 170, GW = 880, GH = 480;
+const MAXV = 160;                       // 11 月 159
+const bw = GW/12*0.62, gap = GW/12;
+const scaleY = v => GY + GH - v/MAXV*GH;
+for (let v = 0; v <= 160; v += 32) {
+  el('line', {x1:GX, y1:scaleY(v), x2:GX+GW, y2:scaleY(v), stroke:'#e8e2d6', 'stroke-width':1.2});
+  el('text', {x:GX-10, y:scaleY(v)+6, 'font-size':15, fill:GRAY, 'text-anchor':'end'}, v);
+}
+// 图例（手动坐标，避免长标签重叠）
+const legendX = [98, 250, 400, 552, 782, 928];
+DATA.themes.forEach((t, i) => {
+  el('rect', {x:legendX[i], y:GY-42, width:16, height:16, fill:DATA.colors[i], rx:2});
+  el('text', {x:legendX[i]+22, y:GY-28, 'font-size':17, fill:INK}, t);
+});
+DATA.months.forEach((m, i) => {
+  el('text', {x:GX+gap*i+gap/2, y:GY+GH+30, 'font-size':17, fill:INK, 'text-anchor':'middle'}, m);
+});
+
+// 动态元素
+const bars = [], totals = [];
+for (let m = 0; m < 12; m++) {
+  bars.push(DATA.themes.map((t, i) => el('rect', {x:GX+gap*m+(gap-bw)/2, y:GY+GH, width:bw,
+    height:0, fill:DATA.colors[i], rx:2})));
+  totals.push(el('text', {x:GX+gap*m+gap/2, y:GY+GH-8, 'font-size':19, fill:INK,
+    'font-weight':'bold', 'text-anchor':'middle', opacity:0}));
+}
+// 章节卡（左上空白区，前 4 个月柱矮不冲突；单实例动态改文本）
+const chapG = el('g', {opacity:0});
+const chapBg = document.createElementNS(NS, 'rect');
+Object.entries({x:90, y:184, width:500, height:104, rx:10, fill:'#F9E9A0', opacity:0.9}).forEach(([k,v]) => chapBg.setAttribute(k,v));
+chapG.appendChild(chapBg);
+const chapTitle = el('text', {x:114, y:226, 'font-size':26, fill:RED, 'font-weight':'bold'}, '');
+const chapRep = el('text', {x:114, y:262, 'font-size':18, fill:INK}, '');
+chapG.appendChild(chapTitle); chapG.appendChild(chapRep);
+
+// 结尾统计卡
+function mkcard(x, y, w, h, big, small) {
+  const g = document.createElementNS(NS, 'g'); g.setAttribute('opacity', 0); svg.appendChild(g);
+  const r = document.createElementNS(NS, 'rect');
+  Object.entries({x, y, width:w, height:h, fill:'#F9E9A0', rx:8}).forEach(([k,v]) => r.setAttribute(k,v));
+  g.appendChild(r);
+  const t1 = document.createElementNS(NS, 'text');
+  Object.entries({x:x+w/2, y:y+h/2+2, 'font-size':32, fill:INK, 'font-weight':'bold', 'text-anchor':'middle'}).forEach(([k,v]) => t1.setAttribute(k,v));
+  t1.textContent = big; g.appendChild(t1);
+  const t2 = document.createElementNS(NS, 'text');
+  Object.entries({x:x+w/2, y:y+h/2+34, 'font-size':17, fill:GRAY, 'text-anchor':'middle'}).forEach(([k,v]) => t2.setAttribute(k,v));
+  t2.textContent = small; g.appendChild(t2);
+  return g;
+}
+const cards = [
+  mkcard(90, 730, 230, 84, '727 篇', '2026 年新增文章'),
+  mkcard(345, 730, 230, 84, '796 次', '全年提交'),
+  mkcard(600, 730, 230, 84, '159 篇', '最多产月 · 11 月'),
+  mkcard(855, 730, 215, 84, '231 篇', '推理与 KV 全年')
+];
+
+// 进度：0=空场 1..12=各月播完 13=柱全部完成 14=统计卡完成
+let progress = 0, playing = false, lastT = null;
+const btn = document.getElementById('btn');
+function render(p) {
+  const done = Math.floor(p), frac = p - done;
+  for (let m = 0; m < 12; m++) {
+    const raw = m < done ? 1 : (m === done ? frac : 0);
+    const gv = raw >= 1 ? 1 : 1 - Math.pow(1 - raw, 2);   // ease-out：先快后慢
+    let acc = 0, total = 0;
+    DATA.vals[m].forEach((v, i) => {
+      const h = v/MAXV*GH*gv;
+      bars[m][i].setAttribute('y', GY+GH-acc-h);
+      bars[m][i].setAttribute('height', Math.max(h, gv>0?0.5:0));
+      acc += h; total += v;
+    });
+    totals[m].setAttribute('y', GY+GH-acc-10);
+    totals[m].setAttribute('opacity', gv > 0.95 ? 1 : 0);
+    totals[m].textContent = total;
+  }
+  // 章节卡：当前月或最近章节月
+  const cur = Math.min(12, done + (frac > 0.6 ? 1 : 0));
+  let active = -1;
+  for (const k in DATA.chapters) if (+k <= cur) active = +k;
+  if (active > 0 && p < 14) {
+    chapG.setAttribute('opacity', 1);
+    chapTitle.textContent = DATA.chapters[active][0];
+    chapRep.textContent = DATA.chapters[active][1];
+  } else chapG.setAttribute('opacity', 0);
+  cards.forEach(g => g.setAttribute('opacity', p >= 13 ? Math.min(1, p-13) : 0));
+}
+// 分段节奏：每段（开场/12 月/统计卡）各占 durations[seg] 秒
+function tick() {
+  if (!playing) return;
+  const now = performance.now();
+  if (lastT === null) lastT = now;
+  let dt = (now - lastT) / 1000; lastT = now;          // dt 单位：秒
+  while (dt > 0) {
+    const seg = Math.floor(progress), pos = progress - seg;
+    const dur = DATA.durations[Math.min(seg, DATA.durations.length-1)];   // 单位：秒
+    const step = dt / dur;
+    if (pos + step >= 1) { dt -= dur * (1 - pos); progress = seg + 1; }
+    else { progress = seg + pos + step; dt = 0; }
+    if (progress >= 14) { progress = 14; playing = false; btn.textContent = '↻ 重播'; render(progress); return; }
+  }
+  render(progress);
+  requestAnimationFrame(tick);
+}
+btn.onclick = () => {
+  if (playing) { playing = false; btn.textContent = '▶ 播放'; return; }
+  if (progress >= 14) progress = 0;
+  playing = true; lastT = null; btn.textContent = '⏸ 暂停';
+  requestAnimationFrame(tick);
+};
+// 帧模式：#f=N 静态渲染（N=0..14），供 GIF 合成；#auto 自动播放（诊断用）
+const fm = location.hash.match(/^#f=(\d+)$/);
+if (fm) { progress = +fm[1]; render(progress); }
+else {
+  render(0);
+  if (location.hash === '#auto') setTimeout(() => btn.click(), 300);
+}
+</script>
+</body>
+</html>

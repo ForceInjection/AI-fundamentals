@@ -18,6 +18,18 @@
 
 ---
 
+## 2026 年度足迹
+
+727 篇新增文章 · 796 次提交 · 六条主题线，逐月生长：
+
+<p align="center">
+  <img src="./99_misc/2026-footprint/img/footprint-2026.gif" width="880" alt="AI-fundamentals 2026 足迹：六条主题线逐月生长，5 月昇腾 CANN 量化 75 篇、10-11 月课程与精读季、12 月 OSDI '26 与深拆月">
+</p>
+
+交互版（播放/暂停、点月份看明细）见 [footprint-2026.html](99_misc/2026-footprint/footprint-2026.html)，数据口径与重新生成方法见 [项目 README](99_misc/2026-footprint/README.md)。
+
+---
+
 ## 1. 硬件架构与互连技术
 
 涵盖单机基础计算芯片（GPU、TPU）设计原理，PCIe、NVLink 高速互连总线协议，GPUDirect 跨节点直通技术，GPU/NIC/NVMe/DPU/CXL 的 DMA engine 路径，以及 NVIDIA GB300 NVL72 等异构融合超级芯片的系统级架构与延迟金字塔模型。详细内容请访问：**[硬件架构与互连技术](01_hardware_architecture/README.md)**。
