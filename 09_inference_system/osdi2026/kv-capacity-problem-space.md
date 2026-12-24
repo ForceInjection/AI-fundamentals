@@ -49,7 +49,7 @@ KV Cache 的总占用是一个乘法，两个乘数各有各的管理手段，�
 | 模型侧（写时定义）   | 改写第一个乘数的定义   | 架构改动一次性、需重训                         | [注意力形态专题](../kv_cache/01_concepts/01_basic/05_attention_kv_cache_formats.md)                                                                        |
 | 数据侧（降级与丢弃） | 量化压位宽、淘汰减行数 | 付精度，且有硬约束（Sinks）与 SoftMax 放大风险 | [量化](../kv_cache/01_concepts/06_compression/02_kv_cache_quantization.md)、[淘汰](../kv_cache/01_concepts/05_eviction/01_attention_sinks_and_eviction.md) |
 | 搬运侧（放置与流动） | 乘积在层级间流动       | 付带宽与延迟，精度无损                         | 本文五篇的主战场                                                                                                                                           |
-| 分配侧（介质共享）   | 多张表共享同一介质     | 付管理复杂度                                   | Prism；[HAMi 与 Mooncake 生态](../kv_cache/01_concepts/09_cross_model/01_cross_model_kv_transfer.md)                                                       |
+| 分配侧（介质共享）   | 多张表共享同一介质     | 付管理复杂度                                   | Prism；[跨模型复用的可能与代价](../kv_cache/01_concepts/09_cross_model/01_cross_model_kv_transfer.md)                                                       |
 | 路由侧（位置信号）   | 请求匹配 KV 所在       | 付路由准确性                                   | LMetric；[调度专题](../kv_cache/README.md)                                                                                                                 |
 
 三个方向内（搬运/分配/路由）各有成熟的系统生态（LMCache/Mooncake/HAMi 等），两个方向外（模型侧/数据侧）有独立的模型与算法研究线——五方向恰好对应本仓 KV Cache 体系的章节结构，这不是巧合：这个体系本来就是按解空间组织的。OSDI '26 的五篇论文全部落在中间三个方向，模型侧与数据侧作为「拼图外的正交板块」留在仓内其他系列。
