@@ -35,11 +35,10 @@
 
 ### 1.3 数据智能体 (Data Agents)
 
-用自然语言直接查数据、做分析、出报表，是 Agent 在企业里最容易创造商业价值的场景之一。但真实的企业数据环境有权限、成本、语义歧义等一系列硬约束，本节从行业综述、产品 PRD 到 MVP 落地策略三个角度完整拆解 Data Agent 的设计与落地方式。
+用自然语言直接查数据、做分析、出报表，是 Agent 在企业里最容易创造商业价值的场景之一。但真实的企业数据环境有权限、成本、语义歧义等一系列硬约束。本节从综述深拆与生产案例两条路径回答同一个问题：Data Agent 怎样才算真正可用。阅读路线与资产清单见[专题门户](./data_agent/README.md)。
 
-- [数据智能体：是重塑生产力的“自动驾驶”，还是换壳的平庸炒作？](./data_agent/data-agent-survey.md) ([配套 PPT](./data_agent/data-agent-survey.pptx)) - 探讨 Data Agent 作为新兴范式的核心架构、能力分级（L0-L5）及在企业复杂数据场景下的应用挑战与过度炒作风险。
-- [企业级 Data Agent 产品需求文档](./data_agent/enterprise-data-agent-prd.md) ([配套 PPT](./data_agent/enterprise-data-agent-prd.pptx)) - 一份完整的商业级 L2 条件自动化 Data Agent PRD，涵盖 NL2SQL、语义模型、混合查询及成本硬拦截等生产级特性。
-- [企业级 Data Agent 敏捷落地规划：存量数据资产的 AI 智能化盘活](./data_agent/data-agent-skill-mvp.md) ([配套 PPT](./data_agent/data-agent-skill-mvp.pptx)) - 针对 MVP 阶段的“降维打击”战术板，通过“技能挂载（Skill Integration）”优先盘活存量 API 资产，快速建立业务信任。
+- [数据智能体：是重塑生产力的“自动驾驶”，还是换壳的平庸炒作？](./data_agent/data-agent-survey.md) - Data Agent 综述深拆（arXiv:2510.23587 v3）：L0–L5 自治分级与五次跃迁、L1/L2/Proto-L3 三张系统地图（约 32/60 余/11 个系统）、L2→L3 四个缺口，附领域九篇综述的分类轴对照与折扣清单。
+- [Agent 的领域知识工程：美团搜索运营本体实践深拆](./data_agent/data-agent-knowledge-engineering.md) - 美团服务零售搜索运营 Data Agent 生产案例深拆：把分析师隐性知识固化为实体/关系/指标注册的业务语义层，配脚本硬门禁与独立 Verifier 治理幻觉，四层指标加三层漏斗评测长程任务；效果数字全部标注自报口径与折扣清单，独立 Verifier 设计与信息边界等评审纪律对照，转述断言经外部来源逐条核对。配手绘机制图。
 
 ### 1.4 智能体认知模型 (Cognitive Models)
 

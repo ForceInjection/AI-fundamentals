@@ -675,9 +675,8 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 
 **数据智能体 (Data Agents)**：
 
-- [数据智能体综述](08_agentic_system/data_agent/data-agent-survey.md) ([配套 PPT](08_agentic_system/data_agent/data-agent-survey.pptx)) - Data Agent 新兴范式的核心架构与应用挑战
-- [企业级 Data Agent 产品需求文档](08_agentic_system/data_agent/enterprise-data-agent-prd.md) ([配套 PPT](08_agentic_system/data_agent/enterprise-data-agent-prd.pptx)) - 完整的商业级 L2 条件自动化 Data Agent PRD
-- [企业级 Data Agent 敏捷落地规划](08_agentic_system/data_agent/data-agent-skill-mvp.md) ([配套 PPT](08_agentic_system/data_agent/data-agent-skill-mvp.pptx)) - 针对 MVP 阶段通过技能挂载盘活存量 API 的落地战术
+- [数据智能体综述](08_agentic_system/data_agent/data-agent-survey.md) - Data Agent 综述深拆（arXiv v3）：L0–L5 分级、系统版图与 L2→L3 缺口
+- [Agent 的领域知识工程：美团搜索运营本体实践深拆](08_agentic_system/data_agent/data-agent-knowledge-engineering.md) - 美团搜索运营本体生产案例：语义层知识供给、脚本门禁与独立 Verifier、长程任务分层评测
 
 **认知与基础理论**：
 

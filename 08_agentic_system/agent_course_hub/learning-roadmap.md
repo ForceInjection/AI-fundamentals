@@ -128,7 +128,7 @@
 
 - [多智能体AI系统基础：理论与框架](../multi_agent/02_part1_multi_agent_ai_fundamentals.md)，BDI 架构与协作机制
 - [多智能体 AI 系统培训材料](../../10_ai_related_course/multi_agent_system/multi_agent_training/README.md)，五天结构化课程，配套理论+实战两篇文档
-- [数据智能体：是重塑生产力的“自动驾驶”，还是换壳的平庸炒作？](../data_agent/data-agent-survey.md)，Data Agent 是当下最容易变现的方向（配套 [企业级 Data Agent 产品需求文档](../data_agent/enterprise-data-agent-prd.md) 与 [企业级 Data Agent 敏捷落地规划：存量数据资产的 AI 智能化盘活](../data_agent/data-agent-skill-mvp.md)）
+- [数据智能体：是重塑生产力的“自动驾驶”，还是换壳的平庸炒作？](../data_agent/data-agent-survey.md)，Data Agent 是当下最容易变现的方向（生产实战案例见 [Agent 的领域知识工程：美团搜索运营本体实践深拆](../data_agent/data-agent-knowledge-engineering.md)）
 
 > 延伸阅读（按兴趣深挖）：[技术博客撰写 Agentic RAG Agent 系统设计](../agent_design/deep-dives/03_writing-agentic-agent.md) · [TradingAgents-CN 多智能体设计与交互分析](../agent_design/deep-dives/05_trading-agents-cn.md) · [深度解析 Kagent：从零打造 Kubernetes 运维智能体](../agent_infra/09_deep-dive-kagent-k8s-ops-agent.md) · [A Survey on Agent Workflow – Status and Future - 速览](../papers/agent-workflow-survey.md)
 
