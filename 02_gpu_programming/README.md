@@ -98,6 +98,7 @@ GPU 性能分析不宜只看一个指标，实践上一般从三个视角交叉�
 - [torch.compile 深拆：一行装饰器到 Triton kernel 的完整链路](05_compiler/04_torch_compile_inductor.md) - Dynamo 捕图 + Inductor codegen 两段式源码拆解（torch 2.12.0 逐条 file:line），三档 mode 真实选项表；GPU 实测 default −13.5% / reduce-overhead −16.7%。
 - [num_stages 到底调了什么：Triton 编译流水线源码拆解（3.6 口径）](05_compiler/05_triton_compiler_stack.md) - @triton.jit 到 cubin 五阶段逐 pass 拆解：水线只进 make_ttgir、Blackwell 代际分叉、缓存键连 .so 都哈希。
 - [绕过 ptxas：Blackwell SASS 级 GPU 编程的完整工具链](05_compiler/06_sass_programming.md) - cubit Rust 汇编器（严格往返门禁与 BUG 台账）、sm_120/sm_103a 微架构探针方法、sasskit 14-pass 编译后重写与四道认证门，vLLM-Moet 612 个 cubin 产物链端到端案例。
+- [KDA 源码深拆：agent 写 CUDA kernel，验收怎么过](05_compiler/07_kda-kernel-design-agents.md) - NVlabs Kernel Design Agents 全流程逐条 file:line：任务隔离、五阶段 judge 的 A/B/A 计时与 CUDA Graph 换输入重放、五种高分捷径对六道验收闸、Engine 双向回灌（kernel 5.84× 端到端只 9.16%）。
 
 ---
 
