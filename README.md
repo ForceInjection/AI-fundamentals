@@ -677,6 +677,8 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 
 - [数据智能体综述](08_agentic_system/data_agent/data-agent-survey.md) - Data Agent 综述深拆（arXiv v3）：L0–L5 分级、系统版图与 L2→L3 缺口
 - [Agent 的领域知识工程：美团搜索运营本体实践深拆](08_agentic_system/data_agent/data-agent-knowledge-engineering.md) - 美团搜索运营本体生产案例：语义层知识供给、脚本门禁与独立 Verifier、长程任务分层评测
+- [WrenAI 深拆](08_agentic_system/data_agent/wrenai-deep-dive.md) - WrenAI agent-native 换血架构：语义层 CTE 规划链、治理五层与生成外包
+- [SQLBot 源码深拆](08_agentic_system/data_agent/sqlbot-deep-dive.md) - 问数系统五次调用管线、RAG 三层漏斗与 SQL 四道安全闸
 
 **认知与基础理论**：
 

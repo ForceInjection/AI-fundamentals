@@ -35,10 +35,12 @@
 
 ### 1.3 数据智能体 (Data Agents)
 
-用自然语言直接查数据、做分析、出报表，是 Agent 在企业里最容易创造商业价值的场景之一。但真实的企业数据环境有权限、成本、语义歧义等一系列硬约束。本节从综述深拆与生产案例两条路径回答同一个问题：Data Agent 怎样才算真正可用。阅读路线与资产清单见[专题门户](./data_agent/README.md)。
+用自然语言直接查数据、做分析、出报表，是 Agent 在企业里最容易创造商业价值的场景之一。但真实的企业数据环境有权限、成本、语义歧义等一系列硬约束。本节用四篇深拆覆盖三个视角：领域综述与自治分级、生产案例的机制落地、开源项目的源码实现。阅读路线与资产清单见[专题门户](./data_agent/README.md)。
 
-- [数据智能体：是重塑生产力的“自动驾驶”，还是换壳的平庸炒作？](./data_agent/data-agent-survey.md) - Data Agent 综述深拆（arXiv:2510.23587 v3）：L0–L5 自治分级与五次跃迁、L1/L2/Proto-L3 三张系统地图（约 32/60 余/11 个系统）、L2→L3 四个缺口，附领域九篇综述的分类轴对照与折扣清单。
+- [数据智能体：是重塑生产力的“自动驾驶”，还是换壳的平庸炒作？](./data_agent/data-agent-survey.md) - Data Agent 综述深拆（arXiv:2510.23587 v3）：L0–L5 自治分级与五次跃迁、L1/L2/Proto-L3 三张系统地图（约 32/60 余/11 个系统）、L2→L3 四个缺口，附领域九篇综述的分类轴对照与折扣清单。配手绘阶梯图。
 - [Agent 的领域知识工程：美团搜索运营本体实践深拆](./data_agent/data-agent-knowledge-engineering.md) - 美团服务零售搜索运营 Data Agent 生产案例深拆：把分析师隐性知识固化为实体/关系/指标注册的业务语义层，配脚本硬门禁与独立 Verifier 治理幻觉，四层指标加三层漏斗评测长程任务；效果数字全部标注自报口径与折扣清单，独立 Verifier 设计与信息边界等评审纪律对照，转述断言经外部来源逐条核对。配手绘机制图。
+- [WrenAI 深拆：把 SQL 生成让位给 Agent 之后](./data_agent/wrenai-deep-dive.md) - WrenAI（★18.6K）@ `f985275` 换血架构深拆：旧 Docker 三件套冻结为 Classic，main 转向 agent-native（Rust 语义引擎 + CLI + Skills），SQL 生成让位给用户 coding agent；CTE 规划链、五层治理执行与 README 宣称逐条核对。
+- [SQLBot 源码深拆：一次问数的五次调用与四道安全闸](./data_agent/sqlbot-deep-dive.md) - SQLBot（★7.4K）@ `69ccd04` 深拆：2236 行 LLMService 的五次调用管线、pgvector 三类向量的三层 schema linking 漏斗、「不信任 AI 返回 tables」的四道安全闸；行权限 LLM 改写与闭源 xpack 的开源/闭源切分辨析。
 
 ### 1.4 智能体认知模型 (Cognitive Models)
 
