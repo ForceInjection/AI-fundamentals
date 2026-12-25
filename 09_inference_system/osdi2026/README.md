@@ -4,7 +4,7 @@ OSDI '26（USENIX 操作系统设计与实现研讨会），2026 年 7 月 13–
 
 **入口综述：[从 KV 分层到 GPU 副驾驶：OSDI 2026 推理侧 AI Infra 论文精读](osdi2026-systems-review.md)**（十二篇全部精读完成，2026-12-23 复核成稿）。
 
-**KV 线综述：[HBM 装不下 KV Cache 之后：OSDI 2026 KV 与推理服务线的五个答案](kv-capacity-problem-space.md)**（五篇合读：数据面三解 + 控制面二解的地图，与归因拆解——四篇的标题机制与实际收益主因素错位）。
+**KV 线综述：[HBM 装不下 KV Cache 之后：OSDI 2026 KV 与推理服务线的五个答案](kv-capacity-problem-space.md)**（五篇精读：数据面三解 + 控制面二解的地图，与归因拆解——四篇的标题机制与实际收益主因素错位）。
 
 每个条目一份编号笔记（`references/`）；论文原文 PDF 不入库（本地副本在 `papers/`，已 gitignore），USENIX 官方外链见各条目 PDF 列与 [papers/README.md](papers/README.md)（proceedings 2026-12-22 下载，对全员开放）。笔记中所有数字均为论文口径，生产系统论文（Strata、LMetric、Prism、Helmsman）的数字另属厂商口径，引用时注意区分。
 

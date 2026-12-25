@@ -1,6 +1,6 @@
 # GPU-SSD 研究地图：BaM 之后的机制线与应用线
 
-> 写作日期 2026-12-11，口径分级更新至 2026-12-22（CoPilotIO、ECHO 全文精读笔记见 [osdi2026 目录](../../09_inference_system/osdi2026/README.md)）。机制线六个系统的摘要为各自论文摘要或出版页口径（arXiv/USENIX/IEEE，编号见文内）；应用线的编号全部取自 MFlashKV 论文参考文献（本地 PDF 文本层核验），其中 FreeKV、SolidAttention 等未读原文，只给引用级一句话并标注「引用口径」。本文不做评测，只画地图；性能数字全部是各论文自报口径。
+> 写作日期 2026-12-11，口径分级更新至 2026-12-25（机制线六系统全部达到深拆/精读口径，逐系统归因与选型见 [机制线精读](06-mechanism-line-synthesis.md)）。机制线六个系统的条目均为深拆或精读口径（arXiv/USENIX/IEEE，编号见文内）；应用线的编号全部取自 MFlashKV 论文参考文献（本地 PDF 文本层核验），其中 FreeKV、SolidAttention 等未读原文，只给引用级一句话并标注「引用口径」。本文不做评测，只画地图；性能数字全部是各论文自报口径。
 
 [四路径对照](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)里 BaM 只占一行，[深拆篇](03_bam-deep-dive.md)给了它一篇。但 BaM 之后这条线没有停：同步自旋被后续工作反复指摘，异步化、CPU 托管、远端化各自长出了系统。与此同时，另一条线在 LLM 长上下文的压力下展开：KV 放进 SSD 之后，读什么、什么时候读、谁来读，成了 serving 系统的核心设计点。两条线在 2026 年汇合到 MFlashKV。
 
@@ -12,23 +12,23 @@
 
 两条线的交叉点值得单独说：应用线最早根本不关心谁发起 IO（Janus 用 CPU 提交），代价是预取不准时回退路径很长；机制线有 GPU 发起和异步的能力，但不知道该读什么。MFlashKV 把两边的答案拼在一起：机制上吸收 GPU 发起与异步（红虚线在图里标的这步），算法上用两层 lookahead 把「读什么」提前两层给出。
 
-口径分三级，正文随文标注：**一手口径**（读过论文摘要/出版页）、**深拆口径**（本仓已有逐行核对的文章）、**引用口径**（仅取自 MFlashKV 论文的引用与描述，未读原文）。
+口径分级，正文随文标注：**深拆口径**（本仓逐行核对）、**精读口径**（全文笔记）、**引用口径**（仅取自 MFlashKV 论文的引用与描述，未读原文）。机制线六系统 2026-12-25 起全部达到深拆或精读口径。
 
 ## 一、机制线：谁来发起，怎么异步
 
 **BaM（ASPLOS 2023）**：发起权挪进 GPU 的起点。SM 直接提交 NVMe 命令，软件缓存在 HBM，代价是发起线程同步自旋、整次读占住 SM。机制与源码见[深拆篇](03_bam-deep-dive.md)，不再重复。
 
-**AGILE（arXiv:2504.19365，2025-04，v3 2025-08）**：把 BaM 的同步自旋改成异步。定位是轻量异步 GPU-centric I/O 库，两点针对性设计：消除异步引入的死锁风险；HBM 软件缓存做得更省。自报数字（摘要口径）：负载内计算-IO 重叠最高 1.88×；DLRM 上对 BaM 最高 1.75×；图应用缓存开销降 3.12×、NVMe IO 开销降 2.85×；每线程寄存器用量降 1.32×。寄存器这一项正对着 BaM 深拆里「BFS 28→112 寄存器」的那条局限。
+**AGILE（arXiv:2504.19365，2025-04，v3 2025-08；SC'25 收录）**：把 BaM 的同步自旋改成异步，轻量异步 GPU-centric I/O 库（消除异步死锁风险、HBM 软件缓存更省）。精读发现收益主因是服务内核架构重构而非异步本身，摘要数字的口径逐条核对见[笔记](references/01-agile-async-gpu-io.md)。
 
-**CAM（ICDE 2025，浙大 RC4ML）**：分工方案。GPU 发起、CPU 托管：SSD 管理与批处理调度交还 CPU，GPU 保留发起权，对程序员暴露同步风格 API（出版页口径）。开源在 [RC4ML/CAM](https://github.com/RC4ML/CAM)。后续有 ANNS 方向的跟进（arXiv:2507.10070 把它改成 SSD 到 GPU 显存的直传；FlashANNS 做异步流水）。
+**CAM（ICDE 2025，浙大 RC4ML）**：分工方案。GPU 发起、CPU 托管：SSD 管理与批处理调度交还 CPU，GPU 保留发起权，对程序员暴露同步风格 API（出版页口径）。开源在 [RC4ML/CAM](https://github.com/RC4ML/CAM)。已全文精读（[笔记](references/02-cam-gpu-initiated-cpu-managed.md)）：裸盘吞吐与 BaM/SPDK 打平，赢面在计算-IO 重叠而非裸性能。后续有 ANNS 方向的跟进（arXiv:2507.10070 把它改成 SSD 到 GPU 显存的直传；FlashANNS 做异步流水）。
 
 **CoPilotIO（OSDI 2026，港科大广州）**：把完成轮询从 GPU 挪回 CPU，CPU 以「副驾驶」身份处理 IO 完成事件，GPU 只发请求、不被 IO 干扰（[USENIX 页](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)口径）。MFlashKV 论文引用它时补了一句限制：「把轮询挪回 CPU 又只覆盖本地 PCIe」，即远端场景不适用。仓库开源于 [ScaleXLab/OSDI26-CoPilotIO](https://github.com/ScaleXLab/OSDI26-CoPilotIO)（论文脚注 1 给的 HKUST-GZ-SYSTEMS 地址 2026-12-22 核实已 404）。已全文精读：[笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)；机制与仓库复验见[深拆篇](05_copilotio-deep-dive.md)，论文自身三处口径不一致与公开仓库五点差异见两篇。
 
-**GORIO（arXiv:2607.04415，2026-07）**：本地路径推广到远端。图 ANNS 的下一次访问要在 GPU 的图遍历里才发现，CPU 居中转发的远端存储路径对此错配；GORIO 把查询演化、缺页生成、恢复决策全留在 GPU，CPU 只做 NVMe-oF 传输与完成代理。自报数字（摘要口径）：SIFT1M DiskANN 式负载、RDMA NVMe-oF 路径，比 state-of-the-art 远端参考路径快 1.31×，比直连远端 page-cache 路径快 4.89×。
+**GORIO（arXiv:2607.04415，2026-07）**：本地路径推广到远端。图 ANNS 的下一次访问要在 GPU 的图遍历里才发现，CPU 居中转发的远端存储路径对此错配；GORIO 把查询演化、缺页生成、恢复决策全留在 GPU，CPU 只做 NVMe-oF 传输与完成代理。已全文精读（[笔记](references/03-gorio-remote-gpu-io.md)）：文档为 6 页 WIP 技术报告（未定稿），两个关键倍数的对照物全部自设，结论按探路对待。
 
-**uGDS（arXiv:2610.30868）**：第三方实现的 GDS 替代，属于 cuFile 开源后的生态变化，本文不展开，见 [cuFile 专文](02_gpudirect-storage-cufile.md)第五节。
+**uGDS（arXiv:2610.30868）**：第三方实现的 GDS 替代——用户态 NVMe 全栈（BSD-3-Clause 开源，ScaleX-IO/uGDS，与 CoPilotIO 同属港科大广州 ScaleX Lab），发起权留在 CPU，读集由主机决定时 GPU 发起无从发挥。已完成全文精读（[笔记](references/04-ugds-gds-alternative.md)）：收益在控制面（预注册缓冲零系统调用），数据面与官方 GDS 等价；稳态 I/O 走裸块设备（无 POSIX 文件层），完成处理为用户态轮询、可选 MSI-X 中断。与 cuFile 的关系见 [cuFile 专文](02_gpudirect-storage-cufile.md)第五节。
 
-机制线内部的差别可以用一个问题看清：**等完成的事交给谁**。BaM 让发起线程自己等（占 SM）；AGILE 让计算重叠掉等待；CAM 把托管交回 CPU 但保留发起；CoPilotIO 把完成处理也交回 CPU；GORIO 把整条路径搬到远端。没有谁统一谁，各自绑定了不同的负载形状。
+机制线内部的差别可以用一个问题看清：**GPU 直发之后，等在 GPU 里怎么解**。BaM 让发起线程自己等（占 SM）；AGILE 让计算重叠掉等待；CAM 把托管交回 CPU 但保留发起；CoPilotIO 把完成处理也交回 CPU；GORIO 把整条路径搬到远端。没有谁统一谁，各自绑定了不同的负载形状。六系统的逐系统归因、口径核对与选型决策见 [机制线精读](06-mechanism-line-synthesis.md)。
 
 ## 二、应用线：KV 放 SSD 之后，读什么
 
@@ -49,13 +49,13 @@
 ## 三、对照总表
 
 | 系统           | 年份/会议   | 线       | 发起者              | 等完成的方式           | 读什么           | 开源                     |
-|----------------|-------------|----------|---------------------|------------------------|------------------|--------------------------|
+| -------------- | ----------- | -------- | ------------------- | ---------------------- | ---------------- | ------------------------ |
 | BaM            | ASPLOS'23   | 机制     | GPU SM              | 发起线程自旋           | 应用数据依赖     | 是（研究原型）           |
 | AGILE          | arXiv 25.04 | 机制     | GPU                 | 异步重叠               | 应用数据依赖     | 是                       |
 | CAM            | ICDE'25     | 机制     | GPU（CPU 托管）     | CPU 侧批处理           | 应用数据依赖     | 是（RC4ML/CAM）          |
 | CoPilotIO      | OSDI'26     | 机制     | GPU（CPU 轮询）     | CPU 副驾驶             | 应用数据依赖     | 是（研究原型）           |
 | GORIO          | arXiv 26.07 | 机制     | GPU（CPU 传输代理） | 分阶段远端操作         | 图 ANNS 页       | 未标注                   |
-| uGDS           | arXiv 26.10 | 机制     | CPU（GDS 替代）     | 直通模式               | 应用文件         | —                        |
+| uGDS           | arXiv 26.10 | 机制     | CPU（用户态直发）   | 用户态轮询 / MSI-X 中断 | 应用裸块设备     | 是（BSD-3-Clause）       |
 | Mooncake       | FAST'25     | 应用     | CPU                 | 预取/分离              | 全段 KV          | 是                       |
 | InfiniGen      | OSDI'24     | 应用     | CPU                 | 重要性预取             | 注意力选择       | 是                       |
 | FreeKV         | ICLR'26     | 应用     | 混合                | 预取（引用口径）       | 稀疏选择         | 未标注                   |
@@ -71,16 +71,15 @@
 
 三条趋势清晰可见。**异步化**：BaM 的同步自旋是众矢之的，AGILE/CAM/CoPilotIO 各给了一个答案，但「等完成」这件事只是被挪走，没有被消灭。**远端化**：BaM 只管本地盘，GORIO 上 NVMe-oF，MFlashKV 的存储端本机与远端统一走 RDMA；远端化把 host DRAM 从数据路径上拿掉，也把传输代理的新角色留给了 CPU。**协同化**：应用线从系统猜（复用上一步）走到模型算（两层 lookahead），读集从「猜的」变成「模型预告的」。
 
-三个空档。其一，**通用异步框架与模型协同尚未合流**：AGILE/CAM 不知道「读什么」，MFlashKV 的引擎开源范围不含规划器与索引器。想要「异步 + 模型预告」的完整开源栈，2026-12 为止还不存在。其二，**跨硬件只有一家**：机制线全部在 NVIDIA CUDA 生态，昇腾侧只有 MFlashKV 的 UDMA 本机路径一家有代码，跨硬件证据不互证。其三，**远端 + 协同的组合只在 MFlashKV 一家验证过**，且全部为厂商口径（自建测试床未复现）；GORIO 的远端验证停在图 ANNS。
+三个空档。其一，**通用异步框架与模型协同尚未合流**：AGILE/CAM 不知道「读什么」，MFlashKV 的引擎开源范围不含规划器与索引器。想要「异步 + 模型预告」的完整开源栈，2026-12 为止还不存在。其二，**跨 GPU 厂商仅 uGDS 一家**：机制线五家在 NVIDIA CUDA 生态，uGDS 经 DMA-buf 覆盖了 AMD HIP（横比 hipFile 1.11-1.19×，见 uGDS 笔记 §2.3/§4.2），昇腾侧仍只有 MFlashKV 的 UDMA 本机路径一家有代码，跨硬件证据不互证。其三，**远端 + 协同的组合只在 MFlashKV 一家验证过**，且全部为厂商口径（自建测试床未复现）；GORIO 的远端验证停在图 ANNS。
 
 ## 本文注（口径分级）
 
-| 分级                    | 覆盖系统                                                                                                    | 来源                                                                                                                                                        |
-|-------------------------|-------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 一手（读过摘要/出版页） | AGILE、CAM、GORIO                                                                                          | arXiv 摘要页、USENIX/IEEE 出版页，2026-12-11 抓取                                                                                                           |
-| 精读（论文全文笔记）   | CoPilotIO、ECHO                                                                                           | OSDI 2026 官方 proceedings 全文精读，见 [osdi2026 目录](../../09_inference_system/osdi2026/README.md)，2026-12-22                                            |
-| 深拆（本仓逐行核对）    | BaM、MFlashKV、cuFile/GDS                                                                                   | [BaM 深拆](03_bam-deep-dive.md)、[MFlashKV 论文解读](../../09_inference_system/minimax_m4/mflashkv-paper.md)、[cuFile 专文](02_gpudirect-storage-cufile.md) |
-| 引用（未读原文）     | Mooncake、InfiniGen、RetroInfer、FreeKV、SolidAttention、Tutti、IndexCache、Multi-layer indexer、uGDS            | MFlashKV 论文参考文献与正文描述、[cuFile 专文](02_gpudirect-storage-cufile.md)；引用级一句话，不转述其性能数字                                                                  |
+| 分级                 | 覆盖系统                                                                                        | 来源                                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 精读（论文全文笔记） | CoPilotIO、ECHO、AGILE、CAM、GORIO、uGDS                                                        | CoPilotIO/ECHO 为 OSDI 精读（[osdi2026 目录](../../09_inference_system/osdi2026/README.md)，2026-12-22）；AGILE/CAM/GORIO/uGDS 四篇精读见 [references/](references/)（2026-12-25） |
+| 深拆（本仓逐行核对） | BaM、MFlashKV、cuFile/GDS                                                                       | [BaM 深拆](03_bam-deep-dive.md)、[MFlashKV 论文解读](../../09_inference_system/minimax_m4/mflashkv-paper.md)、[cuFile 专文](02_gpudirect-storage-cufile.md)                        |
+| 引用（未读原文）     | Mooncake、InfiniGen、RetroInfer、FreeKV、SolidAttention、Tutti、IndexCache、Multi-layer indexer | MFlashKV 论文参考文献与正文描述、[cuFile 专文](02_gpudirect-storage-cufile.md)；引用级一句话，不转述其性能数字                                                                     |
 
 应用线的 arXiv 编号均取自 MFlashKV 论文参考文献（本地 PDF 文本层），包括 Janus arXiv:2609.36938、Tutti arXiv:2605.03375、IndexCache arXiv:2603.12201、Multi-layer indexer arXiv:2611.03768。这条线演进极快（引用的多篇是 2026 年下半年的新文），引用前建议按编号复核最新版本。
 

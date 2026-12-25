@@ -63,7 +63,7 @@ GPU 正在成为 ANNS 的新平台。论文的一组对比（Fig.2，p.1565）�
 
 外推有四个边界。1）2 TB DRAM 是隐性前提，十亿级图的 CPU 侧副本本身要几百 GB，内存小的主机装不下。2）H20 算力只有 H100 的 15%（脚注 1，p.1563），每步计算偏长，才有 6–14 µs 的步长去盖约 8 µs 的传输；换更快的卡，每步计算变短，重叠空间跟着缩。论文论证 SSD 不合适用的正是同一套缺口逻辑（SSD 约 100 µs 对 6–14 µs 步长，p.1576），这个逻辑反过来也约束它自己。3）精度结论以「候选池预算充足」为前提（Theorem 1，p.1583），实际系统池大小固定，理论上留了口子。4）评估集中在 recall@10 = 0.9、单卡、读多写少的场景，图更新只讨论了机制可行性（§8，p.1575），没有给成本数字。
 
-仓内关联：本篇与 [Helmsman](11-helmsman-clustering-anns-all-flash.md) 同属本专题的检索线，路线相对：FlowANN 是学术路线的 GPU 图检索，把 CPU 内存当第二层、按窗口拉边；Helmsman 是生产路线的聚类 ANNS，把全闪 SSD 当数据层、GPU 负责算距离与建图。两者合读，「GPU 当距离计算器、数据放别处」是共识，分歧在第二层选内存还是闪存。向量检索是 RAG 的底层操作，embedding 侧的选型决定喂给 ANNS 的向量形态，见 [中文 Embedding 模型选型](../../../07_rag_and_tools/rag_basics/chinese_rag_embedding_model_selection.md)；FlowANN 的「图」是向量近邻图，与 [GraphRAG](../../../07_rag_and_tools/graph_rag/graph_rag_learning_guide.md) 的知识图谱无关。本目录门户已把 11/12 两篇定位为 `07_rag` 向量检索内容的系统侧参照（../README.md）。
+仓内关联：本篇与 [Helmsman](11-helmsman-clustering-anns-all-flash.md) 同属本专题的检索线，路线相对：FlowANN 是学术路线的 GPU 图检索，把 CPU 内存当第二层、按窗口拉边；Helmsman 是生产路线的聚类 ANNS，把全闪 SSD 当数据层、GPU 负责算距离与建图。两者对照读，「GPU 当距离计算器、数据放别处」是共识，分歧在第二层选内存还是闪存。向量检索是 RAG 的底层操作，embedding 侧的选型决定喂给 ANNS 的向量形态，见 [中文 Embedding 模型选型](../../../07_rag_and_tools/rag_basics/chinese_rag_embedding_model_selection.md)；FlowANN 的「图」是向量近邻图，与 [GraphRAG](../../../07_rag_and_tools/graph_rag/graph_rag_learning_guide.md) 的知识图谱无关。本目录门户已把 11/12 两篇定位为 `07_rag` 向量检索内容的系统侧参照（../README.md）。
 
 ## 疑点与待核
 

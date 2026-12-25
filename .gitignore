@@ -211,3 +211,6 @@ Gemfile.lock
 
 # 12_video_generation：论文 PDF 只留本地，不入库（下载地址见 12_video_generation/papers/README.md）
 12_video_generation/**/*.pdf
+
+# 06_gpudirect_async：机制线论文 PDF 只留本地，不入库（下载地址见研究地图参考资料）
+03_ai_cluster_ops/06_gpudirect_async/references/pdf/

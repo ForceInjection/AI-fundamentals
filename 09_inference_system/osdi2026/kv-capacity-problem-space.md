@@ -1,6 +1,6 @@
 # HBM 装不下 KV Cache：OSDI 2026 五篇论文回答了 KV Cache 管理的「放哪、怎么搬、怎么分、谁先跑」挑战
 
-> 本文是 OSDI '26 KV 与推理服务线五篇论文（Strata、ECHO、DirectKV、LMetric、Prism）的合读综述，基于本仓五篇精读笔记与 KV Cache 技术体系成稿（2026-12-23，全部页码引用见各笔记）。文中数字均为论文口径；LMetric 与 Prism 的生产/灰度数字属厂商口径，Strata 的生产部署无数字声明，引用时注意区分。
+> 本文是 OSDI '26 KV 与推理服务线五篇论文（Strata、ECHO、DirectKV、LMetric、Prism）的精读综述，基于本仓五篇精读笔记与 KV Cache 技术体系成稿（2026-12-23，全部页码引用见各笔记）。文中数字均为论文口径；LMetric 与 Prism 的生产/灰度数字属厂商口径，Strata 的生产部署无数字声明，引用时注意区分。
 
 ## 结论先行
 
@@ -106,13 +106,13 @@ LMetric 把路由分数定义成两个指标的乘积：新 prefill tokens（KV 
 
 ## 五、口径与边界：三类落差
 
-五篇合读暴露的三类口径落差，构成引用这批论文时的检查清单。
+五篇精读暴露的三类口径落差，构成引用这批论文时的检查清单。
 
 **厂商口径与论文口径的分账**。LMetric 的生产灰度（TTFT 降 39%、TPOT 降 51%）跑在与测试床不同型号的模型上（Qwen3.5-27B 对 Qwen2-7B/Qwen3-30B），两套数字不可互推；Prism 的 10K+ GPU、吞吐 3.89× 全部厂商口径，无第三方复核。生产声明的价值在于证明「能在真实负载下工作」，不在于数字本身。
 
 **自比与横比的混用**。DirectKV 的 50% 是自比；Strata 的 5×/3.75× 是对分层基线的峰值口径，ShareGPT 短上下文上与各基线持平（且持平里掺着 SGLang 基座相对 vLLM/TRT-LLM 的 kernel 差距）。峰值与均值、自比与横比，混用任何一个都会放大结论。
 
-**摘要口径与正文实验的对应**。ECHO 与 DirectKV 各有一处摘要数字在正文找不到对应实验或口径更保守；LMetric 有一处正文与图方向相反。合读的意义正在于此：单篇阅读时这些落差藏在各自的叙述里，五篇并排后「摘要数字需要正文出处」从提醒变成了规律。
+**摘要口径与正文实验的对应**。ECHO 与 DirectKV 各有一处摘要数字在正文找不到对应实验或口径更保守；LMetric 有一处正文与图方向相反。精读的意义正在于此：单篇阅读时这些落差藏在各自的叙述里，五篇并排后「摘要数字需要正文出处」从提醒变成了规律。
 
 ## 六、总评：两级选型
 
@@ -132,7 +132,7 @@ LMetric 把路由分数定义成两个指标的乘积：新 prefill tokens（KV 
 
 ## 七、与 FAST'26 KV 存储线的对照
 
-半年前的 FAST '26（2026-02）有一组同题论文：[五篇 KV × 存储的合读](../kv_cache/03_fast26/01_fast26-kv-storage-five-scenarios.md)（SolidAttention、CacheSlide、Bidaw、AITURBO、PPC/modelFS）。两组并排，能看到同一个问题——「KV 装不进内存怎么办」——在半年内出现的两条并行回答线。说「并行」而非「接力」有实证：OSDI 五篇的全文里均未出现 FAST 五篇的系统名（2026-12-23 对五篇 proceedings PDF 逐篇检索，零命中），两组的投稿与研究时间线重叠，谁也没有引用谁。
+半年前的 FAST '26（2026-02）有一组同题论文：[五篇 KV × 存储的精读](../kv_cache/03_fast26/01_fast26-kv-storage-five-scenarios.md)（SolidAttention、CacheSlide、Bidaw、AITURBO、PPC/modelFS）。两组并排，能看到同一个问题——「KV 装不进内存怎么办」——在半年内出现的两条并行回答线。说「并行」而非「接力」有实证：OSDI 五篇的全文里均未出现 FAST 五篇的系统名（2026-12-23 对五篇 proceedings PDF 逐篇检索，零命中），两组的投稿与研究时间线重叠，谁也没有引用谁。
 
 | 维度       | FAST '26 五篇（2 月）                                                  | OSDI '26 五篇（7 月）                                    |
 | ---------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -159,7 +159,7 @@ LMetric 把路由分数定义成两个指标的乘积：新 prefill tokens（KV 
 | DirectKV | [03 笔记](references/03-directkv-zero-copy-kv-offloading.md)        | CPU-memory-aware tiling、融合 kernel、C2C 边界 |
 | LMetric  | [04 笔记](references/04-lmetric-multiplication-scheduling.md)       | P-token 选型、乘法分数、失败条件刻画           |
 | Prism    | [05 笔记](references/05-prism-gpu-memory-ballooning.md)             | kvcached 气球、虚拟地址预留、生产口径          |
-| 合读基础 | [入口综述](osdi2026-systems-review.md)                              | 十二篇全览与跨线观察                           |
+| 精读基础 | [入口综述](osdi2026-systems-review.md)                              | 十二篇全览与跨线观察                           |
 
 ## 参考资料
 

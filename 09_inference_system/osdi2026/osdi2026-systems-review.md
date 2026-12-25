@@ -81,6 +81,8 @@ Prism 用 CUDA VMM 做显存气球（kvcached）：给每个引擎预留大段�
 
 五个系统铺出 KV 容量管理的一条光谱：Strata 的静态 request-level 分层（推理时 KV 从哪层来是调度问题）→ ECHO 的 token-level 动态卸载（逐 token 决定谁驻留 HBM）→ DirectKV 的零拷贝直读（CPU 内存成为 attention 的第一级缓存）→ Prism 的跨模型共享（显存本身成为可再分配资源）→ LMetric 的调度兜底（容量之外，把请求路由到对的实例）。ECHO 的 Table 1 把 Strata 一类归入 static 档；反过来 ECHO 的延迟代价（轻载 +15.9–19.2%）是静态分层不必付的。选型按负载光谱走：上下文长、并发优先选动态卸载；延迟敏感选静态分层；多模型混部署选气球；GH200 类 C2C 机器上零拷贝是免费午餐。
 
+KV 五篇的完整问题空间分析另成一篇精读：KV 总量是乘法（单 token 大小 × 保留 token 数），解空间分五个正交方向——这五篇全部落在搬运/分配/路由三向，模型侧（改架构）与数据侧（量化/淘汰）两个往往更便宜的选项不在系统论文射程内，选型前应先排查。归因拆解（标题机制 vs 实际收益主因素）、两级选型与 FAST '26 KV 存储线对照见 [KV 容量问题空间精读](kv-capacity-problem-space.md)。
+
 ## 四、GPU I/O 线
 
 ### 4.1 CoPilotIO：GPU 发起，CPU 副驾驶
