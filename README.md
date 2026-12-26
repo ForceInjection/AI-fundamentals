@@ -77,7 +77,7 @@
   - [GPUDirect Async 深拆：把通信的控制权从 CPU 手里拿回来](./03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md) - 控制面十年演进：GDA → IBGDA → GDAKI 三代机制、NCCL 2.28 GIN 双后端、mKernel 持久内核三路重叠与控制路径三路线对比
   - [BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](./03_ai_cluster_ops/06_gpudirect_async/03_bam-deep-dive.md) - GPUDirect Async KI Storage 源码级拆解：队列对驻留显存、st.mmio 门铃、ticket 轮换缓存、二次读一致性屏障，与 MFlashKV 引擎同族对照
   - [BaM 的算力账，CoPilotIO 来还：GPU 主动 I/O 的下一步](./03_ai_cluster_ops/06_gpudirect_async/05_copilotio-deep-dive.md) - OSDI '26 深拆：三类轮询停顿量化、SQ/CQ 分离与 barrier 挂起、自适应切绑不迁移，附公开仓库 5ac629b 的五点一手复验
-  - [GPU-SSD 研究地图：BaM 之后的机制线与应用线](./03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md) - 机制线（AGILE/CAM/CoPilotIO/GORIO/uGDS）与应用线（Janus/Tutti/MFlashKV）两条谱系、对照总表与演进空档
+  - [GPU 访问 SSD 研究地图：BaM 之后的机制线与应用线](./03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md) - 机制线（AGILE/CAM/CoPilotIO/GORIO/uGDS）与应用线（Janus/Tutti/MFlashKV）两条谱系、对照总表与研究空白
   - [DeepSeek 3FS 论文拆解：1 EiB 生产存储的带宽、一致性与兼容性](./03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md) - 论文行号级拆解：data-decoupled FUSE 客户端、FoundationDB 元数据三机制、BIBD 链表放置、240 节点生产集群实测与 DSec 新角色
   - [USRBIO 源码深拆：3FS 怎么把 FUSE 的数据路径搬进共享内存](./03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md) - vnext 分支源码逐跳拆解：两条共享内存协议、ring 布局与提交位、自创管道门铃、凑批三模式、-EAGAIN 背压，与 io_uring 逐点对照，篇末附 FUSE 架构讲解（securefs 实例）
   - [chain 复制与故障恢复源码深拆：3FS 的读写提交语义](./03_ai_cluster_ops/07_storage_3fs/03_chain_replication.md) - 写路径四步、CoW 双版本提交语义、FDB 租约主选举、generateNewChain 重排与版本化拉取路由、CR→EC 双形态与三个 GC 辨析

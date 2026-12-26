@@ -136,7 +136,7 @@ Table 2 全表转录（论文口径，§5.2）：
 - RNIC（ConnectX-6 200G InfiniBand）、独立存储服务器、目标端 NVMe-oF 栈；
 - 换回本地 NVMe，这些部件全部退化，GORIO 还原成 BaM 衍生路径。
 
-推广成本：从 CoPilotIO 到 GORIO，分工再退一步。CoPilotIO 保 SQ 在显存，命令构造仍在 GPU；GORIO 连命令构造都交给 CPU，GPU 只发页级描述符。跨网能力用接口抽象换的。边界方面：远端化验证只此一家，且停在图 ANNS 一个负载、自设基线口径；§7.1 的多 GPU 多租户优势无数据；MFlashKV 的远端 RDMA 是另一家且为厂商口径，跨硬件不互证（对照地图第四节空档三）。
+推广成本：从 CoPilotIO 到 GORIO，分工再退一步。CoPilotIO 保 SQ 在显存，命令构造仍在 GPU；GORIO 连命令构造都交给 CPU，GPU 只发页级描述符。跨网能力用接口抽象换的。边界方面：远端化验证只此一家，且停在图 ANNS 一个负载、自设基线口径；§7.1 的多 GPU 多租户优势无数据；MFlashKV 的远端 RDMA 是另一家且为厂商口径，跨硬件不互证（对照地图第五节的第三个研究空白）。
 
 ## 疑点与待核清单
 

@@ -4,7 +4,7 @@
 
 一个 70B 模型的权重大约 140 GB。tp=8 部署时，8 个进程各自把这份 140 GB 从磁盘读一遍，这不是夸张，是 vLLM 源码注释里的原话：「The page cache is per node and every rank reads every file」（`weight_utils.py:994-996`）。物理盘没有真的读八遍，page cache 按节点兜底；但「谁发起读、读完放哪、什么时候搬进显存」这条链路的每个取舍，决定了日志里那行 `Loading weights took` 后面的数字是四十秒还是四秒。
 
-这篇把默认路径逐帧慢放，再看 `--load-format` 分发出来的备选出口，最后接回[GPU-SSD 研究地图](../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)的老问题：为什么 GPU 直读盘在 vLLM 里是可选项，而不是默认。
+这篇把默认路径逐帧慢放，再看 `--load-format` 分发出来的备选出口，最后接回[GPU 访问 SSD 研究地图](../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)的老问题：为什么 GPU 直读盘在 vLLM 里是可选项，而不是默认。
 
 ![vLLM 权重加载全链：上带为默认路径六步（HF snapshot → 自然排序 → mmap 流式 → GPU 上建模型 → 裸 copy_ → 量化 repack），下带为六个备选出口（tensorizer/runai_streamer/fastsafetensors/instanttensor/ipc·peer_cache/modelexpress），红字标注 TP 读放大](assets/wlp-01-path.png)
 
@@ -62,7 +62,7 @@
 
 **ModelExpress**（`--load-format modelexpress`）：NVIDIA ai-dynamo 体系的 RL 权重传输引擎，训练侧经 Refit API 发布不可变权重版本，引擎按版本拉取全量 checkpoint 或重放 S3 上的 delta（`docs/training/weight_updates/engines/modelexpress.md:1-10`）。vLLM 侧只是薄壳（`modelexpress_loader.py:18`），带 `on_sleep/on_wake_up` 钩子（`:61-89`），服务于「RL 训练中反复换权重」的循环。
 
-## 五、接回 GPU-SSD 地图
+## 五、接回 GPU 访问 SSD 地图
 
 把默认路径放到[四路径对照](../../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)的框架里：mmap 进 page cache、`copy_` 从页缓存直读，就是标准 CPU staging，每字节 PCIe 两次，只是被 page cache 和顺序读摊薄到可接受。22 号选型表里「大块顺序读选 GDS」的伏笔，在 vLLM 里的兑现就是 `fastsafetensors` 与 `instanttensor` 两个出口；而 TP>1 默认 `nogds` 的那个 quirk 说明，GDS 的多进程成本（每卡一份 CUDA 上下文）在 TP 场景下压过了直读收益。
 
@@ -91,7 +91,7 @@
 ## 参考资料
 
 - [GPU 访问 SSD 的四种方式](../../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)：本文默认路径在其框架里的位置是 CPU staging，GDS 出口的机制背景。
-- [GPU-SSD 研究地图](../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)：机制线与应用线的谱系，本文的 serving 侧对照。
+- [GPU 访问 SSD 研究地图](../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)：机制线与应用线的谱系，本文的 serving 侧对照。
 - [GPUDirect Storage 与 cuFile](../../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[GDS 基础](../../../01_hardware_architecture/gpudirect/03_gds_basics.md)：fastsafetensors/instanttensor 依赖的 GDS 机制与部署前提。
 - [FlashAttention 深度解析](11_flashattention_deep_dive.md)：同目录姊妹篇，加载完成之后的计算侧。
 - 上游文档：preload（`docs/features/preload.md`）、layerwise weight updates（`docs/training/weight_updates/layerwise.md`）、ModelExpress（`docs/training/weight_updates/engines/modelexpress.md`）、InstantTensor（`docs/models/extensions/instanttensor.md`）。

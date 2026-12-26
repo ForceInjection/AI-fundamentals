@@ -87,7 +87,7 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 对照第三节看：公开基准与论文机制之间的距离不小，barrier 挂起与自适应切绑这两个核心创新点目前都无法从仓库代码验证，性能数字的第三方复现暂时没有基础。这不推翻论文实验本身，但意味着现阶段引用这篇论文时，机制描述可以采信，数字建议给 §5.4 的原始对比并注明复现受限。
 
-放在 GPU-SSD 机制线（BaM → AGILE → CAM → CoPilotIO → GORIO → uGDS，见[研究地图](04_gpu-ssd-research-map.md)）上看，CoPilotIO 把「等完成」的处理权收回 CPU，与 BaM 深拆里「GPU 全栈轮询的代价」构成首尾呼应：发起权在 GPU、完成处理在 CPU，各干各的。它也有这条线的共同边界——只覆盖本地 PCIe 直连存储，远端场景不适用，这一点 MFlashKV 论文引用它时明确指出过。
+放在 GPU 访问 SSD 机制线（BaM → AGILE → CAM → CoPilotIO → GORIO → uGDS，见[研究地图](04_gpu-ssd-research-map.md)）上看，CoPilotIO 把「等完成」的处理权收回 CPU，与 BaM 深拆里「GPU 全栈轮询的代价」构成首尾呼应：发起权在 GPU、完成处理在 CPU，各干各的。它也有这条线的共同边界——只覆盖本地 PCIe 直连存储，远端场景不适用，这一点 MFlashKV 论文引用它时明确指出过。
 
 ## 源文件索引
 
@@ -108,4 +108,4 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 - 论文：[CoPilotIO（OSDI '26）](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)、[PDF](https://www.usenix.org/system/files/osdi26-chen-guanyi.pdf)
 - 开源仓库：[ScaleXLab/OSDI26-CoPilotIO @ 5ac629b](https://github.com/ScaleXLab/OSDI26-CoPilotIO/tree/5ac629bcf256470ff542d9d25ce73567e5876fd5)（论文脚注所给 HKUST-GZ-SYSTEMS 地址已失效）
-- 本仓：[BaM 深拆](03_bam-deep-dive.md)、[GPU-SSD 研究地图](04_gpu-ssd-research-map.md)、[GPUDirect Storage 与 cuFile](02_gpudirect-storage-cufile.md)、[OSDI 2026 精读笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)
+- 本仓：[BaM 深拆](03_bam-deep-dive.md)、[GPU 访问 SSD 研究地图](04_gpu-ssd-research-map.md)、[GPUDirect Storage 与 cuFile](02_gpudirect-storage-cufile.md)、[OSDI 2026 精读笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)

@@ -2,7 +2,7 @@
 
 > arXiv:2610.30868（v2，2026-10-23，cs.DC），16 页，PDF 下载 2026-12-25（本目录 `pdf/ugds.pdf`）。作者 Jing Wei、Guanyi Chen（project leader）、Qi Chen、Chuyu Zhang、Zheng Zhou、Chutian Wang、Jian Zhang（通讯），机构 ScaleX-IO / 香港科技大学（广州），经费口径 HKUST（GZ）startup funding（§6）。仓库 `github.com/ScaleX-IO/uGDS`，BSD-3-Clause，2026-12-25 访问核实。全文性能数字均为作者自报：与官方 GDS 的全部对比是同一台机器上的自建对照（GDS 1.9.0.20，见第三节对版本口径的讨论），无第三方复现。
 
-结论先行。[研究地图](../04_gpu-ssd-research-map.md)给 uGDS 只留了一行，指向 [cuFile 专文](../02_gpudirect-storage-cufile.md)第五节。精读之后，这一行的三个限定词都有要修正的地方。uGDS 的定位是「绕开内核 NVMe 驱动的用户态 NVMe 栈，按 cuFile 风格语义提供同步、批量、流序三种接口」，源码级兼容（改前缀、重链接）而非 ABI 级替换；它对官方 GDS 的全部优势来自控制面（每请求不进内核），数据面（PCIe P2P DMA）两边等价，大块顺序读 GDS 反而略快；摘要里的 12.12×/30.69× 是刻意含 GDS 首次批量调用惩罚的端到端口径，论文自己在 §4.3 做了剔除后的消解（1.28×–8.8×）。
+结论先行。[研究地图](../04_gpu-ssd-research-map.md)原先给 uGDS 只留一行，指向 [cuFile 专文](../02_gpudirect-storage-cufile.md)第五节。精读之后，这一行的三个限定词都有要修正的地方（对照表与条目已按本篇更新）。uGDS 的定位是「绕开内核 NVMe 驱动的用户态 NVMe 栈，按 cuFile 风格语义提供同步、批量、流序三种接口」，源码级兼容（改前缀、重链接）而非 ABI 级替换；它对官方 GDS 的全部优势来自控制面（每请求不进内核），数据面（PCIe P2P DMA）两边等价，大块顺序读 GDS 反而略快；摘要里的 12.12×/30.69× 是刻意含 GDS 首次批量调用惩罚的端到端口径，论文自己在 §4.3 做了剔除后的消解（1.28×–8.8×）。
 
 ## 一、问题与负载假设
 
@@ -37,7 +37,7 @@
 
 ### 「直通模式」的定义与实现
 
-论文全文没有「直通模式」这个词；[研究地图](../04_gpu-ssd-research-map.md)表格里 uGDS 行的「直通模式」对应的实体是设备直通用户态：把目标 NVMe 从内核 nvme 驱动 unbind，应用经 `/dev/ugds_drv0` 拿到裸设备，MMIO 直写控制器寄存器（§2.2）。这是控制路径设计，不是完成方式。uGDS 的完成机制有两种（§3.4）：busy-polling 是默认，等待线程盯 CQE 的 phase tag，中间插暂停指令省总线争用；MSI-X 中断是可选项（`UGDS_INTERRUPT_MODE=1`），内核只做「异步通知垫片」，中断经 eventfd 唤醒 `ppoll()` 中的用户态线程，收完成仍走同一套用户态逻辑。中断只当唤醒提示用，CQE phase tag 是完成状态的最终权威，原因是 PCIe 写序在部分平台不成立（引文：Intel Meteor Lake VMD 的 MSI 可先于子设备的 DMA 数据到达 [11]）。中断模式当前只覆盖同步 QP，批量 CQ 恒为轮询（§3.4）。
+论文全文没有「直通模式」这个词；[研究地图](../04_gpu-ssd-research-map.md)对照表里 uGDS 行原先的「直通模式」一词，对应的实体是设备直通用户态：把目标 NVMe 从内核 nvme 驱动 unbind，应用经 `/dev/ugds_drv0` 拿到裸设备，MMIO 直写控制器寄存器（§2.2）。这是控制路径设计，不是完成方式。uGDS 的完成机制有两种（§3.4）：busy-polling 是默认，等待线程盯 CQE 的 phase tag，中间插暂停指令省总线争用；MSI-X 中断是可选项（`UGDS_INTERRUPT_MODE=1`），内核只做「异步通知垫片」，中断经 eventfd 唤醒 `ppoll()` 中的用户态线程，收完成仍走同一套用户态逻辑。中断只当唤醒提示用，CQE phase tag 是完成状态的最终权威，原因是 PCIe 写序在部分平台不成立（引文：Intel Meteor Lake VMD 的 MSI 可先于子设备的 DMA 数据到达 [11]）。中断模式当前只覆盖同步 QP，批量 CQ 恒为轮询（§3.4）。
 
 ### 队列与资源机制
 
@@ -81,7 +81,7 @@ Setup（§4.1，Figure 3）：uGDS 中位 42.00 ms，GDS 114.56 ms，差 72.56 m
 
 AMD 横比（§4.2，Figure 7，hipFile，64 线程同步写）：4-KiB 写 2596 对 2176 MiB/s（1.19×），4-KiB 平均 API 延迟 95.46 对 113.26 µs；64-KiB 6752 对 6083 MiB/s（1.11×）。AMD GPU 型号未写。
 
-批量（§4.3，Figures 8-9，4-128 KiB × batch 1-128，每进程固定搬 64 MiB）：36 组参数全胜，读 2.12×–12.12×，写 2.33×–30.69×。4-KiB@128：uGDS 读 3302 / 写 4159 MiB/s，GDS 读 276 / 写 136 MiB/s。GDS 异常：128-KiB 写随 batch 增大崩溃，batch 16 的 2373 MiB/s 掉到 batch 128 的 502 MiB/s（64 MiB 总量下批次数从 32 降到 4），论文归因固定的 per-batch 初始化税。
+批量（§4.3，Figures 8-9，4-128 KiB × batch 1-128，每进程固定搬 64 MiB）：36 组参数全胜，读 2.12×–12.12×，写 2.33×–30.69×。4-KiB@128：uGDS 读 3302 / 写 4159 MiB/s，GDS 读 276 / 写 136 MiB/s。GDS 异常：128-KiB 写随 batch 增大崩溃，batch 16 的 2373 MiB/s 掉到 batch 128 的 502 MiB/s（64 MiB 总量下批次数从 32 降到 4），论文归因固定的逐批初始化开销。
 
 首用惩罚（§4.3，Figure 10，128-KiB@128）：GDS 首批 90.84 ms（读）/ 117.65 ms（写），占整个 64-MiB 传输的 87.7% / 92.2%。根因的前半有实证：`nvidia-fs` 不在注册时建 GPU 缓冲与 NVMe 设备的 P2P 映射，首次触到该缓冲的 I/O 才调 `nvidia_p2p_dma_map_pages()` 并缓存（引文 [18]）；「惩罚随 batch 增大」的后半是作者自己的猜测（原话 we suspect cuFile lazily allocates per-request batch state），论文明确标注未证实。uGDS 首批与后续几乎持平：读 2.46 对 2.45 ms，写 3.61 对 2.57 ms。
 
@@ -104,7 +104,7 @@ TTFT：prompt 3,840 到 40,704 token，中位 TTFT 降 2.45×–2.68×；32,768 
 标题机制是 user-space development kit（用户态 NVMe 全栈）。把收益拆到因素上：
 
 1. 小 IO 低并发（同步 4-8 KiB、2 线程）的主因素是消除每请求内核穿越。论文自己的证据链：倍数随线程数与块大小单调收窄到 1.20×-1.38×（16 线程 64 KiB），写带宽两边都贴到 6.1 GiB/s 线速；同步单线程 16-MiB 直读 GDS 5.78 GiB/s 还高于 uGDS 的 5.54（§4.6）。数据面（P2P DMA）两边等价，差距全在控制面。这条是 uGDS 对官方 GDS 最扎实的差异化，且正好落在它声称的负载（KV-cache 卸载、索引查找的小 IO）上。
-2. 摘要倍数（12.12×/30.69×）的主因素是 GDS 的首用税与 per-batch 初始化税，不是稳态吞吐差。首批 90.84/117.65 ms 占总时间 87.7%/92.2%，剔除后批量倍数整体缩到 1.28×-1.74×（大块）与 8.8×/23.8×（4-KiB）。论文自己做了这个消解（Figure 11），诚实；但摘要只引端到端倍数，读者不看 §4.3 会拿 12.12× 当吞吐比。
+2. 摘要倍数（12.12×/30.69×）的主因素是 GDS 的首次调用开销与逐批初始化开销，不是稳态吞吐差。首批 90.84/117.65 ms 占总时间 87.7%/92.2%，剔除后批量倍数整体缩到 1.28×-1.74×（大块）与 8.8×/23.8×（4-KiB）。论文自己做了这个消解（Figure 11），诚实；但摘要只引端到端倍数，读者不看 §4.3 会拿 12.12× 当吞吐比。
 3. 单流异步与 LMCache 端到端的主因素是 libcufile 异步路径的提交阻塞（99.6% 墙钟在提交调用内）加单流异步只保持 40.8% 同步带宽；uGDS 的 host 回调 + 用户态轮询单流保持 98.9%。这是 2.63× goodput 的直接来源，SSD 到 buffer 2.80× 的分解证明收益确实在存储侧而不在 GPU 侧。
 4. Setup 快 63.3% 的主因素是 GDS 的 `cuFileDriverOpen` 拓扑发现，而官方文档本来就建议用静态拓扑替换（论文引文 [9,10]）。这部分收益按官方建议调优后 GDS 能拿回大半，不算结构性差异。
 
@@ -112,10 +112,10 @@ TTFT：prompt 3,840 到 40,704 token，中位 TTFT 降 2.45×–2.68×；32,768 
 
 ## 五、口径与疑点
 
-1. 对照物版本落后。GDS 1.9.0.20（Table 2）对 2026-10 口径的最新线 1.19.1 落后约十个小版本；首用税、批量初始化税、单流 40.8% 保持率这些关键对手弱点是否在新版仍存在，论文无法回答。且 CUDA 12.4 配 libcufile 2.12 的组合与实测机口径（libcufile 2.12 与驱动 580/CUDA 13 世代同现）不符，对照栈可能新旧组件混装，正是 [cuFile 专文](../02_gpudirect-storage-cufile.md)警告的兼容模式陷阱的形态。
+1. 对照物版本落后。GDS 1.9.0.20（Table 2）对 2026-10 口径的最新线 1.19.1 落后约十个小版本；首次调用开销、批量初始化开销、单流 40.8% 保持率这些关键对手弱点是否在新版仍存在，论文无法回答。且 CUDA 12.4 配 libcufile 2.12 的组合与实测机口径（libcufile 2.12 与驱动 580/CUDA 13 世代同现）不符，对照栈可能新旧组件混装，正是 [cuFile 专文](../02_gpudirect-storage-cufile.md)警告的兼容模式陷阱的形态。
 2. 「闭源」指控与 cuFile 开源公告的时间线。论文引用抓取至 2026-10-08（NVIDIA 文档）与 2026-10-21（hipFile），§1 仍写 libcufile 只以二进制分发，全文未提 2026-08-04 FMS 2026 的 cuFile 开源公告（[cuFile 专文](../02_gpudirect-storage-cufile.md)口径）。要么成稿早于公告未更新 v2，要么当时开源范围不含引擎实现。两种解释对第三条局限的成立度影响不同，需核 NVIDIA 开源仓库的实际内容。
 3. 对 GDS 控制路径的描述有口径张力。§1 说每次 cuFile 调用穿 VFS、block 层、内核 NVMe 驱动；§4.2 又说 GDS 经 filesystem、block、kernel NVMe 三层提交。官方直连模式的口径是 libcufile 经 ioctl 进 `nvidia-fs`，不穿 VFS/block 层；论文虽然声明关了 compat fallback（§4.1），但没有给出 `gdscheck` 之类的判定证据。「每请求进内核」这一核心主张不受影响，但路径描述的精度存疑。
-4. 端到端倍数含首用税。摘要的 12.12×/30.69× 来自刻意含首次批量调用的口径（§4.3 明说 deliberately capturing）；稳态口径是 1.28×-1.74×（大块）与 8.8×/23.8×（4-KiB）。论文做了消解但摘要未标注，转引数字时必须带口径。
+4. 端到端倍数含首次调用开销。摘要的 12.12×/30.69× 来自刻意含首次批量调用的口径（§4.3 明说 deliberately capturing）；稳态口径是 1.28×-1.74×（大块）与 8.8×/23.8×（4-KiB）。论文做了消解但摘要未标注，转引数字时必须带口径。
 5. 测试床拓扑披露不全。Table 2 未写 GPU-NVMe 拓扑（只写 IOMMU disabled）；Table 3 写 cross-root-port P2P，未说明是否同 root complex、是否跨 socket。GDS 直连的前提（同 root complex、ACS 关，cuFile 专文口径）在这两张床上的满足情况无法从论文判定。反证是同步 16-MiB 直读 GDS 有 5.78 GiB/s，更像直连在工作，但文本无法确证；若 GDS 在 LMCache 床上落 compat，端到端对照会对 GDS 不利。
 6. 两套软件栈。微基准 CUDA 12.4/GDS 1.9.0.20，LMCache 端到端 CUDA 12.9/vLLM 0.20.1+cu129/PyTorch 2.11.0+cu129/LMCache 0.5.1.dev35；LMCache 实验的每点样本量与重复次数未写明。
 7. 线程扫描只呈现一半。§4.2 声称扫了 2、8、12、16、32、64 线程，Figures 4-6 只给 2-16 线程，32/64 线程数据正文与图表都没有。
@@ -125,7 +125,7 @@ TTFT：prompt 3,840 到 40,704 token，中位 TTFT 降 2.45×–2.68×；32,768 
 
 ## 六、与机制线的位置
 
-机制线的六个系统按「发起者 + 等完成的方式」排开（口径对齐 [研究地图](../04_gpu-ssd-research-map.md)§一）：
+机制线的六个系统按「发起者 + 等完成的方式」排开（口径对齐 [研究地图](../04_gpu-ssd-research-map.md)§二）：
 
 | 系统                 | 发起者              | 等完成                                            | GPU 算力消耗     | 开源                               |
 | -------------------- | ------------------- | ------------------------------------------------- | ---------------- | ---------------------------------- |
@@ -143,17 +143,17 @@ CPU 发起反而合理的负载（论文自述 + 机制对照）：
 1. 读集在主机侧决定。§1 的立场句：推理引擎、KV 缓存、卸载运行时都在主机上决定搬什么、什么时候搬。LMCache 恢复、checkpoint 直写、预取管线都属于这类，GPU 发起权无从发挥。
 2. SM 是稀缺资源。论文对 BaM 系的批评：存储轮询占 SM，应用还得围绕 I/O 重构 kernel（§1）；[CoPilotIO 精读](../../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)口径下 AGILE 四盘场景要在 A100 的 108 个 SM 里留 32 个纯做轮询。uGDS 的 GPU 算力消耗是零（§2.1）。
 3. 小 IO 高频批量。每请求内核穿越是主要成本时，用户态直发收益最大（§4.2-4.3 的数字都落在这个形状上）。
-4. 跨 GPU 厂商。BaM 系全在 CUDA 生态；uGDS 经 DMA-buf 统一抽象覆盖 AMD HIP（§2.3、§4.2，横比 hipFile 1.11×-1.19×）。研究地图 §四说的「跨硬件只有一家」空档被它部分填上（仍不涉昇腾，NVIDIA/AMD 实验也不能互证到昇腾）。
+4. 跨 GPU 厂商。BaM 系全在 CUDA 生态；uGDS 经 DMA-buf 统一抽象覆盖 AMD HIP（§2.3、§4.2，横比 hipFile 1.11×-1.19×）。研究地图 §五的「跨硬件覆盖稀疏，证据不互证」研究空白被它部分填上（仍不涉昇腾，NVIDIA/AMD 实验也不能互证到昇腾）。
 
 反向边界：[CoPilotIO 精读](../../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)的 §3 口径，CPU 侧轮询打满 GPU PCIe 要 64 核以上，小 IO 高队列深度的按需发起 CPU 并行度撑不住。uGDS 对这类负载的答案是推向批量路径（专用深 QP + 合并 doorbell）；若负载必须逐条按需（数据依赖的访问序列），CPU 发起依然错配，GPU 发起系的生态位不被取代。uGDS 的 roadmap（§5）也承认了另一层限制：每个 handle 只管一块本地盘，多盘聚合、条带化、NVMe-oF 都还在计划里，远端化这条线它还没进。
 
 同源关系：CoPilotIO（GPU 发起、CPU 收完成）与 uGDS（CPU 发起、CPU 收完成）是同一实验室对「完成处理放 CPU」这一共识的两个分支，分歧只在发起权。论文未引 CoPilotIO，关联取仓库引用块口径（uGDS originated from the motivation experiments in CoPilotIO）。
 
-开源状态与许可证：已核实开源，`github.com/ScaleX-IO/uGDS`，BSD-3-Clause，完整栈（内核 helper 到用户态 I/O 引擎），2026-12-25 访问。仓库 News 口径：2026-03 CoPilotIO 中稿 OSDI'26，2026-07 AMD backend 合并（PR #1）与 LMCache backend 发布，2026-08 LMCache PR #4420 合并（论文引文 [27] 口径）。[研究地图](../04_gpu-ssd-research-map.md)对照表的 uGDS 行可据此更新三格：发起者「CPU（GDS 替代）」保留；等完成方式「直通模式」应改「用户态轮询 / MSI-X 中断」；读什么「应用文件」应改「应用裸块设备（块对齐偏移，无 POSIX 文件）」；开源「—」应改「是（BSD-3-Clause）」。地图 §一那句「属于 cuFile 开源后的生态变化」建议改写：论文动机是三条官方栈局限，正文只字未提 cuFile 开源（2026-08-04 公告）且仍称 libcufile 仅二进制，项目时间线（CoPilotIO 中稿 2026-03）早于开源公告，「开源后的生态变化」是外部解读而非论文自述。
+开源状态与许可证：已核实开源，`github.com/ScaleX-IO/uGDS`，BSD-3-Clause，完整栈（内核 helper 到用户态 I/O 引擎），2026-12-25 访问。仓库 News 口径：2026-03 CoPilotIO 中稿 OSDI'26，2026-07 AMD backend 合并（PR #1）与 LMCache backend 发布，2026-08 LMCache PR #4420 合并（论文引文 [27] 口径）。[研究地图](../04_gpu-ssd-research-map.md)对照表的 uGDS 行已按本篇更新：等完成方式改「用户态轮询 / MSI-X 中断」，读什么记「应用数据依赖（裸块设备）」，开源标「是（BSD-3-Clause）」，发起者保留 CPU 口径。条目里「属于 cuFile 开源后的生态变化」的旧说法也已改写：论文动机是三条官方栈局限，正文只字未提 cuFile 开源（2026-08-04 公告）且仍称 libcufile 仅二进制，项目时间线（CoPilotIO 中稿 2026-03）早于开源公告，「开源后的生态变化」是外部解读而非论文自述。
 
 ## 疑点与待核清单
 
-1. 对 GDS 1.19.1（专文第三方口径的最新版）复测首用税、批量初始化税、单流 40.8% 保持率是否仍成立；libcufile 2.12 + CUDA 12.4 版本搭配复核。
+1. 对 GDS 1.19.1（专文第三方口径的最新版）复测首次调用开销、批量初始化开销、单流 40.8% 保持率是否仍成立；libcufile 2.12 + CUDA 12.4 版本搭配复核。
 2. NVIDIA cuFile 开源仓库（2026-08-04 公告）的实际范围：API 头文件还是含 `libcufile` 引擎实现；据此判定论文 §1「仅二进制」指控在 2026-10 时点是否成立。
 3. 两张测试床上 GDS 实际运行路径的判定：微基准床（Table 2 无拓扑信息）与 LMCache 床（cross-root-port，同 root complex 与否不明）各自是直连还是 compat 回退；有条件时用 `gdscheck -p` 类证据复核。
 4. 仓库 README 性能口径（5.3×/108×/2.7×/28×/561 µs）与论文（12.12×/30.69×/8.8×/23.8×/7.69 µs）的实验条件差异；以论文为引用源，README 数字待核。
@@ -170,6 +170,6 @@ CPU 发起反而合理的负载（论文自述 + 机制对照）：
 - 仓库：[ScaleX-IO/uGDS](https://github.com/ScaleX-IO/uGDS)（BSD-3-Clause；README、roadmap、News 为 2026-12-25 抓取口径）
 - LMCache 集成：LMCache PR #4420（论文引文 [27]，2026-08-18 合并）
 - [GPUDirect Storage 与 cuFile](../02_gpudirect-storage-cufile.md)：官方路径与 GDS 版本线口径，第五节即本篇对应的地图引用源
-- [GPU-SSD 研究地图](../04_gpu-ssd-research-map.md)：机制线全景与 uGDS 行的出处
+- [GPU 访问 SSD 研究地图](../04_gpu-ssd-research-map.md)：机制线全景与 uGDS 行的出处
 - [CoPilotIO 精读](../../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)、[CoPilotIO 深拆](../05_copilotio-deep-dive.md)：同实验室前作的机制与仓库复验
 - [BaM 深拆](../03_bam-deep-dive.md)：GPU 发起路线的起点

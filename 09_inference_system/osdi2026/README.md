@@ -42,7 +42,7 @@ LLM Training at Scale（Tessera、Syncopate、Hetu v2、字节数据管线 Best 
 ## 与本仓库其他内容的关联
 
 - 01（Strata）与 [KV Cache 系列](../kv_cache/README.md)互补：LMCache 是它的对照基线之一
-- 02（ECHO）在 [GPU-SSD 研究地图](../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)应用线已有引用条目
+- 02（ECHO）在 [GPU 访问 SSD 研究地图](../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)应用线已有引用条目
 - 06（CoPilotIO）是研究地图机制线的一站，与 [BaM 深拆](../../03_ai_cluster_ops/06_gpudirect_async/03_bam-deep-dive.md)首尾呼应
 - 07（MPK）与 [mega-kernel 文章](../../02_gpu_programming/05_compiler/01_kernel-compiler-megakernel.md)构成学术对位
 - 09（Local MoE）与 [vLLM-Moet 方法栈](../model_optimization/07_vllm-moet-moe-on-consumer-gpus.md)同题对打：同是消费级硬件上的 MoE 推理

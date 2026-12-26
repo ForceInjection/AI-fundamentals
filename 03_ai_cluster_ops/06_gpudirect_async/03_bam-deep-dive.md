@@ -83,7 +83,7 @@ asm volatile ("st.mmio.relaxed.sys.global.u32 [%0], %1;"
 
 `st.mmio.relaxed.sys` 是对 MMIO 空间的系统级写：绕过 L2、保证到达设备。普通 volatile store 在多线程竞争下不保序，这就是两行代码的差别。
 
-**⑧ 完成与一致性屏障**。`cq_poll` 按 phase 位 + cid 匹配等 CQE（`:379-422`），自旋里就是那个 `__nanosleep` 退避。数据落进缓存页后，请求线程从 `get_cache_page_addr + subindex` 读回（`:1566`）。但 BaM 还要补发一次同样的读（`enqueue_second`，`:1961-2007`）：GPUDirect RDMA 的写序对 NVMe 完成事件不保证，靠第二次 IO 做排序屏障。论文 §4.4（p.7-8）承认裸做法有 100% 开销，缓解手段是共享全局虚拟队列合并第二读（`:1991` 的 `extra_reads->fetch_add` 与共享 `q_head`/`q_tail`/`q_lock`）。这是 BaM 为「数据依赖访问」付的一致性税。
+**⑧ 完成与一致性屏障**。`cq_poll` 按 phase 位 + cid 匹配等 CQE（`:379-422`），自旋里就是那个 `__nanosleep` 退避。数据落进缓存页后，请求线程从 `get_cache_page_addr + subindex` 读回（`:1566`）。但 BaM 还要补发一次同样的读（`enqueue_second`，`:1961-2007`）：GPUDirect RDMA 的写序对 NVMe 完成事件不保证，靠第二次 IO 做排序屏障。论文 §4.4（p.7-8）承认裸做法有 100% 开销，缓解手段是共享全局虚拟队列合并第二读（`:1991` 的 `extra_reads->fetch_add` 与共享 `q_head`/`q_tail`/`q_lock`）。这是 BaM 为「数据依赖访问」付的一致性代价。
 
 hit 路径在 ④ 直接返回缓存 slot（miss/hit 计数在 `:1167`/`:1194`）。range 上挂着 access/miss/hit/`read_io` 四个 device-scope 原子计数器（`:904-907`），`array_t::print_reset_stats`（`:1731-1752`）一行打印全部并清零，`asplosaoe/` 里 AOE 日志中「Miss Rate 0.468」那类输出就是这个函数打印的。写路径对称（`write_data` `:2057-2096`）：写只置 DIRTY（`:1114-1116`），驱逐时或显式 `flush_cache` 才回写。
 
@@ -129,7 +129,7 @@ MFlashKV 论文对 BaM 的批评正是第一行：同步自旋让线程整次读
 论文自己列的账（引用原文处见对应节）：
 
 1. **写路径不重叠**：读 miss 处理与写回不能并行，「BaM is 1.51× slower than the baseline implementation」，vectorAdd 写密集场景暴露全部写延迟，异步写回留作未来工作（§5.4 p.11-12）。
-2. **一致性税**：second-read 屏障经共享虚拟队列合并后仍有开销（§4.4）。
+2. **一致性开销**：second-read 屏障经共享虚拟队列合并后仍有开销（§4.4）。
 3. **多盘亚线性**：盘越多，启动期 pin/mapping 开销占比越大（§5.3 p.11）。
 4. **负载形状敏感**：BFS 在短邻接表数据集（uk-2007-05）上 frontier 太小、迭代深度 >100，并发 IO 不足以容忍时延（§5.2 p.10）。
 5. **寄存器占用**：BFS 每线程寄存器 28→112，存储 IO-bound 下不致瓶颈，但计算密集 kernel 里要计账（§5.5 p.12）。
@@ -154,6 +154,6 @@ MFlashKV 论文对 BaM 的批评正是第一行：同步自旋让线程整次读
 - [GPU 访问 SSD 的四种方式](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)：四路径对照与 compat 回落实测，本篇是其中 BaM 一条的展开。
 - [GPUDirect Async 深拆：把通信的控制权从 CPU 手里拿回来](01_gpudirect-async-deep-dive.md)：同家族网络侧控制面，BaM 在论文里的族谱定位出自它的前三代演进。
 - [GPUDirect Storage 与 cuFile：NVMe 直达显存的数据面](02_gpudirect-storage-cufile.md)：CPU 提交命令的那条路径，与 BaM 互为对照。
-- [GPU-SSD 研究地图](04_gpu-ssd-research-map.md)：BaM 之后的学术演进（AGILE/CAM/CoPilotIO/GORIO/uGDS 与 LLM KV-SSD 应用线），本篇所在的谱系位置。
+- [GPU 访问 SSD 研究地图](04_gpu-ssd-research-map.md)：BaM 之后的学术演进（AGILE/CAM/CoPilotIO/GORIO/uGDS 与 LLM KV-SSD 应用线），本篇所在的谱系位置。
 - [MFlashKV 开源解析](../../09_inference_system/minimax_m4/mflashkv-open-source.md)：BaM 源码级对照的另一方，含 CUDA/昇腾两套后端走读。
 - BaM 论文：[arXiv:2203.04910](https://arxiv.org/abs/2203.04910)（ASPLOS 2023，DOI 10.1145/3575693.3575748）；开源仓库：[ZaidQureshi/bam](https://github.com/ZaidQureshi/bam)（HEAD `315fadf`）；论文完整版附录（局限的深入分析）见论文 §1 引用 [50]。

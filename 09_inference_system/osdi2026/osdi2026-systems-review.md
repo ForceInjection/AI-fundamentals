@@ -135,7 +135,7 @@ FlowANN 的根因分析是检索线最干净的一节：best-first 图遍历的 
 ## 与本仓库其他内容的关联
 
 - Strata/ECHO/DirectKV/Prism 与 [KV Cache 系列](../kv_cache/README.md)：LMCache 与 vLLM 是 Strata 的对照基线，vLLM 侧读者可对照 [vLLM 课程第 9 讲](../../10_ai_related_course/vllm_course/09-kv-offload-disagg/)看两边的设计差异
-- CoPilotIO 与 [GPU-SSD 研究地图](../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)、[BaM 深拆](../../03_ai_cluster_ops/06_gpudirect_async/03_bam-deep-dive.md)、[深拆篇](../../03_ai_cluster_ops/06_gpudirect_async/05_copilotio-deep-dive.md)：机制线首尾呼应
+- CoPilotIO 与 [GPU 访问 SSD 研究地图](../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md)、[BaM 深拆](../../03_ai_cluster_ops/06_gpudirect_async/03_bam-deep-dive.md)、[深拆篇](../../03_ai_cluster_ops/06_gpudirect_async/05_copilotio-deep-dive.md)：机制线首尾呼应
 - MPK 与 [mega-kernel 文章](../../02_gpu_programming/05_compiler/01_kernel-compiler-megakernel.md)：工程实践与学术对位（注意版本差异，见笔记）
 - Local MoE 与 [vLLM-Moet 方法栈](../model_optimization/07_vllm-moet-moe-on-consumer-gpus.md)：消费级 MoE 两条路线对照
 - Helmsman/FlowANN 与 07_rag 的向量检索内容：系统侧参照

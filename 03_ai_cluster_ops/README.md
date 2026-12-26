@@ -91,7 +91,7 @@ GPUDirect RDMA 修通了数据面之后，瓶颈挪到了控制面：每发一�
 - **存储数据面**：[GPUDirect Storage 与 cuFile](06_gpudirect_async/02_gpudirect-storage-cufile.md)：NVMe 直达显存的三条路径与兼容模式陷阱，`gdscheck` 实测案例（装了 GDS 但跑在兼容模式），2026 年 cuFile 开源后的生态变化。
 - **BaM 深拆**：[BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](06_gpudirect_async/03_bam-deep-dive.md)：GPUDirect Async KI Storage 的源码级展开：队列对驻留显存、`st.mmio` 门铃、ticket 轮换缓存、二次读一致性屏障（HEAD `315fadf` + ASPLOS'23 论文逐行核对），与 MFlashKV I/O 引擎的同族对照。
 - **CoPilotIO 深拆**：[BaM 的算力账，CoPilotIO 来还：GPU 主动 I/O 的下一步](06_gpudirect_async/05_copilotio-deep-dive.md)：机制线终点站——三类轮询停顿的量化拆解、SQ/CQ 分离与 barrier 挂起、自适应「切绑不迁移」，以及本仓对公开仓库 5ac629b 的五点一手复验：论文核心机制在公开基准中缺席（OSDI '26 论文口径，2026-12-22）。
-- **研究地图**：[GPU-SSD 研究地图：BaM 之后的机制线与应用线](06_gpudirect_async/04_gpu-ssd-research-map.md)：机制线（AGILE/CAM/CoPilotIO/GORIO/uGDS）与应用线（Janus/Tutti/检索加速一代）两条谱系、对照总表、三条演进趋势与三个空档，口径分级标注。
+- **研究地图**：[GPU 访问 SSD 研究地图：BaM 之后的机制线与应用线](06_gpudirect_async/04_gpu-ssd-research-map.md)：机制线（AGILE/CAM/CoPilotIO/GORIO/uGDS）与应用线（Janus/Tutti/检索加速一代）两条谱系、对照总表、三条演进趋势与三个研究空白，口径分级标注。
 
 ## 8. [存储专题：DeepSeek 3FS](07_storage_3fs/README.md)
 

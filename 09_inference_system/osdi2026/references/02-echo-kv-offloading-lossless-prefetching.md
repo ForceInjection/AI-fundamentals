@@ -73,7 +73,7 @@ prefill 侧的 inter-query prefetching 利用了 Q 分块的串行性：indexer 
 
 这些数字不能直接外推。2.15×/4.1× 依赖四个前提：4-bit 量化模型（原 FP8 上不了测试床）、1.8M token 约 1TB 主存的 host pool、80K–100K 长上下文、DP8 部署；主存预算缩水或上下文变短，host pool 与 HBM 的容量比变化，收益随之变。GPU pool 命中率 0.97–0.99 是 InfiniteBench 负载给的，命中率更低的负载会让预取收益上升，但论文没有这样的实测，只能算未验证的推断。延迟数字要整段看：短上下文轻载下端到端最高 +19.2%，延迟敏感场景不能只引用吞吐结论。测试床是 H20 加 PCIe Gen5，互联更快的机器上 recall 与 indexer 的重叠关系会重排，Figure 18 的比例不通用（§6.3, §7）。
 
-仓内关联：本篇对应 GPU-SSD 研究地图（`../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md`）应用线「检索加速一代」的 ECHO 条目。地图的题眼「为原生稀疏注意力做无损预取」与论文机制一致；精读后地图已将该条目升为全文精读口径（2026-12-22），并在正文注明一处口径差异：地图是 GPU-SSD 主题，而 ECHO 的卸载层是 host DRAM（1.8M token 约 1000GB 主存，PCIe Gen5 上走 UVM 由 GPU kernel 直接读），全文评估没有任何 SSD 路径，也不经过 cuFile/GDS；归入应用线是按「KV 检索」问题线划分，不代表它用了 SSD。对照总表的 ECHO 行已按精读口径更新：ECHO 是 Table 1 中唯一同时支持 graph 执行与无损预取的系统，评估模型也是全表唯一的 MoE 口径（671B）；它与 FreeKV 的分界在预取是否有损，而非是否有预取。
+仓内关联：本篇对应 GPU 访问 SSD 研究地图（`../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md`）应用线「检索加速一代」的 ECHO 条目。地图的题眼「为原生稀疏注意力做无损预取」与论文机制一致；精读后地图已将该条目升为全文精读口径（2026-12-22），并在正文注明一处口径差异：地图是 GPU 访问 SSD 主题，而 ECHO 的卸载层是 host DRAM（1.8M token 约 1000GB 主存，PCIe Gen5 上走 UVM 由 GPU kernel 直接读），全文评估没有任何 SSD 路径，也不经过 cuFile/GDS；归入应用线是按「KV 检索」问题线划分，不代表它用了 SSD。对照总表的 ECHO 行已按精读口径更新：ECHO 是 Table 1 中唯一同时支持 graph 执行与无损预取的系统，评估模型也是全表唯一的 MoE 口径（671B）；它与 FreeKV 的分界在预取是否有损，而非是否有预取。
 
 ## 疑点与待核
 

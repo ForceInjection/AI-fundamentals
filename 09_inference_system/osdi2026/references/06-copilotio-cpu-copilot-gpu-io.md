@@ -98,7 +98,7 @@ GPUAgent 自身的形态也与前作不同（§4.5，p.1486-1487）：BaM 让每
 
 公开仓库与论文的五点差异（上一节）如果属实，说明基准脚本与论文机制之间存在不小距离：通知路径退化成 GPU 轮询标志位，自适应切绑缺席，对照组参数还不对称。这些差异不推翻论文本身的实验，但复现或引用性能数字前，值得先确认作者最终开源的版本与论文对齐程度。
 
-仓内关联：本篇是 GPU-SSD 研究地图（../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md）机制线的一站（BaM→AGILE→CAM→CoPilotIO→GORIO→uGDS），与 BaM 深拆（../../../03_ai_cluster_ops/06_gpudirect_async/03_bam-deep-dive.md）首尾呼应：BaM 深拆讲清 GPU 侧全栈轮询的代价，本篇正好给出该代价的量化拆解与一条卸载路径。研究地图还记录了 MFlashKV 论文对它的限制引用：CoPilotIO 一类设计只覆盖本地 PCIe 直连存储，远端（网络挂载）存储场景不适用，跨节点场景需要另找方案。本笔记已扩写为对外文章：[BaM 的算力账，CoPilotIO 来还](../../../03_ai_cluster_ops/06_gpudirect_async/05_copilotio-deep-dive.md)，仓库五点差异经本仓 clone 5ac629b 独立复验。
+仓内关联：本篇是 GPU 访问 SSD 研究地图（../../../03_ai_cluster_ops/06_gpudirect_async/04_gpu-ssd-research-map.md）机制线的一站（BaM→AGILE→CAM→CoPilotIO→GORIO→uGDS），与 BaM 深拆（../../../03_ai_cluster_ops/06_gpudirect_async/03_bam-deep-dive.md）首尾呼应：BaM 深拆讲清 GPU 侧全栈轮询的代价，本篇正好给出该代价的量化拆解与一条卸载路径。研究地图还记录了 MFlashKV 论文对它的限制引用：CoPilotIO 一类设计只覆盖本地 PCIe 直连存储，远端（网络挂载）存储场景不适用，跨节点场景需要另找方案。本笔记已扩写为对外文章：[BaM 的算力账，CoPilotIO 来还](../../../03_ai_cluster_ops/06_gpudirect_async/05_copilotio-deep-dive.md)，仓库五点差异经本仓 clone 5ac629b 独立复验。
 
 ## 疑点与待核
 
