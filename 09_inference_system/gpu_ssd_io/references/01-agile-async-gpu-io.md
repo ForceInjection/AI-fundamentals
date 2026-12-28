@@ -1,6 +1,6 @@
 # AGILE：轻量异步 GPU-centric I/O 库精读
 
-> 论文：AGILE: Lightweight and Efficient Asynchronous GPU-SSD Integration。[arXiv:2504.19365](https://arxiv.org/abs/2504.19365)（v3 2025-08-26，cs.DC），已被 SC '25 收录（2025-11-16 至 21，St. Louis，DOI 10.1145/3712285.3793778，13 页），本地 [PDF](pdf/agile.pdf)。作者 Zhuoping Yang、Jimming Zhuang、Xingzhen Chen、Peipei Zhou（Brown University），Alex K. Jones（Syracuse University）；致谢 Brown 新教师启动基金与 NSF #2213701/#2217003/#2328972/#2511145/#2536952。开源仓库 [arc-research-lab/AGILE](https://github.com/arc-research-lab/AGILE)。PDF 下载 2026-12-25。文中数字均为论文口径，本仓未复现；姊妹篇：[BaM 深拆](../03_bam-deep-dive.md)、[CoPilotIO 深拆](../05_copilotio-deep-dive.md)，引用级口径出处见[研究地图](../04_gpu-ssd-research-map.md)。
+> 论文：AGILE: Lightweight and Efficient Asynchronous GPU-SSD Integration。[arXiv:2504.19365](https://arxiv.org/abs/2504.19365)（v3 2025-08-26，cs.DC），已被 SC '25 收录（2025-11-16 至 21，St. Louis，DOI 10.1145/3712285.3793778，13 页），本地 [PDF](pdf/agile.pdf)。作者 Zhuoping Yang、Jimming Zhuang、Xingzhen Chen、Peipei Zhou（Brown University），Alex K. Jones（Syracuse University）；致谢 Brown 新教师启动基金与 NSF #2213701/#2217003/#2328972/#2511145/#2536952。开源仓库 [arc-research-lab/AGILE](https://github.com/arc-research-lab/AGILE)。PDF 下载 2026-12-25。文中数字均为论文口径，本仓未复现；姊妹篇：[BaM 深拆](../01_bam-deep-dive.md)、[CoPilotIO 深拆](../03_copilotio-deep-dive.md)，引用级口径出处见[研究地图](../02_gpu-ssd-research-map.md)。
 
 ## 一、问题与负载假设
 
@@ -93,7 +93,7 @@ AGILE 的消法（§3.2.1，Figure 3）：线程成功拿到 SQ 锁就直接入�
 
 所以「收益主要来自异步化本身还是缓存改进还是别的」的答案：大头来自第三种，即把完成处理、锁管理、门铃序列化从应用线程剥离给服务内核的架构重构，加上软件缓存路径重设计；这层在完全不重叠的 sync 模式里就兑现了 DLRM 的大部分增益。缓存改进与异步重叠各占其余部分，异步的独立贡献在 DLRM 上限约 1.04 至 1.39 乘数，需要 CTC 适中、缓存不小于工作集、QP 充足三个条件同时成立；摘要把三层打包进一句 "improving performance by up to 1.88× across workloads"，引用时要拆开。
 
-对照物判定：BaM 是已发表系统，但此处为作者移植实现口径（同步语义、同缓存策略与容量、同队列配置），不是上游 BaM 论文的 A100 加 Optane 测试床数字，公平性风险在复现保真度而非基线自设；与 [GORIO 精读](03-gorio-remote-gpu-io.md)那种自构阻塞基线性质不同。参照系缺失的是同代竞争方案：CAM（ICDE 2025）与 CoPilotIO（OSDI 2026）都做 CPU 协同，GDS 是产业路径，本文一概未比。CoPilotIO 论文的第三方口径可作旁参（其测试床 A100/H800 加四块 990 Pro 上：纯 IO 延迟 AGILE 38.77 µs 对 BaM 47.72、DLRM 对 AGILE 1.41×、四盘场景 AGILE 留 32 个 SM 纯轮询，均为第三方口径，跨硬件不互证，见 [CoPilotIO 深拆](../05_copilotio-deep-dive.md)）。
+对照物判定：BaM 是已发表系统，但此处为作者移植实现口径（同步语义、同缓存策略与容量、同队列配置），不是上游 BaM 论文的 A100 加 Optane 测试床数字，公平性风险在复现保真度而非基线自设；与 [GORIO 精读](03-gorio-remote-gpu-io.md)那种自构阻塞基线性质不同。参照系缺失的是同代竞争方案：CAM（ICDE 2025）与 CoPilotIO（OSDI 2026）都做 CPU 协同，GDS 是产业路径，本文一概未比。CoPilotIO 论文的第三方口径可作旁参（其测试床 A100/H800 加四块 990 Pro 上：纯 IO 延迟 AGILE 38.77 µs 对 BaM 47.72、DLRM 对 AGILE 1.41×、四盘场景 AGILE 留 32 个 SM 纯轮询，均为第三方口径，跨硬件不互证，见 [CoPilotIO 深拆](../03_copilotio-deep-dive.md)）。
 
 ## 五、口径与疑点
 
@@ -102,7 +102,7 @@ AGILE 的消法（§3.2.1，Figure 3）：线程成功拿到 SQ 锁就直接入�
 1. 摘要与结论写 3.12×，正文 §4.5 同一实验同一指标写 3.17×："For SpMV, AGILE achieves even greater reductions – 2.11× and 3.17× in software cache overhead, and 1.06× and 2.85× in I/O API overhead on U-graph and K-graph, respectively."（§4.5）。两处取其一必须注明另一处存在。
 2. Figure 10 文图对不齐。正文两句：sync 峰值 1.48× 在 256MB；async 约 64MB 后超过 sync。图内柱标在 128 至 512MB 区间出现 1.56/1.63/1.73，按柱序配对则 sync 峰应是 1.73 且 async 未见超过 sync，与两句正文都矛盾；柱标配对从文本层无法唯一还原，需回原图复核。
 3. 1.88× 的基线身份摘要未披露。§4.2 的对照是 AGILE 自身 sync 模式（1024 线程一个 block 发 64 条命令的微基准），摘要与结论的表述（"improving performance by up to 1.88× across workloads"、"achieves up to 1.88× reduction in execution time by hiding data transfer with computation"）都读起来像通用成绩。引用必须写明自比。
-4. 寄存器基线错位。BaM 论文自报 BFS 寄存器 28 对 112（基线对 BaM，见 [BaM 深拆](../03_bam-deep-dive.md)第五节）；本文测得 BaM 的 BFS 是 56。1.32× 是本文自测口径下的 74 对 56（SpMV），不能与 BaM 论文的 28 对 112 混用。
+4. 寄存器基线错位。BaM 论文自报 BFS 寄存器 28 对 112（基线对 BaM，见 [BaM 深拆](../01_bam-deep-dive.md)第五节）；本文测得 BaM 的 BFS 是 56。1.32× 是本文自测口径下的 74 对 56（SpMV），不能与 BaM 论文的 28 对 112 混用。
 5. 硬件术语与实机不符。论文通篇写 GPU HBM，评估卡 RTX 5000 Ada 按 NVIDIA 产品页是 GDDR6；且属工作站卡，而 BaM 仓库要求 Tesla 级 GPU 才能暴露全量显存给 P2P。这既是疑点也是一个正面信息：该路线可在非数据中心卡上跑通，代价是绝对带宽口径（3 盘 11.1 GB/s 读）与 BaM 论文（10 盘 Optane）不可比。
 6. 盘数缺失。§4.2 微基准、§4.4 DLRM、§4.5 图应用都没写用几块盘，只有 §4.3 写明 3 块且为混型号（Dell 1.6TB AIC 加两块 990 PRO 1TB）。
 7. 图应用无端到端数字。只报 cache API 与 I/O API 两个组件开销比；Figure 11 对数轴显示两系统的 I/O API 开销都是 kernel 时间的几十倍量级，2.85× 是两个大数之比；且收益不均匀，SpMV-U 的 I/O API 只降 1.06×。把它当应用加速比引用会失真。
@@ -115,9 +115,9 @@ AGILE 的消法（§3.2.1，Figure 3）：线程成功拿到 SQ 锁就直接入�
 
 ## 六、与机制线的位置
 
-机制线序列（[研究地图](../04_gpu-ssd-research-map.md)）：BaM 发起权进 GPU（同步自旋），AGILE 把等待与完成处理从应用线程剥离但留在 GPU，CAM 托管回 CPU，CoPilotIO 完成轮询回 CPU，GORIO 上远端。地图§二机制线的 AGILE 条目此前是摘要口径，本篇将其升为全文精读口径。
+机制线序列（[研究地图](../02_gpu-ssd-research-map.md)）：BaM 发起权进 GPU（同步自旋），AGILE 把等待与完成处理从应用线程剥离但留在 GPU，CAM 托管回 CPU，CoPilotIO 完成轮询回 CPU，GORIO 上远端。地图§二机制线的 AGILE 条目此前是摘要口径，本篇将其升为全文精读口径。
 
-对 [BaM 深拆](../03_bam-deep-dive.md)第七节五条局限的对应修复，逐条判定：
+对 [BaM 深拆](../01_bam-deep-dive.md)第七节五条局限的对应修复，逐条判定：
 
 | BaM 局限                                                    | AGILE 的对应动作                                                                                          | 修复判定                                                                                   |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -127,7 +127,7 @@ AGILE 的消法（§3.2.1，Figure 3）：线程成功拿到 SQ 锁就直接入�
 | 负载形状敏感（短邻接表 BFS frontier 太小）                  | 未讨论；BFS 在本文只作 API 开销基准（§4.5）                                                               | 未回应                                                                                     |
 | 寄存器占用（BFS 28→112）                                    | §4.6 直接对应：轮询卸载到服务内核，SpMV 74→56（1.32×）、BFS 56→46（1.22×）、Vector Mean 56→54（1.04×）    | 修复主张成立，但基线是本文自测的 BaM 寄存器数，与 BaM 论文的 112 相差一倍（第五节第 4 条） |
 
-与 [CoPilotIO](../05_copilotio-deep-dive.md) 的异同，同题异解：两者都针对「发起线程被 I/O 等待拖住」。AGILE 全 GPU 内闭环，服务内核在 GPU 上轮询 CQ、释放锁，CPU 只在初始化介入，运行期零 CPU 参与；CoPilotIO 把 CQ 挪进主机内存、完成处理交 CPU 副驾驶，等待 warp 用硬件屏障挂起，CPU 核不足时自适应切绑。两处实质差别：其一，等待语义，AGILE 的 barrier 是一把由服务清除的软件锁（§3.2.1），CoPilotIO 论文口径下 AGILE 应用 warp 在 wait 处轮软件锁标志，硬件挂起是 CoPilotIO 自己的方案；其二，轮询流量的落点，AGILE 的 CQ 留显存，轮询仍占显存带宽（CoPilotIO 三类停顿里的 inter-SM 一项在 AGILE 架构下依然存在），CoPilotIO 把这部分流量移出显存。代价函数也不同：AGILE 花 GPU 上的少量 warp，CoPilotIO 花主机核（小 IO 高速率时需要 64 核以上，CoPilotIO §3 口径）。
+与 [CoPilotIO](../03_copilotio-deep-dive.md) 的异同，同题异解：两者都针对「发起线程被 I/O 等待拖住」。AGILE 全 GPU 内闭环，服务内核在 GPU 上轮询 CQ、释放锁，CPU 只在初始化介入，运行期零 CPU 参与；CoPilotIO 把 CQ 挪进主机内存、完成处理交 CPU 副驾驶，等待 warp 用硬件屏障挂起，CPU 核不足时自适应切绑。两处实质差别：其一，等待语义，AGILE 的 barrier 是一把由服务清除的软件锁（§3.2.1），CoPilotIO 论文口径下 AGILE 应用 warp 在 wait 处轮软件锁标志，硬件挂起是 CoPilotIO 自己的方案；其二，轮询流量的落点，AGILE 的 CQ 留显存，轮询仍占显存带宽（CoPilotIO 三类停顿里的 inter-SM 一项在 AGILE 架构下依然存在），CoPilotIO 把这部分流量移出显存。代价函数也不同：AGILE 花 GPU 上的少量 warp，CoPilotIO 花主机核（小 IO 高速率时需要 64 核以上，CoPilotIO §3 口径）。
 
 ## 疑点与待核清单
 

@@ -29,4 +29,4 @@
 
 - [KV Cache 技术体系](../README.md)——引擎侧的全景导航（PagedAttention、Prefix Caching、淘汰、offloading、多级存储）
 - [线性注意力与推理系统](../../linear_attention/README.md)——另一半答案：干脆不要 KV Cache 的那条路线，以及它自己的系统难题
-- [HBF 是 HBM 的替代吗](../../hbf-vs-hbm.md)——算法把每步读取压下去之后，介质本身成了下一个变量
+- [HBF 是 HBM 的替代吗](../04_memory_tiering/hbf-vs-hbm.md)——算法把每步读取压下去之后，介质本身成了下一个变量

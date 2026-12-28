@@ -1,6 +1,6 @@
 # 别让 GPU 的线程等磁盘：GPU 发起存储 I/O 六系统精读
 
-> 本文是 GPU 发起存储 I/O 演进线上六个系统（BaM、AGILE、CAM、CoPilotIO、GORIO、uGDS，2023→2026）的精读，基于本仓两篇深拆（BaM、CoPilotIO）与四篇全文精读（AGILE、CAM、GORIO、uGDS，2026-12-25，笔记见 [references/](references/)）；谱系与引用级信息见 [研究地图](04_gpu-ssd-research-map.md)，本文则是研究地图的补充：逐系统归因、口径核对与选型。全部数字为论文口径；AGILE/CAM/GORIO/uGDS 四篇的关键数字经 pdftotext 文本层二次核对。GORIO 为 6 页 WIP 技术报告（作者自标，未定稿），其结论按此折扣。
+> 本文是 GPU 发起存储 I/O 演进线上六个系统（BaM、AGILE、CAM、CoPilotIO、GORIO、uGDS，2023→2026）的精读，基于本仓两篇深拆（BaM、CoPilotIO）与四篇全文精读（AGILE、CAM、GORIO、uGDS，2026-12-25，笔记见 [references/](references/)）；谱系与引用级信息见 [研究地图](02_gpu-ssd-research-map.md)，本文则是研究地图的补充：逐系统归因、口径核对与选型。全部数字为论文口径；AGILE/CAM/GORIO/uGDS 四篇的关键数字经 pdftotext 文本层二次核对。GORIO 为 6 页 WIP 技术报告（作者自标，未定稿），其结论按此折扣。
 
 ## 结论先行
 
@@ -42,7 +42,7 @@ BaM 与 CoPilotIO 已有深拆，此处走查从简并指向深拆；AGILE、CAM
 
 ### 2.1 BaM：直发的起点，也是「等」的起点
 
-机制三件套（详见[深拆](03_bam-deep-dive.md)）：GDRCopy 加 `nvidia_p2p` 把 SSD 的 PCIe BAR 暴露给 GPU；GPU 线程往显存里的 SQ 填 NVMe 命令、直接敲门铃寄存器，SSD 的 DMA 直写显存里的 CQ；HBM 软件缓存（四态缓存行、替换策略可定制）管热点数据。完成处理是发起线程自己：原地自旋轮询 CQ，命令完成才放行。
+机制三件套（详见[深拆](01_bam-deep-dive.md)）：GDRCopy 加 `nvidia_p2p` 把 SSD 的 PCIe BAR 暴露给 GPU；GPU 线程往显存里的 SQ 填 NVMe 命令、直接敲门铃寄存器，SSD 的 DMA 直写显存里的 CQ；HBM 软件缓存（四态缓存行、替换策略可定制）管热点数据。完成处理是发起线程自己：原地自旋轮询 CQ，命令完成才放行。
 
 代价在直发的第二年起全部显形：自旋占住 SM（SSD 超过五块，A100 的全部 SM 都要喂盘）；寄存器用量 BFS 从 28 涨到 112，挤压 occupancy；写路径不重叠；多盘扩展到 10 盘口径出现启动开销主导的亚线性。归因：发起权进 GPU 的价值成立（绕开 CPU 中转），但等待与完成处理都留在了发起线程。
 
@@ -68,7 +68,7 @@ GPU 保留「读什么」：应用 kernel 自己算 LBA，leading thread 把 LBA
 
 ### 2.4 CoPilotIO：SQ 留 GPU、CQ 交 CPU、硬件挂起
 
-机制从三类停顿的量化起步：提交后忙等、完成事件忙等、粒度过细的反复介入，混合负载上 busy-waiting 最多吃掉 87% 计算吞吐（详见[深拆](05_copilotio-deep-dive.md)与 [OSDI 笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)）。对策落在四处：NVMe SQ 留在显存保 GPU 直提交（无中转）；CQ 挪进主机内存，CPU 副驾驶轮询完成事件；等待的 warp 用 cuda::barrier 硬件挂起，让出 SM 而不空转；按 CQ 积压深度在 CPU/GPU 双 agent 间自适应切绑，切绑不迁移。
+机制从三类停顿的量化起步：提交后忙等、完成事件忙等、粒度过细的反复介入，混合负载上 busy-waiting 最多吃掉 87% 计算吞吐（详见[深拆](03_copilotio-deep-dive.md)与 [OSDI 笔记](../osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)）。对策落在四处：NVMe SQ 留在显存保 GPU 直提交（无中转）；CQ 挪进主机内存，CPU 副驾驶轮询完成事件；等待的 warp 用 cuda::barrier 硬件挂起，让出 SM 而不空转；按 CQ 积压深度在 CPU/GPU 双 agent 间自适应切绑，切绑不迁移。
 
 归因：轮询卸载与切绑让 24 个 SM 打满 25 GB/s，BaM 类方案要 72 个以上（§5.4）。引用前的折扣：摘要的「停顿降 55.5%」在正文找不到对应实验，「SM 减少 50%」与实测的约 3 倍对不齐；公开仓库与论文有五点机制差异（深拆有逐条）。与 AGILE 的分水岭有两处：等待语义（AGILE 的 barrier 是服务清除的软件锁且 CQ 轮询仍占显存带宽，CoPilotIO 硬件挂起且把轮询流量移出显存）与代价函数（AGILE 花 GPU 上的少量 warp，CoPilotIO 花主机核——小 IO 高速率时需要 64 核以上）。
 
@@ -96,10 +96,10 @@ uGDS 是六系统里唯一把发起权留在 CPU 的。定位：绕开内核 NVM
 
 | 系统                        | 标题机制            | 实际主收益因素                                                                                     | 证据                                      | 对照物判定                                      |
 | --------------------------- | ------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------- |
-| BaM（ASPLOS'23）            | GPU 直发 NVMe       | 发起权进 GPU 消掉 CPU 中转；代价是自旋占 SM 与寄存器膨胀                                           | [深拆](03_bam-deep-dive.md)               | 研究原型口径                                    |
+| BaM（ASPLOS'23）            | GPU 直发 NVMe       | 发起权进 GPU 消掉 CPU 中转；代价是自旋占 SM 与寄存器膨胀                                           | [深拆](01_bam-deep-dive.md)               | 研究原型口径                                    |
 | AGILE（arXiv 25.04，SC'25） | 轻量异步            | 服务内核架构重构（sync 模式已胜 BaM 1.18-1.48×）+ 缓存重设计；异步独立增益仅 1.04-1.39×            | §4.2-4.6、Figure 7-10                     | 作者移植 BaM（非上游测试床）                    |
 | CAM（ICDE'25）              | Batching + CPU 托管 | 计算-I/O 重叠（裸吞吐与 BaM/SPDK 打平）；GPU 线程仍阻塞于 prefetch_synchronize                     | §IV 各实验                                | GIDS 被关缓存主机制；sort 未跑 BaM              |
-| CoPilotIO（OSDI'26）        | CPU 副驾驶          | 轮询卸载 + 切绑不迁移（24 SM 达 BaM 级吞吐）                                                       | §5.4（[深拆](05_copilotio-deep-dive.md)） | BaM 自移植口径；摘要数字与正文有错位            |
+| CoPilotIO（OSDI'26）        | CPU 副驾驶          | 轮询卸载 + 切绑不迁移（24 SM 达 BaM 级吞吐）                                                       | §5.4（[深拆](03_copilotio-deep-dive.md)） | BaM 自移植口径；摘要数字与正文有错位            |
 | GORIO（arXiv 26.07，WIP）   | 远端 GPU 调度       | 未证实：最优配置用的是 CPU 侧调度器（全 GPU 版内部差 1.79×）；实证的是 split-phase 优于阻塞退化    | §5.2、Table 2                             | 对照物全自设（SPDK 移植 GustANN、自构阻塞路径） |
 | uGDS（arXiv 26.10）         | GDS 替代            | 控制路径省钱（预注册缓冲零系统调用）；数据面与 GDS 等价；单流异步保持率 40.8%→98.9% 是端到端真来源 | §4.3、§4.6                                | GDS 1.9.0.20 老版本                             |
 
@@ -131,7 +131,7 @@ uGDS 是六系统里唯一把发起权留在 CPU 的。定位：绕开内核 NVM
 
 ## 五、与 KV 检索侧的汇合及交叉引用
 
-本线的下游是 KV 检索系统（KV 放 SSD 之后读什么，见[研究地图](04_gpu-ssd-research-map.md)第三节与 [MFlashKV 解析](../../09_inference_system/minimax_m4/mflashkv-paper.md)）：两边在 MFlashKV 汇合，机制上吸收 GPU 发起与异步，算法上让模型提前两层给出读集。与 [KV 容量问题空间精读](../../09_inference_system/osdi2026/kv-capacity-problem-space.md)的交叉：CoPilotIO 双重身份（既是 OSDI 推理选题，又是这条 I/O 机制演进线的共同一站）；本文拆的粒度浪费与 KV 检索侧 Tutti 的批量打包是同一问题在传输层的两种解法；uGDS 拆解的 GDS 首次调用开销对应的是 FAST '26 线的冷启动场景（PPC/modelFS 的 MaaS 冷启动）。
+本线的下游是 KV 检索系统（KV 放 SSD 之后读什么，见[研究地图](02_gpu-ssd-research-map.md)第三节与 [MFlashKV 解析](../minimax_m4/mflashkv-paper.md)）：两边在 MFlashKV 汇合，机制上吸收 GPU 发起与异步，算法上让模型提前两层给出读集。与 [KV 容量问题空间精读](../osdi2026/kv-capacity-problem-space.md)的交叉：CoPilotIO 双重身份（既是 OSDI 推理选题，又是这条 I/O 机制演进线的共同一站）；本文拆的粒度浪费与 KV 检索侧 Tutti 的批量打包是同一问题在传输层的两种解法；uGDS 拆解的 GDS 首次调用开销对应的是 FAST '26 线的冷启动场景（PPC/modelFS 的 MaaS 冷启动）。
 
 ## 六、总评
 
@@ -143,15 +143,15 @@ uGDS 是六系统里唯一把发起权留在 CPU 的。定位：绕开内核 NVM
 
 | 系统      | 精读/深拆                                                                                                                        | 关键内容                               |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| BaM       | [深拆](03_bam-deep-dive.md)                                                                                                      | 直发链路、自旋代价、寄存器局限         |
+| BaM       | [深拆](01_bam-deep-dive.md)                                                                                                      | 直发链路、自旋代价、寄存器局限         |
 | AGILE     | [01 笔记](references/01-agile-async-gpu-io.md)                                                                                   | 服务内核、异步三重约束、五摘要数字核对 |
 | CAM       | [02 笔记](references/02-cam-gpu-initiated-cpu-managed.md)                                                                        | 控制面托管、阻塞与流水、对照公平性     |
-| CoPilotIO | [深拆](05_copilotio-deep-dive.md)、[OSDI 笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md) | 三类停顿、切绑、仓库五点差异           |
+| CoPilotIO | [深拆](03_copilotio-deep-dive.md)、[OSDI 笔记](../osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md) | 三类停顿、切绑、仓库五点差异           |
 | GORIO     | [03 笔记](references/03-gorio-remote-gpu-io.md)                                                                                  | WIP 判定、自设对照、内部 1.79×         |
 | uGDS      | [04 笔记](references/04-ugds-gds-alternative.md)                                                                                 | 首用开销分解、控制/数据面分账、版本时效  |
-| 谱系      | [研究地图](04_gpu-ssd-research-map.md)                                                                                           | 六系统谱系 + KV 检索应用全景与研究空白     |
+| 谱系      | [研究地图](02_gpu-ssd-research-map.md)                                                                                           | 六系统谱系 + KV 检索应用全景与研究空白     |
 
 ## 参考资料
 
 - 原文：[BaM arXiv:2203.04910](https://arxiv.org/abs/2203.04910)、[AGILE arXiv:2504.19365](https://arxiv.org/abs/2504.19365)、[CAM ICDE'25](https://wangzeke.github.io/doc/cam-ICDE25.pdf)、[CoPilotIO OSDI'26](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)、[GORIO arXiv:2607.04415](https://arxiv.org/abs/2607.04415)、[uGDS arXiv:2610.30868](https://arxiv.org/abs/2610.30868)
-- 本仓：[研究地图](04_gpu-ssd-research-map.md)、[GPU 访问 SSD 的四种方式：CPU staging、GPUDirect Storage、BaM 与 MFlashKV](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)、[cuFile 专文](02_gpudirect-storage-cufile.md)、[KV 容量问题空间精读](../../09_inference_system/osdi2026/kv-capacity-problem-space.md)
+- 本仓：[研究地图](02_gpu-ssd-research-map.md)、[GPU 访问 SSD 的四种方式：CPU staging、GPUDirect Storage、BaM 与 MFlashKV](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)、[cuFile 专文](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[KV 容量问题空间精读](../osdi2026/kv-capacity-problem-space.md)

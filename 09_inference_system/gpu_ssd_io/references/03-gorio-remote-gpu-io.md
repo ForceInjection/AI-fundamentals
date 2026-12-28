@@ -44,8 +44,8 @@ CPU 传输代理的职责边界（§3.3、§4）：消费 ready 描述符，经 
 
 与本地线的接口差异是理解这篇论文的关键一步：
 
-- BaM（本地）：GPU 直接驱动 NVMe 队列，命令构造与完成等待都在 GPU，发起线程自旋（[BaM 深拆](../03_bam-deep-dive.md)口径）。
-- CoPilotIO（本地）：NVMe SQ 留显存，命令构造仍在 GPU；CQ 挪主机内存交 CPU 轮询，barrier 唤醒等待 warp（[CoPilotIO 深拆](../05_copilotio-deep-dive.md)口径）。
+- BaM（本地）：GPU 直接驱动 NVMe 队列，命令构造与完成等待都在 GPU，发起线程自旋（[BaM 深拆](../01_bam-deep-dive.md)口径）。
+- CoPilotIO（本地）：NVMe SQ 留显存，命令构造仍在 GPU；CQ 挪主机内存交 CPU 轮询，barrier 唤醒等待 warp（[CoPilotIO 深拆](../03_copilotio-deep-dive.md)口径）。
 - GORIO（远端）：GPU 不再构造 NVMe 命令，只发布页级描述符；命令构造、QP 推进、完成轮询全部由 CPU 代理承担。接口抽象从「NVMe 命令」退到「页级描述符加 ready 位」，这是跨 fabric 加队列对主机管理双重约束下的代价。
 
 一处机制空白：论文说返回数据直接进 GPU 可访问缓存页，不经 host 侧 staging buffer 拷贝（§4），但 RNIC 到显存的物理路径（GPUDirect RDMA、BAR1 映射写、还是 pinned 主存中转）全文未写，与 §3.3 CPU worker "fills the corresponding GPU cache slots" 之间缺一环，列入疑点。
@@ -122,7 +122,7 @@ Table 2 全表转录（论文口径，§5.2）：
 
 ## 六、与机制线的位置
 
-机制线（[研究地图](../04_gpu-ssd-research-map.md)）走到 GORIO 是第六站：BaM 发起权进 GPU（本地、自旋）、AGILE 异步化（本地）、CAM GPU 发起 CPU 托管（本地）、CoPilotIO 完成轮询回 CPU（本地 PCIe）、GORIO 整条路径上远端（NVMe-oF）。地图机制线一节的 GORIO 条目前是摘要口径，本篇将其升为全文精读口径。
+机制线（[研究地图](../02_gpu-ssd-research-map.md)）走到 GORIO 是第六站：BaM 发起权进 GPU（本地、自旋）、AGILE 异步化（本地）、CAM GPU 发起 CPU 托管（本地）、CoPilotIO 完成轮询回 CPU（本地 PCIe）、GORIO 整条路径上远端（NVMe-oF）。地图机制线一节的 GORIO 条目前是摘要口径，本篇将其升为全文精读口径。
 
 可迁移的机制：
 

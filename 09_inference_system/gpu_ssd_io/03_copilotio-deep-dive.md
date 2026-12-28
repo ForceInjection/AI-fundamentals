@@ -1,6 +1,6 @@
 # BaM 的算力账，CoPilotIO 来还：GPU 主动 I/O 的下一步
 
-> 论文：CoPilotIO: CPU as a Co-Pilot for GPU I/O to Free GPU Compute（OSDI '26，港科大广州 + 上科大，[USENIX 页](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)，2026-12-22 抓取）。开源仓库：[ScaleXLab/OSDI26-CoPilotIO](https://github.com/ScaleXLab/OSDI26-CoPilotIO) @ 5ac629b（本仓 clone，2026-12-22 逐点复验）。姊妹篇：[BaM 深拆](03_bam-deep-dive.md)。文中数字均为论文口径；第三节代码差异为本仓一手核对。
+> 论文：CoPilotIO: CPU as a Co-Pilot for GPU I/O to Free GPU Compute（OSDI '26，港科大广州 + 上科大，[USENIX 页](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)，2026-12-22 抓取）。开源仓库：[ScaleXLab/OSDI26-CoPilotIO](https://github.com/ScaleXLab/OSDI26-CoPilotIO) @ 5ac629b（本仓 clone，2026-12-22 逐点复验）。姊妹篇：[BaM 深拆](01_bam-deep-dive.md)。文中数字均为论文口径；第三节代码差异为本仓一手核对。
 
 ## 结论先行
 
@@ -23,7 +23,7 @@ MoE 推理里有一个反复出现的场景：一个 warp 提交了预取下一�
 2. **inter-warp 停顿**：轮询 warp 一直被硬件调度器标成 ready，看不出它在空转，同 SM 其他就绪 warp 的发射机会被挤占。共跑实验里，BaM 轮询 warp 把总执行时间拖慢最高 1.71×（Figure 2b，79.4 对 135.9 µs）。
 3. **inter-SM 停顿**：应用数据与 NVMe SQ/CQ 同住 GPU 全局内存，应用访存直接挤压轮询流量。应用带宽从零加到 1500 GB/s 的过程中，BaM 的 I/O 带宽从 5.82 GB/s 掉到 3.22 GB/s（Figure 2c）。
 
-![论文 Figure 1：三类轮询停顿——(a) intra-warp：I/O 轮询挡住同一 warp 内的独立计算；(b) inter-warp：轮询 warp 持续占调度，计算 warp 排队等发射；(c) inter-SM：SQ/CQ 与应用数据争用 GPU 显存带宽](../../09_inference_system/osdi2026/assets/paper-fig01-three-stalls.png)
+![论文 Figure 1：三类轮询停顿——(a) intra-warp：I/O 轮询挡住同一 warp 内的独立计算；(b) inter-warp：轮询 warp 持续占调度，计算 warp 排队等发射；(c) inter-SM：SQ/CQ 与应用数据争用 GPU 显存带宽](../osdi2026/assets/paper-fig01-three-stalls.png)
 
 把三层停顿的账加到总量：打满四块 SSD 需要超过 80 个 SM（§3，引 Figure 10a）。AGILE 在 BaM 之上做了异步化，但四盘场景仍要在 A100 的 108 个 SM 里留 32 个纯做轮询（§3），算力换了个方式被锁死。CAM 把 SSD 管理交还 CPU，可提交路径变成两级，GPU 线程写元数据、CPU 线程发命令，多一道中转（§2.2）。
 
@@ -33,7 +33,7 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 四个目标（§4.1）：消灭 I/O 停顿；GPU 侧高性能按需访问；CPU 核不够时仍守住 I/O 带宽；把 GPU 核留给计算。落到实现是两个库加两个 agent：GPU 侧 CoPilot-GPUIOLib 管发起和提交，CPU 侧 CoPilot-CPUIOLib 管队列、完成轮询和 DMA 协调；CPUAgent 默认开启，GPUAgent 默认关闭、按负载动态激活。
 
-![论文 Figure 4：CoPilotIO 设计总览——CPUIOLib 与 GPUIOLib 双库、CPU Agent 经 barrier-table 按 cid 查回 barrier 并以 ⑦ wake up 唤醒 GPU 侧等待 warp，GPU Agent（dynamically on/off）备用](../../09_inference_system/osdi2026/assets/paper-fig04-design-overview.png)
+![论文 Figure 4：CoPilotIO 设计总览——CPUIOLib 与 GPUIOLib 双库、CPU Agent 经 barrier-table 按 cid 查回 barrier 并以 ⑦ wake up 唤醒 GPU 侧等待 warp，GPU Agent（dynamically on/off）备用](../osdi2026/assets/paper-fig04-design-overview.png)
 
 **SQ/CQ 分开放**。SQ 留在显存，GPU 就地填命令，提交路径没有中转；CQ 挪进主机内存，CPU 在本地轮询，GPU 用 zero-copy load/store 跨 PCIe 读它（§4.3）。轮询流量从此不碰显存，inter-SM 停顿没了争用来源。论文同时提醒：光拆队列不够，不管 CQ 放哪，盯完成这件事还是要 warp 自己做，intra-warp 和 inter-warp 停顿原样保留，所以还需要一层异步架构。
 
@@ -41,7 +41,7 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 **CQ 驱动的自适应协同轮询**。判据是 CQ 里 pending 的条目数：CPU 跟不上，积压就涨。Algorithm 1（§4.5）按队列记账，每积累 R 个请求做一次决策：CPU 模式下积压超过 T_high 就把新条目重定向进 GPU 轮询队列，唤醒同 SM 的轮询 warp；GPU 模式下积压跌破 T_low 就切回。它有三个要点：CQ 本体始终在 CPU 内存，GPUAgent 用 zero-copy 读；切换的只是新条目去向，轮询线程本身不动；CPUAgent 不下岗，两端各轮各的专用 CQ，无共享状态。GPUAgent 的形态也和 AGILE 不同：每 SM 至多一个 warp，与应用内核共存，不轮询时睡眠，全部轮询移回 CPU 后整个禁用。
 
-![CoPilotIO 机制总结：GPU 发起 I/O（SQ 留显存、发完继续算），SSD 数据 DMA 直入显存，完成项写主机内存 CQ，CPUAgent 轮询按 cid 查 barrier-table 并触发 cuda::barrier 唤醒等待 warp，GPUAgent 按 T_high/T_low 切绑备用](../../09_inference_system/osdi2026/assets/copilotio-summary.png)
+![CoPilotIO 机制总结：GPU 发起 I/O（SQ 留显存、发完继续算），SSD 数据 DMA 直入显存，完成项写主机内存 CQ，CPUAgent 轮询按 cid 查 barrier-table 并触发 cuda::barrier 唤醒等待 warp，GPUAgent 按 T_high/T_low 切绑备用](../osdi2026/assets/copilotio-summary.png)
 
 ## 三、论文与开源代码的差距：仓库 5ac629b 复验
 
@@ -63,7 +63,7 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 微基准三组（§5.2，Figure 6）。intra-warp：32 个 warp 各跑乘加加随机读，CoPilotIO 全程压 AGILE 一头，因为 AGILE 即便把整个 SM 让给轮询，应用 warp 仍要轮软件锁标志。inter-warp：BaM 下计算 warp 停顿率最高 20%，CoPilotIO 相比 BaM 最多降 18.6%（正文只给这两个数，图上柱高读数约 4-5%，见下文口径问题）。inter-SM：争用超过 24 个 SM 后 BaM 与 AGILE 带宽持续下滑、最深掉 50.6%，CoPilotIO 因 CQ 在 CPU 内存而保持平直。
 
-![论文 Figure 6：三类停顿消除微基准——(a) intra-warp 加速比随 compute-I/O 比例的变化；(b) inter-warp 计算 warp 停顿率对比；(c) inter-SM 争用下 BaM/AGILE 的 I/O 带宽持续下滑而 CoPilotIO 保持平直](../../09_inference_system/osdi2026/assets/paper-fig06-stall-elimination.png)
+![论文 Figure 6：三类停顿消除微基准——(a) intra-warp 加速比随 compute-I/O 比例的变化；(b) inter-warp 计算 warp 停顿率对比；(c) inter-SM 争用下 BaM/AGILE 的 I/O 带宽持续下滑而 CoPilotIO 保持平直](../osdi2026/assets/paper-fig06-stall-elimination.png)
 
 纯 I/O 延迟（Table 2）：96 SM 每 SM 32 warp 的 4 KB 随机读，BaM 47.72、AGILE 38.77、CoPilotIO 37.75 µs；写为 43.11 / 34.28 / 33.14 µs。对 GDS 的单盘随机读对比里，CoPilotIO 在全部请求尺寸上占优，4 KB 处差距最大（§5.2.3）。
 
@@ -87,7 +87,7 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 对照第三节看：公开基准与论文机制之间的距离不小，barrier 挂起与自适应切绑这两个核心创新点目前都无法从仓库代码验证，性能数字的第三方复现暂时没有基础。这不推翻论文实验本身，但意味着现阶段引用这篇论文时，机制描述可以采信，数字建议给 §5.4 的原始对比并注明复现受限。
 
-放在 GPU 访问 SSD 机制线（BaM → AGILE → CAM → CoPilotIO → GORIO → uGDS，见[研究地图](04_gpu-ssd-research-map.md)）上看，CoPilotIO 把「等完成」的处理权收回 CPU，与 BaM 深拆里「GPU 全栈轮询的代价」构成首尾呼应：发起权在 GPU、完成处理在 CPU，各干各的。它也有这条线的共同边界——只覆盖本地 PCIe 直连存储，远端场景不适用，这一点 MFlashKV 论文引用它时明确指出过。
+放在 GPU 访问 SSD 机制线（BaM → AGILE → CAM → CoPilotIO → GORIO → uGDS，见[研究地图](02_gpu-ssd-research-map.md)）上看，CoPilotIO 把「等完成」的处理权收回 CPU，与 BaM 深拆里「GPU 全栈轮询的代价」构成首尾呼应：发起权在 GPU、完成处理在 CPU，各干各的。它也有这条线的共同边界——只覆盖本地 PCIe 直连存储，远端场景不适用，这一点 MFlashKV 论文引用它时明确指出过。
 
 ## 源文件索引
 
@@ -108,4 +108,4 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 - 论文：[CoPilotIO（OSDI '26）](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)、[PDF](https://www.usenix.org/system/files/osdi26-chen-guanyi.pdf)
 - 开源仓库：[ScaleXLab/OSDI26-CoPilotIO @ 5ac629b](https://github.com/ScaleXLab/OSDI26-CoPilotIO/tree/5ac629bcf256470ff542d9d25ce73567e5876fd5)（论文脚注所给 HKUST-GZ-SYSTEMS 地址已失效）
-- 本仓：[BaM 深拆](03_bam-deep-dive.md)、[GPU 访问 SSD 研究地图](04_gpu-ssd-research-map.md)、[GPUDirect Storage 与 cuFile](02_gpudirect-storage-cufile.md)、[OSDI 2026 精读笔记](../../09_inference_system/osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)
+- 本仓：[BaM 深拆](01_bam-deep-dive.md)、[GPU 访问 SSD 研究地图](02_gpu-ssd-research-map.md)、[GPUDirect Storage 与 cuFile](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[OSDI 2026 精读笔记](../osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)

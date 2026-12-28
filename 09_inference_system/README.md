@@ -14,7 +14,7 @@
 >
 > **线性注意力**：没有 KV Cache 的模型来了——delta-rule 一脉（KDA/Gated DeltaNet，Qwen3-Next 与 Kimi K3 都在其中）落地后，prefill 串行化、前缀缓存重写为状态检查点、状态池成硬并发上限。系列入口：[线性注意力与推理系统](linear_attention/README.md)（总览 + 机制/调度/状态语义三篇深挖）。
 >
-> **内存介质**：算法把每步读取压下去之后，介质本身成了下一个变量。Hot Chips 2026 上 OXMIQ 用一套 (β, α) 坐标系和一行 `max()` 公式回答「HBF 是不是便宜的 HBM」——容量便宜 8–16 倍，但单位容量带宽只有 HBM 的 1/25，折算成带宽单价反而贵 1.7 倍，结论是它只在一个很窄的低带宽区间里划算。详见 **[HBF 是 HBM 的替代吗？单位存储便宜了，Token 成本却可能更高](hbf-vs-hbm.md)**（22 页幻灯片逐页核对 + 独立报道交叉验证，含一份 2026-08 的反方实测）。
+> **内存介质**：算法把每步读取压下去之后，介质本身成了下一个变量。Hot Chips 2026 上 OXMIQ 用一套 (β, α) 坐标系和一行 `max()` 公式回答「HBF 是不是便宜的 HBM」——容量便宜 8–16 倍，但单位容量带宽只有 HBM 的 1/25，折算成带宽单价反而贵 1.7 倍，结论是它只在一个很窄的低带宽区间里划算。详见 **[HBF 是 HBM 的替代吗？单位存储便宜了，Token 成本却可能更高](kv_cache/04_memory_tiering/hbf-vs-hbm.md)**（22 页幻灯片逐页核对 + 独立报道交叉验证，含一份 2026-08 的反方实测）。
 >
 > **条件记忆**：稀疏有了第二根轴——V4.1-Flash 把 196B 参数从 HBM 搬进主机内存（LPDDR），靠 O(1) 查表替代多层对静态知识的重建。系列入口：**[Engram：条件记忆与主机内存参数](engram/README.md)**（首篇源码深读：官方 demo + SGLang 巨页手术，LPDDR 的优势与代价逐项算账）。
 >
@@ -48,6 +48,11 @@
   - 深度：[专家并行（EP）深度解析](parallelism/expert_parallelism_deep_dive.md)、[dp-attention 与 DCP](sglang/sglang-dp-attention-dcp.md)
 
 ---
+
+- **[GPU 访问 SSD 研究地图](gpu_ssd_io/02_gpu-ssd-research-map.md)** — BaM 之后机制线（谁来发起、怎么等）与应用线（KV 放 SSD 后读什么）的双线综述：14 个系统的对照总表、三条演进趋势、三个研究空白，逐系统标注深拆/精读/引用三级口径。
+- **[BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](gpu_ssd_io/01_bam-deep-dive.md)** — ASPLOS'23 论文 + HEAD `315fadf` 源码逐行核对：队列对驻留显存、`st.mmio` 门铃、ticket 轮换缓存、二次读一致性屏障，与 MFlashKV I/O 引擎同族对照。
+- **[BaM 的算力账，CoPilotIO 来还](gpu_ssd_io/03_copilotio-deep-dive.md)** — OSDI'26 深拆：三类轮询停顿量化、SQ/CQ 分离与 barrier 挂起、自适应「切绑不迁移」，附公开仓库 5ac629b 的五点一手复验。
+- **[机制线六系统精读](gpu_ssd_io/04-mechanism-line-synthesis.md)** — BaM→AGILE→CAM→CoPilotIO→GORIO→uGDS 逐系统归因与选型：四维决策坐标系、异步化独立增益 1.04-1.39×、跨硬件证据不互证的边界；四篇全文精读笔记见 [gpu_ssd_io/references/](gpu_ssd_io/references/)。
 
 ## 2. 推理引擎
 

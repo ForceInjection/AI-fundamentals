@@ -26,7 +26,7 @@ Hot Chips 2026 的这场 tutorial，是这份承诺第一次被系统架构师�
 - **β（横轴）** 是单位容量成本，$/GB，以 HBF = 1 为基准的对数轴
 - **α（纵轴）** 是单位容量带宽，即每 GB 能分到多少吞吐，也是对数轴
 
-![(β, α) 内存地景](assets/hbf-beta-alpha-landscape.png)
+![(β, α) 内存地景](../../assets/hbf-beta-alpha-landscape.png)
 
 把各家放上去，位置分布得相当开。SRAM-only 方案（Cerebras、Groq）在右上角远处，β 比 HBF 贵五个数量级，换来的 α 高约六个数量级；HBM3E / HBM4 / HBM4E 挤在中右部，β 约 10–30 倍，α 约 100–300；LPDDR5X 落在 1× 与 10× 之间；NAND SSD 在最左下，β 只有 HBF 的 0.1 倍，但 α 低到 0.001；HBF 的 G1/G2/G3 三个等级落在左下角一小片区域，β = 1，α 在 1 到 10 之间。
 
@@ -72,7 +72,7 @@ $N$ 是专家总数，$k$ 是每个 token 激活的专家数，$B$ 是 batch（�
 
 第一项决定了回扣曲线的形状。batch 很小时，$1 - (1 - k/N)^B$ 约等于 $B \cdot k / N$，每步读入的专家权重大致正比于 $B$ 且系数极小：模型全量必须驻留在介质里，但每步只碰其中很窄的一条。batch 涨上来之后这一项快速饱和，权重读取变成全量，带宽需求被拉满。
 
-![MoE 与 Dense 的吞吐-交互度分区](assets/hbf-moe-vs-dense.png)
+![MoE 与 Dense 的吞吐-交互度分区](../../assets/hbf-moe-vs-dense.png)
 
 用 Kimi-K2（MoE）和 Llama-3.1-70B（dense）在 B200 NVL72 上跑 OxSOL 仿真，三条分界线很清楚：
 
@@ -157,7 +157,7 @@ MoE 越稀疏，缓存越晚才划算。只要 batch 上到几十，DeepSeek-V3 
 
 架构上的分化比数字更有意思。纯 HBM 方案单卡装不下万亿模型，必须 TP8 切分，一台 72 卡机柜只能支撑 9 组服务实例；纯 HBF 方案单卡 4.1 TB 装得下整个模型，变成 TP1·DP72，72 组完全独立的服务实例。
 
-![机架级 $/M-token 对比](assets/hbf-rack-cost-per-token.png)
+![机架级 $/M-token 对比](../../assets/hbf-rack-cost-per-token.png)
 
 但机架级的 $/M-token 曲线给出了相反的答案。横轴是交互速度 $I = 1000/\mathrm{TTNT}$（tok/s/user），纵轴是每百万 token 的解码成本，对数刻度。三条曲线的形状：
 
@@ -193,7 +193,7 @@ MoE 越稀疏，缓存越晚才划算。只要 batch 上到几十，DeepSeek-V3 
 | attention + 其它固定权重     | 110 GB      | 7%       | HBM（计算密集、频繁访问）     |
 | 单条 1M 序列的 KV Cache      | 30 GB       | —        | HBF（卸载池 + 前缀缓存）      |
 
-93% 的字节是只写一次、冷态读取的专家权重，这个生命周期特征确实和闪存对得上。剩下的 7% 计算密集、访问频繁，留在 HBM。（「单条 1M 序列 KV 30 GB」是幻灯片读数；按 [B300 部署篇](deployment/b300-deployment-and-kv-cache.md) §3.3 的逐层口径，K3 的 MLA KV 为 FP8 13,824 B/token，1M 序列约 13.8 GB——两者相差约 2 倍，幻灯片未注明其层数/精度假设，本文保留幻灯片原数。）
+93% 的字节是只写一次、冷态读取的专家权重，这个生命周期特征确实和闪存对得上。剩下的 7% 计算密集、访问频繁，留在 HBM。（「单条 1M 序列 KV 30 GB」是幻灯片读数；按 [B300 部署篇](../../deployment/b300-deployment-and-kv-cache.md) §3.3 的逐层口径，K3 的 MLA KV 为 FP8 13,824 B/token，1M 序列约 13.8 GB——两者相差约 2 倍，幻灯片未注明其层数/精度假设，本文保留幻灯片原数。）
 
 第 18 页给出了改造后的 vLLM 内存子系统（文字还原）：HBM 侧是 Model Weights (resident)、Paged KV Cache、Activations 和 Router MoE 权重；HBF 侧用红色虚线框标出，包含 Paged KV Offload Pool、Prefix KV-Cache 和 1.45 TB 的 MoE Experts Pool，框上注明 _instead of host CPU pinned-memory_；左侧另有两块外部存储，SSD-resident KV 与 Scale-out RDMA Remote KV Pools。
 
@@ -241,9 +241,9 @@ $$
 
 $\varphi$ 是每步真正读的比例，$\varphi^*$ 是介质能承受的比例上限。当 $\varphi$ 远小于 $\varphi^*$ 时，整份 KV 可以便宜地摊在 HBF 上，每步只把 top-k 那一两千行捞出来。报告把这条标成「A genuine HBF fit」，但加了一个前提条件：只在稀疏注意力模型上成立，点名的是 DSA（DeepSeek Sparse Attention）、CSA（Compressed Sparse Attention）与 Kimi-Linear。
 
-这条和我们仓库里已经写过的东西正好接上。[当百万 Token KV Cache 从 250GB 降到 5GB](kv_cache/07_kv_compression/05-post-kv-cache-era.md) 讲的是算法侧把每步要读的字节砍掉一个数量级，[把 KV Cache 压缩推到极限](kv_cache/07_kv_compression/06-deepseek-v41-flash.md) 讲的是压缩比再往下推。算法把 $b$ 压下去，硬件才有空间把介质换成便宜的。所以 HBF 能不能成立，取决于模型架构愿不愿意继续把稀疏度做上去。
+这条和我们仓库里已经写过的东西正好接上。[当百万 Token KV Cache 从 250GB 降到 5GB](../07_kv_compression/05-post-kv-cache-era.md) 讲的是算法侧把每步要读的字节砍掉一个数量级，[把 KV Cache 压缩推到极限](../07_kv_compression/06-deepseek-v41-flash.md) 讲的是压缩比再往下推。算法把 $b$ 压下去，硬件才有空间把介质换成便宜的。所以 HBF 能不能成立，取决于模型架构愿不愿意继续把稀疏度做上去。
 
-顺带一提，稀疏注意力的读取模式和 HBF 的偏好是冲突的。top-k 是散读，而闪存喜欢顺序大块。这个矛盾在我们的 [稀疏注意力 × KV Cache Offloading](kv_cache/01_concepts/07_offloading/04_sparse_attention_driven_offloading_problems.md) 里已经从卸载角度枚举过八类问题，换成 HBF 只会更尖锐。
+顺带一提，稀疏注意力的读取模式和 HBF 的偏好是冲突的。top-k 是散读，而闪存喜欢顺序大块。这个矛盾在我们的 [稀疏注意力 × KV Cache Offloading](../01_concepts/07_offloading/04_sparse_attention_driven_offloading_problems.md) 里已经从卸载角度枚举过八类问题，换成 HBF 只会更尖锐。
 
 ### 9.2 EP × HBF：用容量买回通信
 

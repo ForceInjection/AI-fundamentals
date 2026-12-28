@@ -2,7 +2,7 @@
 
 > 写作日期 2026-12-11。源码按 [ZaidQureshi/bam](https://github.com/ZaidQureshi/bam) HEAD `315fadf`（2025-11-23）逐行核对；论文按 arXiv:2203.04910（ASPLOS 2023）文本层核对。全部性能数字为论文口径（A100-80GB + Intel Optane P5800X 测试床，§4.2 Table 1/2），本文未复现；文中标注「仓库口径」的表述以 README/源码为准。
 
-[前一篇四路径对照](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)里，BaM 只有一行代码：`bafs_ptr` 解引用一下，SSD 上的数据就像显存一样到手。这篇把它展开。BaM（Big accelerator Memory，论文 §1 原文）把自己定位为 GPUDirect Async 家族的新变体：此前的 GDA/IBGDA/GIN 解决的是通信发起权（见[姊妹篇](01_gpudirect-async-deep-dive.md)），BaM 把同样的「kernel 自治」思路搬到存储上，论文称之为 GPUDirect Async KI（kernel initiated）Storage。
+[前一篇四路径对照](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)里，BaM 只有一行代码：`bafs_ptr` 解引用一下，SSD 上的数据就像显存一样到手。这篇把它展开。BaM（Big accelerator Memory，论文 §1 原文）把自己定位为 GPUDirect Async 家族的新变体：此前的 GDA/IBGDA/GIN 解决的是通信发起权（见[姊妹篇](../../03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md)），BaM 把同样的「kernel 自治」思路搬到存储上，论文称之为 GPUDirect Async KI（kernel initiated）Storage。
 
 两段代码定住全文的问题：
 
@@ -114,7 +114,7 @@ hit 路径在 ④ 直接返回缓存 slot（miss/hit 计数在 `:1167`/`:1194`�
 
 ## 六、与 MFlashKV I/O 引擎：同族不同路线
 
-[MiniMax 的 MFlashKV](../../09_inference_system/minimax_m4/mflashkv-open-source.md)是 BaM 之后、同一个「GPU 提交 NVMe 命令」族谱里的工程化改型，源码级对照三处：
+[MiniMax 的 MFlashKV](../minimax_m4/mflashkv-open-source.md)是 BaM 之后、同一个「GPU 提交 NVMe 命令」族谱里的工程化改型，源码级对照三处：
 
 | 维度     | BaM                                          | MFlashKV I/O 引擎                                                        |
 |----------|----------------------------------------------|--------------------------------------------------------------------------|
@@ -152,8 +152,8 @@ MFlashKV 论文对 BaM 的批评正是第一行：同步自旋让线程整次读
 ## 参考资料
 
 - [GPU 访问 SSD 的四种方式](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)：四路径对照与 compat 回落实测，本篇是其中 BaM 一条的展开。
-- [GPUDirect Async 深拆：把通信的控制权从 CPU 手里拿回来](01_gpudirect-async-deep-dive.md)：同家族网络侧控制面，BaM 在论文里的族谱定位出自它的前三代演进。
-- [GPUDirect Storage 与 cuFile：NVMe 直达显存的数据面](02_gpudirect-storage-cufile.md)：CPU 提交命令的那条路径，与 BaM 互为对照。
-- [GPU 访问 SSD 研究地图](04_gpu-ssd-research-map.md)：BaM 之后的学术演进（AGILE/CAM/CoPilotIO/GORIO/uGDS 与 LLM KV-SSD 应用线），本篇所在的谱系位置。
-- [MFlashKV 开源解析](../../09_inference_system/minimax_m4/mflashkv-open-source.md)：BaM 源码级对照的另一方，含 CUDA/昇腾两套后端走读。
+- [GPUDirect Async 深拆：把通信的控制权从 CPU 手里拿回来](../../03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md)：同家族网络侧控制面，BaM 在论文里的族谱定位出自它的前三代演进。
+- [GPUDirect Storage 与 cuFile：NVMe 直达显存的数据面](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)：CPU 提交命令的那条路径，与 BaM 互为对照。
+- [GPU 访问 SSD 研究地图](02_gpu-ssd-research-map.md)：BaM 之后的学术演进（AGILE/CAM/CoPilotIO/GORIO/uGDS 与 LLM KV-SSD 应用线），本篇所在的谱系位置。
+- [MFlashKV 开源解析](../minimax_m4/mflashkv-open-source.md)：BaM 源码级对照的另一方，含 CUDA/昇腾两套后端走读。
 - BaM 论文：[arXiv:2203.04910](https://arxiv.org/abs/2203.04910)（ASPLOS 2023，DOI 10.1145/3575693.3575748）；开源仓库：[ZaidQureshi/bam](https://github.com/ZaidQureshi/bam)（HEAD `315fadf`）；论文完整版附录（局限的深入分析）见论文 §1 引用 [50]。

@@ -107,7 +107,7 @@ Table II 列了七个 API：host 侧 `CAM_init`、`CAM_alloc`、`CAM_free`；dev
 
 ## 六、与机制线的位置
 
-把 BaM、CAM、CoPilotIO 放在四个维度上（CAM 列为本笔记口径，BaM 见 [BaM 深拆](../03_bam-deep-dive.md)，CoPilotIO 见 [CoPilotIO 深拆](../05_copilotio-deep-dive.md)）：
+把 BaM、CAM、CoPilotIO 放在四个维度上（CAM 列为本笔记口径，BaM 见 [BaM 深拆](../01_bam-deep-dive.md)，CoPilotIO 见 [CoPilotIO 深拆](../03_copilotio-deep-dive.md)）：
 
 | 维度     | BaM（ASPLOS'23）                     | CAM（ICDE'25）                                                           | CoPilotIO（OSDI'26）                                  |
 | -------- | ------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------- |
@@ -120,7 +120,7 @@ Table II 列了七个 API：host 侧 `CAM_init`、`CAM_alloc`、`CAM_free`；dev
 
 等待的实现是三者的分水岭。BaM 同步自旋；CAM 用「显式同步拍 + 跨迭代流水」把等待错位到计算背后，靠的是负载可预知的批式假设；CoPilotIO 用 cuda::barrier 挂起 warp，不依赖批式假设，但要 CPU 核数兜底。另一个常被忽略的差异是缓存：BaM 有 HBM 软件缓存与替换策略，CAM 完全没有缓存层（应用指定目的缓冲，语义更像 GDS 的直写），CoPilotIO 的公开基准同样不含缓存。CAM 在 GNN 场景回避了这个问题（特征每批只读一次），这既是它的负载假设，也是它对 BaM 通用性的取舍。
 
-与研究地图（[04_gpu-ssd-research-map.md](../04_gpu-ssd-research-map.md) §二机制线条目，本笔记成文时为引用级描述）对照：本笔记证实了「GPU 发起、CPU 托管 SSD 管理与批处理调度、同步风格 API、开源 RC4ML/CAM」全部成立，并补充了地图无法承载的细节：批处理调度实为静态线程池加核数调整（无复杂调度器）、GPU 线程在同步拍仍会阻塞、对照 GIDS 时双方缓存均被关闭。
+与研究地图（[02_gpu-ssd-research-map.md](../02_gpu-ssd-research-map.md) §二机制线条目，本笔记成文时为引用级描述）对照：本笔记证实了「GPU 发起、CPU 托管 SSD 管理与批处理调度、同步风格 API、开源 RC4ML/CAM」全部成立，并补充了地图无法承载的细节：批处理调度实为静态线程池加核数调整（无复杂调度器）、GPU 线程在同步拍仍会阻塞、对照 GIDS 时双方缓存均被关闭。
 
 ## 七、开源实现核对
 
