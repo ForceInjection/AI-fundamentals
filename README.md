@@ -432,6 +432,7 @@ SFT 之后把推理能力推上去要靠 RL，而 RL 的 rollout 由推理引擎
 - [GPU 访问 SSD 研究地图：BaM 之后的机制线与应用线](09_inference_system/gpu_ssd_io/02_gpu-ssd-research-map.md) - 机制线（AGILE/CAM/CoPilotIO/GORIO/uGDS）与应用线（Janus/Tutti/MFlashKV）两条谱系、对照总表与研究空白
 - [BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](09_inference_system/gpu_ssd_io/01_bam-deep-dive.md) - GPUDirect Async KI Storage 源码级拆解：队列对驻留显存、st.mmio 门铃、ticket 轮换缓存、二次读一致性屏障，与 MFlashKV 引擎同族对照
 - [BaM 的算力账，CoPilotIO 来还：GPU 主动 I/O 的下一步](09_inference_system/gpu_ssd_io/03_copilotio-deep-dive.md) - OSDI '26 深拆：三类轮询停顿量化、SQ/CQ 分离与 barrier 挂起、自适应切绑不迁移，附公开仓库 5ac629b 的五点一手复验
+- [没有进程、没有文件系统：把推理系统写成一个操作系统](09_inference_system/modelos-bare-metal-os.md) - ModelOS 裸机推理 OS 调研：九组抽象替换逐组对到源码，语义+控制权的 policy 论证与 Exokernel→MPK→ModelOS 谱系定位；亮点数字逐条对账 receipts，「以 GPU 为中心」两条路线判断
 - [当 KV 装不进显存：五篇论文的五种内存账，与一个「统一命名空间 + 成本旋钮」的设想](09_inference_system/kv_cache/04_memory_tiering/01_memory-tiering-overview.md) - DirectKV / NEO / eLLM / Strata / FlatCake 五篇论文内存层级路线的横切总纲：去搬运 / 挪计算 / 并账本 / 重排调度 / 写时定位不迁移，附按条件选路的对号表与「数字怎么读」口径清单
 - [当 KV Cache 跨过信任边界：三篇论文给出的三种泄露面，与一个「共享层级 + 默认加密」的设想](09_inference_system/kv_cache/05_kv_security/01_kv-security-overview.md) - 读行为 / 读数据 / 读时延三种取证位置：PromptPeek / Shadow in the Cache / Auditing Prompt Caching，附按角色选路的对号表，以及取证距离与防御动作同轴的成本账
 - [当复用跨出同前缀与同模型：四条路线与四种对齐开销](09_inference_system/kv_cache/06_kv_reuse/01_kv-reuse-overview.md) - KVLink（文档级预计算 + link token）、DroidSpeak（跨微调变体共享 + 关键层重算）与 CacheBlend（免训练非前缀复用）四条路线与「数字怎么读」口径清单

@@ -29,6 +29,8 @@
 > **循环深度**：模型优化的第三条轴出现——GLM-5.4 把基座中间 28 层改成共享权重跑两轮，750B 参数宣称 2-3T 级智能，配套门控渐进更新、KV 全局共享 + 滑窗独立、稀疏索引复用，把多一轮循环的显存、检索、输出三笔账压到接近零，输出长度反降 10–14%。详见 **[Loop Transformer：当「多想一轮」的边际成本趋近零——智谱 GLM-5.4 机制与成本拆解](model_optimization/08_loop-transformer-glm54.md)**（发布文与官方英文博客逐段核对，厂商口径逐条标注，权重开源前七条适用边界）。
 >
 > **算力约束下的前沿**：MiniMax M4（2.74T 总参/66B 激活）为 HBM 受限的国产芯片反向定制——68 层注意力全用 MSA2 稀疏注意力（128 query 头共享 1 KV 头，块 16 选 128），MFlashKV 把 decode 路径 KV Cache 的一级存储搬到 SSD（两层提前选块 + 4 KiB 页对齐 + GPU 驱动异步 I/O），950DT 上 100 tps/用户跑到 1,589 tps/卡（厂商口径，GB300 对比数据来自 SemiAnalysis）。精读入口：**[MiniMax M4 技术报告精读](minimax_m4/minimax-m4-report.md)**（78 页 PDF 逐节核对，官方发布文与新智元实测的 13 条口径差异对照、适用边界；[目录门户](minimax_m4/README.md)，权重未开源、PDF 已归档）。路线对照篇：**[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照](minimax_m4/mflashkv-vs-tiering.md)**（四个咬合点、第六条路线「计划暴露」、vLLM/SGLang 支持快照与移植路径推断）。开源解析：**[MFlashKV 开源解析：把 GPU 驱动的 SSD I/O 引擎拆开看](minimax_m4/mflashkv-open-source.md)**（2026-12-06 开源，I/O 引擎单层 MIT；公告表述逐句核对、论文三观察四对策、CUDA/昇腾代码走读；MSA2 索引器与规划器未开源，复现吞吐需补模型侧并续训）。论文解读篇：**[MFlashKV 论文解读](minimax_m4/mflashkv-paper.md)**（论文文本层全文通读、逐数核对：companion paper 定位与 NVIDIA/昇腾两套硬件生态分界、三观察四对策、评估全表复核、模型质量代价与论文自报边界）。部署栈拆解：**[算力受限下的万亿 MoE：M4 的五个系统对策](minimax_m4/m4-deployment-stack.md)**（§3.3 五个对策逐节拆解：950DT 规格差与 1,589 tps/卡、超节点三项内核优化、AFD 工作点与 EP16 论证、功耗墙外部性、Fast MegaEngine 持久内核链；硬件归属表与五条存疑口径说明）。
+>
+> **OS 即推理系统**：一条更激进的路线出现——ModelOS 不要 Linux，用 Rust 写了一个直接跑在裸机上的推理操作系统，把进程、页表、文件、socket 九组抽象逐个换成 Image/对象组/Step，从 ring 0 直写 GPU 页表与门铃，GPU kernel 原样取自 cuBLAS/SGLang 生产二进制。单块 RTX 5090 上批吞吐 2.4× llama.cpp、冷启动 11× SGLang（仓库自测口径，receipts 逐条对账），并为 agent 自我改进设计了可撤销修改与运行中换镜像。精读入口：**[没有进程、没有文件系统：把推理系统写成一个操作系统](modelos-bare-metal-os.md)**（HEAD `d3712af` 全量核对，语义+控制权论证、Exokernel→MPK→ModelOS 谱系与「以 GPU 为中心」两条路线判断；论文目标场景仓库自查仍落后基线，口径差异六处单列）。
 
 ---
 
@@ -53,6 +55,7 @@
 - **[BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](gpu_ssd_io/01_bam-deep-dive.md)** — ASPLOS'23 论文 + HEAD `315fadf` 源码逐行核对：队列对驻留显存、`st.mmio` 门铃、ticket 轮换缓存、二次读一致性屏障，与 MFlashKV I/O 引擎同族对照。
 - **[BaM 的算力账，CoPilotIO 来还](gpu_ssd_io/03_copilotio-deep-dive.md)** — OSDI'26 深拆：三类轮询停顿量化、SQ/CQ 分离与 barrier 挂起、自适应「切绑不迁移」，附公开仓库 5ac629b 的五点一手复验。
 - **[机制线六系统精读](gpu_ssd_io/04-mechanism-line-synthesis.md)** — BaM→AGILE→CAM→CoPilotIO→GORIO→uGDS 逐系统归因与选型：四维决策坐标系、异步化独立增益 1.04-1.39×、跨硬件证据不互证的边界；四篇全文精读笔记见 [gpu_ssd_io/references/](gpu_ssd_io/references/)。
+- **[没有进程、没有文件系统：把推理系统写成一个操作系统（ModelOS 调研）](modelos-bare-metal-os.md)** — 裸机推理 OS 全景：九组抽象替换逐组对到源码（`os/lib.rs`、`os/gpu/`、`os/engine/owner_loop.rs`）、语义+控制权的 policy 三点论证、Exokernel→dataplane→MPK/LithOS→ModelOS 谱系定位，与 BaM/MPK 连成「GPU 为中心」逐层下沉路线；亮点数字逐条对账 receipts，六处口径差异与证据边界单列成表。
 
 ## 2. 推理引擎
 
