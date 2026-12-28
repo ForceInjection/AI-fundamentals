@@ -56,28 +56,28 @@
 
 ---
 
-## 2. AI 集群运维与高性能通信
+## 2. AI 集群基础设施
 
-构建高吞吐 AI 计算集群的完整运维体系，涵盖基于 Device Query、nvidia-smi 和 nvtop 的 GPU 状态监控，InfiniBand (IB) 网络架构与健康检查，以及 NCCL 分布式通信库的基准测试与多节点部署实战。详细内容请访问：**[AI 集群运维与通信](03_ai_cluster_ops/README.md)**。
+GPU 状态监控与运维体系，InfiniBand (IB) 网络架构与健康检查，NCCL 分布式通信库的基准测试与多节点部署，GPU 调度与数据中心专题，以及 GPUDirect Async、DeepSeek 3FS 等存储管道机制。详细内容请访问：**[AI 集群基础设施](03_ai_cluster_infra/README.md)**。
 
 - **GPU 基础运维**
-  - [设备查询：Device Query](./03_ai_cluster_ops/01_gpu_ops/01_device_query.md)
-  - [误区解读：GPU 利用率指标分析](./03_ai_cluster_ops/01_gpu_ops/02_gpu_utilization_myth.md)
-  - [状态监控：nvidia-smi 指南](./03_ai_cluster_ops/01_gpu_ops/03_nvidia_smi_guide.md)
-  - [状态监控：nvtop 指南](./03_ai_cluster_ops/01_gpu_ops/04_nvtop_guide.md)
+  - [设备查询：Device Query](./03_ai_cluster_infra/01_gpu_ops/01_device_query.md)
+  - [误区解读：GPU 利用率指标分析](./03_ai_cluster_infra/01_gpu_ops/02_gpu_utilization_myth.md)
+  - [状态监控：nvidia-smi 指南](./03_ai_cluster_infra/01_gpu_ops/03_nvidia_smi_guide.md)
+  - [状态监控：nvtop 指南](./03_ai_cluster_infra/01_gpu_ops/04_nvtop_guide.md)
 - **InfiniBand 高性能网络**
-  - [理论基础：IB 网络架构与协议](./03_ai_cluster_ops/02_infiniband/01_ib_network_theory.md)
-  - [网络运维：健康检查与性能监控实战](./03_ai_cluster_ops/02_infiniband/README.md)
+  - [理论基础：IB 网络架构与协议](./03_ai_cluster_infra/02_infiniband/01_ib_network_theory.md)
+  - [网络运维：健康检查与性能监控实战](./03_ai_cluster_infra/02_infiniband/README.md)
 - **数据中心市场与容量**
-  - [中国数据中心有多大、建在哪、谁在租：SemiAnalysis 模型精读](./03_ai_cluster_ops/05_datacenter/china-dc-boom-semianalysis.md) - 逐栋模型精读：双速市场（高空置与 AI 容量短缺并存）、四阶段史、东数西算的配额传导机制与需求侧五家打法
+  - [中国数据中心有多大、建在哪、谁在租：SemiAnalysis 模型精读](./03_ai_cluster_infra/05_datacenter/china-dc-boom-semianalysis.md) - 逐栋模型精读：双速市场（高空置与 AI 容量短缺并存）、四阶段史、东数西算的配额传导机制与需求侧五家打法
 - **NCCL 分布式通信测试**
-  - [理论基础：NCCL 教程](./03_ai_cluster_ops/03_nccl/01_nccl_theory.md)
-  - [实战指南：基准测试与多节点部署](./03_ai_cluster_ops/03_nccl/README.md)
+  - [理论基础：NCCL 教程](./03_ai_cluster_infra/03_nccl/01_nccl_theory.md)
+  - [实战指南：基准测试与多节点部署](./03_ai_cluster_infra/03_nccl/README.md)
 - **GPUDirect Async**
-  - [GPUDirect Async 深拆：把通信的控制权从 CPU 手里拿回来](./03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md) - 控制面十年演进：GDA → IBGDA → GDAKI 三代机制、NCCL 2.28 GIN 双后端、mKernel 持久内核三路重叠与控制路径三路线对比
-  - [DeepSeek 3FS 论文拆解：1 EiB 生产存储的带宽、一致性与兼容性](./03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md) - 论文行号级拆解：data-decoupled FUSE 客户端、FoundationDB 元数据三机制、BIBD 链表放置、240 节点生产集群实测与 DSec 新角色
-  - [USRBIO 源码深拆：3FS 怎么把 FUSE 的数据路径搬进共享内存](./03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md) - vnext 分支源码逐跳拆解：两条共享内存协议、ring 布局与提交位、自创管道门铃、凑批三模式、-EAGAIN 背压，与 io_uring 逐点对照，篇末附 FUSE 架构讲解（securefs 实例）
-  - [chain 复制与故障恢复源码深拆：3FS 的读写提交语义](./03_ai_cluster_ops/07_storage_3fs/03_chain_replication.md) - 写路径四步、CoW 双版本提交语义、FDB 租约主选举、generateNewChain 重排与版本化拉取路由、CR→EC 双形态与三个 GC 辨析
+  - [GPUDirect Async 深拆：把通信的控制权从 CPU 手里拿回来](./03_ai_cluster_infra/06_gpudirect_async/01_gpudirect-async-deep-dive.md) - 控制面十年演进：GDA → IBGDA → GDAKI 三代机制、NCCL 2.28 GIN 双后端、mKernel 持久内核三路重叠与控制路径三路线对比
+  - [DeepSeek 3FS 论文拆解：1 EiB 生产存储的带宽、一致性与兼容性](./03_ai_cluster_infra/07_storage_3fs/01_deepseek_3fs_paper.md) - 论文行号级拆解：data-decoupled FUSE 客户端、FoundationDB 元数据三机制、BIBD 链表放置、240 节点生产集群实测与 DSec 新角色
+  - [USRBIO 源码深拆：3FS 怎么把 FUSE 的数据路径搬进共享内存](./03_ai_cluster_infra/07_storage_3fs/02_usrbio_io_ring.md) - vnext 分支源码逐跳拆解：两条共享内存协议、ring 布局与提交位、自创管道门铃、凑批三模式、-EAGAIN 背压，与 io_uring 逐点对照，篇末附 FUSE 架构讲解（securefs 实例）
+  - [chain 复制与故障恢复源码深拆：3FS 的读写提交语义](./03_ai_cluster_infra/07_storage_3fs/03_chain_replication.md) - 写路径四步、CoW 双版本提交语义、FDB 租约主选举、generateNewChain 重排与版本化拉取路由、CR→EC 双形态与三个 GC 辨析
 
 ---
 

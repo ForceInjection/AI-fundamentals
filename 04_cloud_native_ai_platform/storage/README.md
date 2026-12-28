@@ -28,5 +28,5 @@
 
 ## 相关资源
 
-- [NCCL 分布式通信测试](../../03_ai_cluster_ops/03_nccl/README.md) — 存储性能直接影响训练 I/O，而 NCCL 决定了 GPU 间的通信
+- [NCCL 分布式通信测试](../../03_ai_cluster_infra/03_nccl/README.md) — 存储性能直接影响训练 I/O，而 NCCL 决定了 GPU 间的通信
 - [KV Cache 技术体系](../../09_inference_system/kv_cache/README.md) — 推理 KV Cache 与 ICMS 互补

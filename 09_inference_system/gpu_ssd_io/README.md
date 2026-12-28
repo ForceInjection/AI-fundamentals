@@ -22,6 +22,6 @@ BaM（ASPLOS 2023）把 NVMe 访问的发起权从 CPU 挪进 GPU 之后，两�
 
 ## 相关目录
 
-- **管道底座**（留守 [03_ai_cluster_ops/06_gpudirect_async](../../03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md)）：[GPUDirect Async 深拆](../../03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md)（通信控制面，BaM 的族谱上下文）、[GPUDirect Storage 与 cuFile](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)（官方存储栈，uGDS 的对照物）。
+- **管道底座**（留守 [03_ai_cluster_infra/06_gpudirect_async](../../03_ai_cluster_infra/06_gpudirect_async/01_gpudirect-async-deep-dive.md)）：[GPUDirect Async 深拆](../../03_ai_cluster_infra/06_gpudirect_async/01_gpudirect-async-deep-dive.md)（通信控制面，BaM 的族谱上下文）、[GPUDirect Storage 与 cuFile](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)（官方存储栈，uGDS 的对照物）。
 - **MFlashKV 汇合点**：[minimax_m4](../minimax_m4/README.md)——论文解读、开源解析、与五篇分层系统的路线对照、M4 部署栈。
 - **姊妹综述**：[KV 容量问题空间精读](../osdi2026/kv-capacity-problem-space.md)（OSDI'26 内存层级侧）、[FAST'26 KV × 存储五篇](../kv_cache/03_fast26/01_fast26-kv-storage-five-scenarios.md)（介质侧）、[SOSP 2026](../sosp2026/README.md)。

@@ -38,7 +38,7 @@
 
 **GORIO（arXiv:2607.04415，2026-07）**：本地路径推广到远端。图 ANNS 的下一次访问要在 GPU 的图遍历里才发现，CPU 居中转发的远端存储路径对此错配；GORIO 把查询演化、缺页生成、恢复决策全留在 GPU，CPU 只做 NVMe-oF 传输与完成代理。已全文精读（[笔记](references/03-gorio-remote-gpu-io.md)）：文档为 6 页 WIP 技术报告（未定稿），两个关键倍数的对照物全部自设，结论按探路对待。
 
-**uGDS（arXiv:2610.30868）**：第三方实现的 GDS 替代——用户态 NVMe 全栈（BSD-3-Clause 开源，ScaleX-IO/uGDS，与 CoPilotIO 同属港科大广州 ScaleX Lab），发起权留在 CPU，读集由主机决定时 GPU 发起无从发挥。已完成全文精读（[笔记](references/04-ugds-gds-alternative.md)）：收益在控制面（预注册缓冲零系统调用），数据面与官方 GDS 等价；稳态 I/O 走裸块设备（无 POSIX 文件层），完成处理为用户态轮询、可选 MSI-X 中断。与 cuFile 的关系见 [cuFile 专文](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)第五节。
+**uGDS（arXiv:2610.30868）**：第三方实现的 GDS 替代——用户态 NVMe 全栈（BSD-3-Clause 开源，ScaleX-IO/uGDS，与 CoPilotIO 同属港科大广州 ScaleX Lab），发起权留在 CPU，读集由主机决定时 GPU 发起无从发挥。已完成全文精读（[笔记](references/04-ugds-gds-alternative.md)）：收益在控制面（预注册缓冲零系统调用），数据面与官方 GDS 等价；稳态 I/O 走裸块设备（无 POSIX 文件层），完成处理为用户态轮询、可选 MSI-X 中断。与 cuFile 的关系见 [cuFile 专文](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)第五节。
 
 机制线内部的差别可以用一个问题看清：**GPU 直发之后，等在 GPU 里怎么解**。BaM 让发起线程自己等（占 SM）；AGILE 让计算重叠掉等待；CAM 把托管交回 CPU 但保留发起；CoPilotIO 把完成处理也交回 CPU；GORIO 把整条路径搬到远端。没有谁统一谁，各自绑定了不同的负载形状。
 
@@ -97,11 +97,11 @@
 
 本节把一节定义的三级口径落到全文提及的每个系统，说明各自的信息来源与核实程度：深拆与精读的说法有本仓笔记可查；引用级的说法转述自 MFlashKV 论文的引用与描述，正文中以「（引用口径）」标注，引用时注意核实。
 
-| 分级                 | 覆盖系统                                                                               | 来源                                                                                                                                                                                                                                                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 分级                 | 覆盖系统                                                                               | 来源                                                                                                                                                                                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 精读（论文全文笔记） | CoPilotIO、ECHO、AGILE、CAM、GORIO、uGDS、SolidAttention                               | CoPilotIO/ECHO 为 OSDI 精读（[osdi2026 目录](../osdi2026/README.md)，2026-12-22）；AGILE/CAM/GORIO/uGDS 四篇精读见 [references/](references/)（2026-12-25）；SolidAttention 为 FAST'26 系列专文精读（[专文](../kv_cache/03_fast26/02_solidattention.md)，2026-10-11） |
-| 深拆（本仓逐行核对） | BaM、MFlashKV、cuFile/GDS                                                              | [BaM 深拆](01_bam-deep-dive.md)、[MFlashKV 论文解读](../minimax_m4/mflashkv-paper.md)、[cuFile 专文](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)                                                                                                                                                         |
-| 引用（未读原文）     | Mooncake、InfiniGen、RetroInfer、Janus、FreeKV、Tutti、IndexCache、Multi-layer indexer | MFlashKV 论文参考文献与正文描述、[cuFile 专文](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)；引用级一句话，不转述其性能数字                                                                                                                                                                                                      |
+| 深拆（本仓逐行核对） | BaM、MFlashKV、cuFile/GDS                                                              | [BaM 深拆](01_bam-deep-dive.md)、[MFlashKV 论文解读](../minimax_m4/mflashkv-paper.md)、[cuFile 专文](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)                                                                                     |
+| 引用（未读原文）     | Mooncake、InfiniGen、RetroInfer、Janus、FreeKV、Tutti、IndexCache、Multi-layer indexer | MFlashKV 论文参考文献与正文描述、[cuFile 专文](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)；引用级一句话，不转述其性能数字                                                                                                           |
 
 应用线的 arXiv 编号均取自 MFlashKV 论文参考文献（本地 PDF 文本层），包括 Janus arXiv:2609.36938、Tutti arXiv:2605.03375、IndexCache arXiv:2603.12201、Multi-layer indexer arXiv:2611.03768。这条线演进极快（引用的多篇是 2026 年下半年的新文），引用前建议按编号复核最新版本。
 
@@ -112,7 +112,7 @@
 - [GPU 访问 SSD 的四种方式](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)：四路径鸟瞰，本文机制线的入口。
 - [BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](01_bam-deep-dive.md)：机制线起点的一手源码拆解。
 - [CoPilotIO 深拆](03_copilotio-deep-dive.md)：机制与仓库复验，论文口径差异的逐条核对。
-- [GPUDirect Storage 与 cuFile](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)：CPU 提交路径与 cuFile 开源生态（uGDS 所在的语境）。
+- [GPUDirect Storage 与 cuFile](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)：CPU 提交路径与 cuFile 开源生态（uGDS 所在的语境）。
 - [MFlashKV 论文解读](../minimax_m4/mflashkv-paper.md)、[MFlashKV 开源解析](../minimax_m4/mflashkv-open-source.md)：应用线汇合点的一手拆解，本文应用线编号的来源。
 - [机制线六系统精读](04-mechanism-line-synthesis.md)：逐系统归因、口径核对与选型。
 
@@ -125,12 +125,12 @@
 
 - [GDRCopy 专文](../../02_gpu_programming/02_cuda/28_cpu_direct_gpu_memory_access.md)：CPU 直写显存，BaM/AGILE/CAM 共用的底座。
 - [GPUDirect RDMA](../../02_gpu_programming/02_cuda/29_gpu_nic_access.md)：GPU 访问网卡的硬件路径，远端化方向的底座。
-- [GPUDirect Async 深拆](../../03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md)：异步接口的一手拆解，AGILE/uGDS 的接口语境。
+- [GPUDirect Async 深拆](../../03_ai_cluster_infra/06_gpudirect_async/01_gpudirect-async-deep-dive.md)：异步接口的一手拆解，AGILE/uGDS 的接口语境。
 - [GPUDirect P2P](../../01_hardware_architecture/gpudirect/02_gpudirect_p2p.md)、[GDS 基础](../../01_hardware_architecture/gpudirect/03_gds_basics.md)：硬件机制层。
 
 **工业侧与近邻**：
 
-- [DeepSeek 3FS 拆解](../../03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md)、[USRBIO 源码深拆](../../03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md)：KV Cache 放存储的已部署实现（聚合读 >10 TiB/s）与读路径设计。
+- [DeepSeek 3FS 拆解](../../03_ai_cluster_infra/07_storage_3fs/01_deepseek_3fs_paper.md)、[USRBIO 源码深拆](../../03_ai_cluster_infra/07_storage_3fs/02_usrbio_io_ring.md)：KV Cache 放存储的已部署实现（聚合读 >10 TiB/s）与读路径设计。
 - [MFlashKV 与五篇分层系统对照](../minimax_m4/mflashkv-vs-tiering.md)：应用线与 KV 内存层级线的路线对照。
 - [M4 部署栈](../minimax_m4/m4-deployment-stack.md)：MFlashKV 的部署语境。
 - 检索侧近邻：[Helmsman](../osdi2026/references/11-helmsman-clustering-anns-all-flash.md)、[FlowANN](../osdi2026/references/12-flowann-gpu-billion-scale-anns.md)；KV 跨实例分发见 [KVConnector 生态深拆](../vllm/module_analysis/02_kv_connector_ecosystem.md)。

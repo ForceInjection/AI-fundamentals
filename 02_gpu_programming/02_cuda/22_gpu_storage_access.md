@@ -177,7 +177,7 @@ I/O 引擎与 BaM 的关键差异在读的等待方式上：BaM 的线程原地�
 
 - [GPU 访问系统内存：MMU、IOMMU、MMIO、mmap、ioremap 五种机制对照](19_gpu_system_memory_access.md)：本文的地址机制前置篇。
 - [GPUDirect RDMA 与 Storage 技术详解](../../01_hardware_architecture/gpudirect/01_gpudirect_technology.md)、[GPUDirect P2P 技术详解](../../01_hardware_architecture/gpudirect/02_gpudirect_p2p.md)、[GDS 基础](../../01_hardware_architecture/gpudirect/03_gds_basics.md)：GDS 在 GPUDirect 家族中的位置。
-- [GPUDirect Storage 与 cuFile：NVMe 直达显存的数据面](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)：本文第三节 cuFile 部分的展开篇（生命周期、运维清单、cuFile 开源生态）；同目录的 [GPUDirect Async 深拆](../../03_ai_cluster_ops/06_gpudirect_async/01_gpudirect-async-deep-dive.md)是同一家族网络侧控制面的对称拆解。
+- [GPUDirect Storage 与 cuFile：NVMe 直达显存的数据面](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)：本文第三节 cuFile 部分的展开篇（生命周期、运维清单、cuFile 开源生态）；同目录的 [GPUDirect Async 深拆](../../03_ai_cluster_infra/06_gpudirect_async/01_gpudirect-async-deep-dive.md)是同一家族网络侧控制面的对称拆解。
 - [MFlashKV 论文解读](../../09_inference_system/minimax_m4/mflashkv-paper.md)、[MFlashKV 开源解析](../../09_inference_system/minimax_m4/mflashkv-open-source.md)：第五节的事实来源，含代码走读与数字复核。
 - [MSA2 + MFlashKV 与 memory tiering 的路线对照](../../09_inference_system/minimax_m4/mflashkv-vs-tiering.md)、[KV 分层缓存学术系列](../../09_inference_system/kv_cache/04_memory_tiering/01_memory-tiering-overview.md)：系统侧对照面。
 

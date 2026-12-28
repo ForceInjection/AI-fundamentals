@@ -35,5 +35,5 @@
 - [模型训练与微调总览](../README.md)
 - [SFT 微调实战与指南](../sft_example/README.md)
 - [大语言模型理论与基础](../../06_llm_theory_and_fundamentals/README.md)
-- [AI 集群运维与通信（GPU / IB / NCCL）](../../03_ai_cluster_ops/README.md)
+- [AI 集群基础设施（GPU / IB / NCCL / 存储）](../../03_ai_cluster_infra/README.md)
 - [云原生 AI 平台（Kubernetes 生态）](../../04_cloud_native_ai_platform/README.md)

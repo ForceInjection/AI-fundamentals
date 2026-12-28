@@ -202,7 +202,7 @@ effort 档位（Figure 28，p.57）：low→max 三基准分别 +18.3 分@1.5×�
 
 - `kv_cache/04_memory_tiering/`：MFlashKV 与 Strata（GPU-assisted I/O + cache-aware 调度）构成同一问题的模型侧/系统侧两解；DirectKV/NEO/eLLM 的页对齐与预取思想在 MFlashKV 与 Fast MegaEngine 里均有回声。对照文已写成：[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照](mflashkv-vs-tiering.md)。
 - 09_inference_system 的 vLLM 三代 offloading（OffloadingConnector/tiering）：通用路径的访问不可预测性是模型结构给定的，M4 给出模型侧解法。
-- 03_ai_cluster_ops：950DT/真武 M890 超节点上的一手模型厂商部署口径（引用时保留厂商口径标注）；§3.2 的故障分解与 MGraph 诊断、§3.3.4 的功耗外部性都是集群运维可引用的新视角。
+- 03_ai_cluster_infra（集群基础设施）可引用的素材：950DT/真武 M890 超节点的一手厂商部署口径（引用时保留厂商口径标注），以及 §3.2 的故障分解与 MGraph 诊断、§3.3.4 的功耗外部性，都是集群运维线可参考的新视角。
 - 06 MoE 并行（384 选 4 + UltraEP 热专家复制 + rollout 驱动 EPLB + AFD 的 EP 宽度交叉分析）与 08_agentic_system 的递归自我改进（RSI 垂类、Posttrain Bench 38.2、§6.6.2 的 Lean 4 形式化）可作更新素材。
 
 ## 参考资料

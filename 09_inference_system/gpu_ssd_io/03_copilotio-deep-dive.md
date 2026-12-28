@@ -108,4 +108,4 @@ CPU 这边什么水平？作者用 CoPilot-CPUIOLib（SPDK 风格的用户态库
 
 - 论文：[CoPilotIO（OSDI '26）](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)、[PDF](https://www.usenix.org/system/files/osdi26-chen-guanyi.pdf)
 - 开源仓库：[ScaleXLab/OSDI26-CoPilotIO @ 5ac629b](https://github.com/ScaleXLab/OSDI26-CoPilotIO/tree/5ac629bcf256470ff542d9d25ce73567e5876fd5)（论文脚注所给 HKUST-GZ-SYSTEMS 地址已失效）
-- 本仓：[BaM 深拆](01_bam-deep-dive.md)、[GPU 访问 SSD 研究地图](02_gpu-ssd-research-map.md)、[GPUDirect Storage 与 cuFile](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[OSDI 2026 精读笔记](../osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)
+- 本仓：[BaM 深拆](01_bam-deep-dive.md)、[GPU 访问 SSD 研究地图](02_gpu-ssd-research-map.md)、[GPUDirect Storage 与 cuFile](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[OSDI 2026 精读笔记](../osdi2026/references/06-copilotio-cpu-copilot-gpu-io.md)

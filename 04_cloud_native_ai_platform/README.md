@@ -15,7 +15,7 @@ LLM 时代让这个问题变得更尖锐：模型可能一次要吃掉一整个�
 
 四层各管一段，合起来才构成一个能承接真实 AI 工作负载的平台。
 
-> **概念先行，实现跟进**：本目录聚焦云原生侧的工程实现。如果对 GPU 调度背后的概念层——为什么需要 Gang Scheduling、NVLink 拓扑对调度意味着什么、MIG/MPS/Time-slicing 的区别——感兴趣，先看 [GPU 调度为什么比 CPU 调度难](../03_ai_cluster_ops/04_gpu_scheduling/01_gpu_scheduling_problem.md) 和 [GPU 共享调度](../03_ai_cluster_ops/04_gpu_scheduling/04_gpu_sharing_scheduling.md)。
+> **概念先行，实现跟进**：本目录聚焦云原生侧的工程实现。如果对 GPU 调度背后的概念层——为什么需要 Gang Scheduling、NVLink 拓扑对调度意味着什么、MIG/MPS/Time-slicing 的区别——感兴趣，先看 [GPU 调度为什么比 CPU 调度难](../03_ai_cluster_infra/04_gpu_scheduling/01_gpu_scheduling_problem.md) 和 [GPU 共享调度](../03_ai_cluster_infra/04_gpu_scheduling/04_gpu_sharing_scheduling.md)。
 
 ---
 

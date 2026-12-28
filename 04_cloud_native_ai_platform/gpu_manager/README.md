@@ -86,9 +86,9 @@ GPU 管理不是一个孤立的话题——往下会触到硬件和运维，往�
 
 支撑 GPU 高效运行的基础配套：集群通信、推理系统、底层运维，每一项都是 GPU 真正跑起来之后绕不开的环节。
 
-- [NCCL 通信优化](../../03_ai_cluster_ops/03_nccl/README.md)
+- [NCCL 通信优化](../../03_ai_cluster_infra/03_nccl/README.md)
 - [AI 推理优化](../../09_inference_system/README.md)
-- [GPU 基础运维](../../03_ai_cluster_ops/01_gpu_ops/README.md)
+- [GPU 基础运维](../../03_ai_cluster_infra/01_gpu_ops/README.md)
 
 ### 4.2 容器化与编排
 

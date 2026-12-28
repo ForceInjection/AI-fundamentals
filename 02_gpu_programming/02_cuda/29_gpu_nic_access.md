@@ -12,7 +12,7 @@ GPU 显存交给 RDMA 网卡直接读写，链路分四层：应用层一句 `ib
 
 ## 一、为什么这条链路重要
 
-分布式推理与训练里所有「GPU 显存直接进网卡」的动作都踩在这条链上：NCCL 跨卡集合通信的 IB 传输、PD 分离架构里 KV Cache 从 prefill 节点 RDMA 到 decode 节点（vLLM 的 NIXL connector、Mooncake TransferEngine）、3FS USRBIO 里 daemon 把应用 Iov 注册给 RDMA NIC（[USRBIO 篇](../../03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md)写的正是这个动作的文件系统侧）。没有这条链，跨节点 KV 传输要退回 staging：GPU→host 内存→NIC，多一跳 PCIe 与一次 CPU 拷贝。
+分布式推理与训练里所有「GPU 显存直接进网卡」的动作都踩在这条链上：NCCL 跨卡集合通信的 IB 传输、PD 分离架构里 KV Cache 从 prefill 节点 RDMA 到 decode 节点（vLLM 的 NIXL connector、Mooncake TransferEngine）、3FS USRBIO 里 daemon 把应用 Iov 注册给 RDMA NIC（[USRBIO 篇](../../03_ai_cluster_infra/07_storage_3fs/02_usrbio_io_ring.md)写的正是这个动作的文件系统侧）。没有这条链，跨节点 KV 传输要退回 staging：GPU→host 内存→NIC，多一跳 PCIe 与一次 CPU 拷贝。
 
 与[CPU 直接访问 GPU 显存](28_cpu_direct_gpu_memory_access.md)的对称关系：两者同根，都建立在 GPUDirect RDMA 的 p2p 页表机制上（`nvidia_p2p_get_pages` 把 GPU 页表交给外部使用），方向相反。28 篇是 CPU 经 BAR1 直访显存，本篇是 NIC 经注册的 DMA 地址直访显存；28 篇的 GDRCopy 是独立开源项目，本篇的 peermem 是 NVIDIA 驱动自带模块。
 

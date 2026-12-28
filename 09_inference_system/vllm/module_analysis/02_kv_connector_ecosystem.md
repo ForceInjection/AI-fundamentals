@@ -28,7 +28,7 @@ PD 传输搬完就结束，存储池型的目标是让**下一个请求**命中�
 
 `mooncake` 与 `mooncake_store` 两个目录的名字容易混，`mooncake_store/connector.py:1-5` 的 docstring 一句话分清：MooncakeConnector 做直接 P2P 传输，MooncakeStoreConnector 用 `MooncakeDistributedStore` 做共享 KV 池，靠哈希去重实现前缀缓存，生产与消费实例互不直连。集群架构是 master 管块元数据、客户端各自管理本地内存并通过 RDMA 互联成池（博客口径，2026-05-06）。真实 agentic trace 实验（Kimi-2.5 NVFP4、GB200 1P1D 共 12 卡）缓存命中率从 1.7% 提到 92.2%，吞吐 3.8 倍，12 到 60 卡近线性（博客口径，测试条件如列）。
 
-HF3FSKVConnector（`hf3fs/hf3fs_connector.py:3-5`）的 docstring 原话：「uses the 3FS for storing and retrieving KV cache data」。目录里除连接器本体（含后台异步存取线程）外，还带一个 key-based 元数据服务器（`hf3fs_metadata_server.py`）。这是 DeepSeek 3FS 在 vLLM 侧的接入落点：3FS 侧的 KV Cache 语义（TTL 是需求语义、可丢弃、命中率是 SLO）见 [3FS 论文拆解](../../../03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md)第八节，数据面共享内存通道的源码深拆见 [USRBIO 篇](../../../03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md)。
+HF3FSKVConnector（`hf3fs/hf3fs_connector.py:3-5`）的 docstring 原话：「uses the 3FS for storing and retrieving KV cache data」。目录里除连接器本体（含后台异步存取线程）外，还带一个 key-based 元数据服务器（`hf3fs_metadata_server.py`）。这是 DeepSeek 3FS 在 vLLM 侧的接入落点：3FS 侧的 KV Cache 语义（TTL 是需求语义、可丢弃、命中率是 SLO）见 [3FS 论文拆解](../../../03_ai_cluster_infra/07_storage_3fs/01_deepseek_3fs_paper.md)第八节，数据面共享内存通道的源码深拆见 [USRBIO 篇](../../../03_ai_cluster_infra/07_storage_3fs/02_usrbio_io_ring.md)。
 
 其余存储池型连接器一句话带过：`FlexKVConnectorV1` 把 KV 卸载到 FlexKV（`flexkv_connector.py:35-36`）；`UMBPStoreConnector` 接 UMBP 对象式存储（`umbp/connector.py:101`）；`HiSparseConnector` 做稀疏 KV 卸载（`hisparse/connector.py:225`）；`LMCacheMPConnector` 是 LMCache 多进程模式的连接器（`lmcache_mp_connector.py:486-487`），单进程模式走 `lmcache/lmcache_connector.py:68` 的 `LMCacheConnectorV1`。SGLang 侧的对应物是 L3 存储后端注册表（mooncake/hf3fs/nixl/aibrix 等 12 个后端）与 radix-cache 整体替换两条路，[§1.3](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) 已有对照表，不重复。
 
@@ -54,7 +54,7 @@ CPU 卸载核心的机制细节（OffloadingManager 的 LRU/ARC 实现、Worker 
 
 路由亲和 TTL。vLLM router 的 kv_aware 策略可以给会话亲和配 TTL（文档示例 `--kv-aware-session-affinity-ttl-secs 1800`，默认关闭），约束的是「请求粘在哪个实例」，不是 KV 条目本身。这一层见 [agent_serving/05](../../agent_serving/05_gateway-routing.md)，不展开。
 
-两个补充事实：FS 次层的索引淘汰不删文件，文件按内容哈希命名、跨进程共享，前提是块哈希链的种子确定（`NONE_HASH` 用固定默认种子，`kv_cache_utils.py:106`，文档口径）；部分外部加载失败时「只重建缺失块、重算兜底」的 selective recovery 目前是 RFC（#65172），在 Q4 Roadmap 待落地。Agent 负载下「逐出还是保留」为什么从偶发变成常态，问题面在 [agent_serving/01](../../agent_serving/01_agent-workload-serving.md)；可丢弃数据的需求语义（块丢了可重算、命中率是 SLO、丢可以不一致不行）在 [3FS 论文拆解第八节](../../../03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md)。
+两个补充事实：FS 次层的索引淘汰不删文件，文件按内容哈希命名、跨进程共享，前提是块哈希链的种子确定（`NONE_HASH` 用固定默认种子，`kv_cache_utils.py:106`，文档口径）；部分外部加载失败时「只重建缺失块、重算兜底」的 selective recovery 目前是 RFC（#65172），在 Q4 Roadmap 待落地。Agent 负载下「逐出还是保留」为什么从偶发变成常态，问题面在 [agent_serving/01](../../agent_serving/01_agent-workload-serving.md)；可丢弃数据的需求语义（块丢了可重算、命中率是 SLO、丢可以不一致不行）在 [3FS 论文拆解第八节](../../../03_ai_cluster_infra/07_storage_3fs/01_deepseek_3fs_paper.md)。
 
 ## 六、边界与口径
 
@@ -73,7 +73,7 @@ CPU 卸载核心的机制细节（OffloadingManager 的 LRU/ARC 实现、Worker 
 - [KV Offloading 使用文档](https://docs.vllm.ai/en/stable/features/kv_offloading_usage)（文档口径，含 FSOffloadingSpec）
 - [vLLM Q4 2026 Roadmap](https://github.com/vllm-project/vllm/issues/61024)（agent hints、cache-tier TTL、selective recovery）
 - [GDS kv offloading RFC #54777](https://github.com/vllm-project/vllm/issues/54777)
-- 本仓相关：[框架支持现状篇](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) · [agent_serving/01](../../agent_serving/01_agent-workload-serving.md) · [agent_serving/05](../../agent_serving/05_gateway-routing.md) · [3FS 论文拆解](../../../03_ai_cluster_ops/07_storage_3fs/01_deepseek_3fs_paper.md) · [USRBIO 源码深拆](../../../03_ai_cluster_ops/07_storage_3fs/02_usrbio_io_ring.md)
+- 本仓相关：[框架支持现状篇](../../kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) · [agent_serving/01](../../agent_serving/01_agent-workload-serving.md) · [agent_serving/05](../../agent_serving/05_gateway-routing.md) · [3FS 论文拆解](../../../03_ai_cluster_infra/07_storage_3fs/01_deepseek_3fs_paper.md) · [USRBIO 源码深拆](../../../03_ai_cluster_infra/07_storage_3fs/02_usrbio_io_ring.md)
 
 ## 源文件索引
 

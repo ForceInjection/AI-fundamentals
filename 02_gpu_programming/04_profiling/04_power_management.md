@@ -206,6 +206,6 @@ printf("Power: %.1f W\n", power / 1000.0);
 
 ## 参考
 
-- [nvidia-smi 快速入门](../../03_ai_cluster_ops/01_gpu_ops/03_nvidia_smi_guide.md)
-- [GPU 利用率是一个误导性指标](../../03_ai_cluster_ops/01_gpu_ops/02_gpu_utilization_myth.md)
+- [nvidia-smi 快速入门](../../03_ai_cluster_infra/01_gpu_ops/03_nvidia_smi_guide.md)
+- [GPU 利用率是一个误导性指标](../../03_ai_cluster_infra/01_gpu_ops/02_gpu_utilization_myth.md)
 - [NVML API Reference](https://docs.nvidia.com/deploy/nvml-api/)

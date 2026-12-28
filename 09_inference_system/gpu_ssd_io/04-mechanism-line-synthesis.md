@@ -154,4 +154,4 @@ uGDS 是六系统里唯一把发起权留在 CPU 的。定位：绕开内核 NVM
 ## 参考资料
 
 - 原文：[BaM arXiv:2203.04910](https://arxiv.org/abs/2203.04910)、[AGILE arXiv:2504.19365](https://arxiv.org/abs/2504.19365)、[CAM ICDE'25](https://wangzeke.github.io/doc/cam-ICDE25.pdf)、[CoPilotIO OSDI'26](https://www.usenix.org/conference/osdi26/presentation/chen-guanyi)、[GORIO arXiv:2607.04415](https://arxiv.org/abs/2607.04415)、[uGDS arXiv:2610.30868](https://arxiv.org/abs/2610.30868)
-- 本仓：[研究地图](02_gpu-ssd-research-map.md)、[GPU 访问 SSD 的四种方式：CPU staging、GPUDirect Storage、BaM 与 MFlashKV](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)、[cuFile 专文](../../03_ai_cluster_ops/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[KV 容量问题空间精读](../osdi2026/kv-capacity-problem-space.md)
+- 本仓：[研究地图](02_gpu-ssd-research-map.md)、[GPU 访问 SSD 的四种方式：CPU staging、GPUDirect Storage、BaM 与 MFlashKV](../../02_gpu_programming/02_cuda/22_gpu_storage_access.md)、[cuFile 专文](../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)、[KV 容量问题空间精读](../osdi2026/kv-capacity-problem-space.md)
