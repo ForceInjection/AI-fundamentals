@@ -88,7 +88,7 @@ Step 5  Deregister → DriverClose          # 逆序清理
 
 两件事更新了 GDS 的生态预期：
 
-- **cuFile 开源**（2026-08-04，FMS 2026 宣告）：NVIDIA 把 cuFile API 开源（项目处于早期阶段）。此前 cuFile 是 CUDA toolkit 里的闭源组件，开源意味着存储厂商可以自行实现与适配。
+- **cuFile 开源宣告，截至 2026-12 未落地**（2026-08-04，FMS 2026）：NVIDIA 宣布把 cuFile API 及其下的纵向存储栈开源到 XIO-SIG 组织（Storage-Next 标准组织，Google/Intel/Meta/NVIDIA 为创始维护者）。但截至 2026-12-28 实地核查：该组织公开不可达（404），官方口径是头文件与实现代码「待生产级栈通过一致性测试后共享」；`libcufile` 引擎仍以二进制 redist 分发（uGDS 论文「仅二进制」的指控在当前时点成立），`nvidia-fs` 内核模块则自 2020 年起就已在 GitHub 公开。此前 cuFile 是 CUDA toolkit 里的闭源组件，存储厂商自行实现与适配的路径目前仍靠第三方（如 uGDS）。
 - **第三方实现出现**：学术界的 uGDS（arXiv，2026-10）提供了 cuFile 兼容的用户态开发库（同步、批量、流式三种 API 形态）；GDS 本体版本线仍在 1.x（1.19.1 为第三方口径下的最新版，2026-10，新增 PanFS 支持与 cuFile CUDA 流优先级配置）。
 
 对运维的判断：GDS 的「兼容模式陷阱」在生态扩大后会更常见：第三方存储栈、不同发行版的 `nvidia-fs` 包、容器与裸机的驱动版本差，都会让两台「都装了 GDS」的机器实际跑在不同路径上。`gdscheck` 输出应当进部署验收清单，就像 GPU 机器交付时必跑 `nvidia-smi topo -m` 一样。

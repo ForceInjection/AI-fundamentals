@@ -89,7 +89,7 @@ GPU 调度之上还有一层更物理的问题：**这些集群所在的数据�
 GPUDirect RDMA 修通了数据面之后，瓶颈挪到了控制面：每发一次 RDMA，都要 CPU 代理线程填描述符、踢门铃、盯完成。这一节拆这条十年的演进线，以及它在 MoE 融合 kernel 里的落点。
 
 - **深拆正文**：[GPUDirect Async 深拆](06_gpudirect_async/01_gpudirect-async-deep-dive.md)：窄义（2016 门铃半卸载）与广义（GPU 发起通信家族）的正名、GDA → IBGDA → GDAKI 三代演进、NCCL 2.28 GIN 的双后端设计与论文数字（arXiv 2511.15076 口径），以及 mKernel 的持久内核三路重叠与「GPU 决策、CPU 代理执行」控制路径（`db74982` 源码逐行核对）；控制路径三条路线对比收束全文。
-- **存储数据面**：[GPUDirect Storage 与 cuFile](06_gpudirect_async/02_gpudirect-storage-cufile.md)：NVMe 直达显存的三条路径与兼容模式陷阱，`gdscheck` 实测案例（装了 GDS 但跑在兼容模式），2026 年 cuFile 开源后的生态变化。BaM 之后的 GPU-SSD 研究谱系（深拆/研究地图/六系统精读）已迁至 [09_inference_system/gpu_ssd_io/](../09_inference_system/gpu_ssd_io/02_gpu-ssd-research-map.md)。
+- **存储数据面**：[GPUDirect Storage 与 cuFile](06_gpudirect_async/02_gpudirect-storage-cufile.md)：NVMe 直达显存的三条路径与兼容模式陷阱，`gdscheck` 实测案例（装了 GDS 但跑在兼容模式），2026 年 cuFile 开源宣告与生态核查。BaM 之后的 GPU-SSD 研究谱系（深拆/研究地图/六系统精读）已迁至 [09_inference_system/gpu_ssd_io/](../09_inference_system/gpu_ssd_io/02_gpu-ssd-research-map.md)。
 
 ## 8. [存储专题：DeepSeek 3FS](07_storage_3fs/README.md)
 

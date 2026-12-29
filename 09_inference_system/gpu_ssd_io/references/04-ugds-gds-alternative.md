@@ -113,7 +113,7 @@ TTFT：prompt 3,840 到 40,704 token，中位 TTFT 降 2.45×–2.68×；32,768 
 ## 五、口径与疑点
 
 1. 对照物版本落后。GDS 1.9.0.20（Table 2）对 2026-10 口径的最新线 1.19.1 落后约十个小版本；首次调用开销、批量初始化开销、单流 40.8% 保持率这些关键对手弱点是否在新版仍存在，论文无法回答。且 CUDA 12.4 配 libcufile 2.12 的组合与实测机口径（libcufile 2.12 与驱动 580/CUDA 13 世代同现）不符，对照栈可能新旧组件混装，正是 [cuFile 专文](../../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)警告的兼容模式陷阱的形态。
-2. 「闭源」指控与 cuFile 开源公告的时间线。论文引用抓取至 2026-10-08（NVIDIA 文档）与 2026-10-21（hipFile），§1 仍写 libcufile 只以二进制分发，全文未提 2026-08-04 FMS 2026 的 cuFile 开源公告（[cuFile 专文](../../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)口径）。要么成稿早于公告未更新 v2，要么当时开源范围不含引擎实现。两种解释对第三条局限的成立度影响不同，需核 NVIDIA 开源仓库的实际内容。
+2. 「闭源」指控与 cuFile 开源公告的时间线。论文引用抓取至 2026-10-08（NVIDIA 文档）与 2026-10-21（hipFile），§1 仍写 libcufile 只以二进制分发，全文未提 2026-08-04 FMS 2026 的 cuFile 开源公告（[cuFile 专文](../../../03_ai_cluster_infra/06_gpudirect_async/02_gpudirect-storage-cufile.md)口径）。要么成稿早于公告未更新 v2，要么当时开源范围不含引擎实现。两种解释对第三条局限的成立度影响不同，需核 NVIDIA 开源仓库的实际内容（已核，2026-12-28：引擎仍仅二进制、公告托管组织不可达，见「疑点与待核清单」第 2 条裁定）。
 3. 对 GDS 控制路径的描述有口径张力。§1 说每次 cuFile 调用穿 VFS、block 层、内核 NVMe 驱动；§4.2 又说 GDS 经 filesystem、block、kernel NVMe 三层提交。官方直连模式的口径是 libcufile 经 ioctl 进 `nvidia-fs`，不穿 VFS/block 层；论文虽然声明关了 compat fallback（§4.1），但没有给出 `gdscheck` 之类的判定证据。「每请求进内核」这一核心主张不受影响，但路径描述的精度存疑。
 4. 端到端倍数含首次调用开销。摘要的 12.12×/30.69× 来自刻意含首次批量调用的口径（§4.3 明说 deliberately capturing）；稳态口径是 1.28×-1.74×（大块）与 8.8×/23.8×（4-KiB）。论文做了消解但摘要未标注，转引数字时必须带口径。
 5. 测试床拓扑披露不全。Table 2 未写 GPU-NVMe 拓扑（只写 IOMMU disabled）；Table 3 写 cross-root-port P2P，未说明是否同 root complex、是否跨 socket。GDS 直连的前提（同 root complex、ACS 关，cuFile 专文口径）在这两张床上的满足情况无法从论文判定。反证是同步 16-MiB 直读 GDS 有 5.78 GiB/s，更像直连在工作，但文本无法确证；若 GDS 在 LMCache 床上落 compat，端到端对照会对 GDS 不利。
@@ -154,7 +154,7 @@ CPU 发起反而合理的负载（论文自述 + 机制对照）：
 ## 疑点与待核清单
 
 1. 对 GDS 1.19.1（专文第三方口径的最新版）复测首次调用开销、批量初始化开销、单流 40.8% 保持率是否仍成立；libcufile 2.12 + CUDA 12.4 版本搭配复核。
-2. NVIDIA cuFile 开源仓库（2026-08-04 公告）的实际范围：API 头文件还是含 `libcufile` 引擎实现；据此判定论文 §1「仅二进制」指控在 2026-10 时点是否成立。
+2. **【已核 2026-12-28】** NVIDIA cuFile 开源仓库（2026-08-04 公告）的实际范围：公告承诺的托管组织 XIO-SIG（github.com/xio-sig，NVIDIA 官方博客两度指认）**公开不可达（404）**；`libcufile` 引擎仍以二进制 redist 分发——发行版打包 spec 的 Source 是 developer.download.nvidia.com 的二进制包（License: CUDA Toolkit，v1.20.1.14，2026-12-11 更新）；NVIDIA 9-30 博客口径：cuFile/cuObject 头文件、wire protocol 与 libxFile/xFilekernel 实现代码「待生产级栈通过一致性测试后共享」。实际公开的新增开源物只有 NVIDIA/storage-lender（NVMe 队列租借服务，依赖非主线内核分支）与 NVIDIA/scadactl（Apache-2.0）；`nvidia-fs` 内核模块（gds-nvidia-fs，约 1 万行 C，MIT）自 2020-12 起公开，非公告新增。**结论：论文 §1「libcufile 仅二进制」的指控在 2026-12 时点成立。**
 3. 两张测试床上 GDS 实际运行路径的判定：微基准床（Table 2 无拓扑信息）与 LMCache 床（cross-root-port，同 root complex 与否不明）各自是直连还是 compat 回退；有条件时用 `gdscheck -p` 类证据复核。
 4. 仓库 README 性能口径（5.3×/108×/2.7×/28×/561 µs）与论文（12.12×/30.69×/8.8×/23.8×/7.69 µs）的实验条件差异；以论文为引用源，README 数字待核。
 5. 32/64 线程同步数据（正文声称扫描、图表未呈现）。
