@@ -249,7 +249,7 @@ FAST '26（2026-02）的「AI and LLMs」两个 session 用九篇论文回答了
 - 单篇精读：[Self-Indexing KVCache](07_kv_compression/02_self-indexing.md)（AAAI '26，压缩码兼任稀疏检索索引）· [SALS](07_kv_compression/03_sals.md)（NeurIPS 2025，pre-RoPE 潜空间选 token）· [EchoKV](07_kv_compression/04_echokv.md)（NeurIPS 2026，丢弃维度 + 轻量重建）
 - 精读报告（Agent 全文逐条页码核对，口径限定集中标注）：[Self-Indexing](07_kv_compression/references/self-indexing-report.md) · [SALS](07_kv_compression/references/sals-report.md) · [EchoKV](07_kv_compression/references/echokv-report.md)；论文原文 PDF 在 `07_kv_compression/references/papers/`
 - 调研报告（筛选期 venue 核实与评级记录）：[compression-report](07_kv_compression/references/compression-report.md)（压缩 / 驱逐类候选论文）
-- **架构侧姊妹系列（05–07）**：[KV 压缩推到极限：从架构改造到分层缓存](07_kv_compression/README.md) — V4 与 K3 架构重写后的 KV 体积账（1M 上下文 250GB 量级 → 个位数 GB）、V4.1-Flash 技术报告精读（CED / CSA2 / FP4 KV）与 HiCache 七池八池的系统后果，三篇互为时间线；目录[README](07_kv_compression/README.md)含与引擎侧手段的分工说明。
+- **架构侧姊妹系列（05–08）**：[KV 压缩推到极限：从架构改造到分层缓存](07_kv_compression/README.md) — V4 与 K3 架构重写后的 KV 体积账（1M 上下文 250GB 量级 → 个位数 GB）、V4.1-Flash 技术报告精读（CED / CSA2 / FP4 KV）、HiCache 七池八池的系统后果，以及 LastKV 的「只留最后一层」递归共享（36→3.75 GiB 口径拆解与开源复现链核验），四篇互为时间线；目录[README](07_kv_compression/README.md)含与引擎侧手段的分工说明。
 
 ---
 

@@ -6,7 +6,7 @@
 
 ---
 
-> **KV 压缩推到极限**：DeepSeek-V4 与 Kimi K3 从架构层面重写了 attention，1M 上下文下 KV 从 250GB 量级降到个位数 GB，旧叙事随之作废；一个月后 V4.1-Flash 又把全局 KV 压到 V4-Flash 的 1/4，并推翻前篇三处判断。但压缩只是把问题换了位置：单层的绝对量小到极点之后，杠杆从「每层压多少」转向「几层共用一份」，而一个 token 的状态不再是连续张量，变成了一组异构池，其中还混着不是 KV 的压缩器状态。系列入口：**[KV 压缩推到极限：从架构改造到分层缓存](kv_cache/07_kv_compression/README.md)**（体积账 → 报告精读 → 分层缓存三篇深挖；核对口径各不相同：源码验证、报告章节与 `config.json` 对照、`文件:行号` 逐条复验）。
+> **KV 压缩推到极限**：DeepSeek-V4 与 Kimi K3 从架构层面重写了 attention，1M 上下文下 KV 从 250GB 量级降到个位数 GB，旧叙事随之作废；一个月后 V4.1-Flash 又把全局 KV 压到 V4-Flash 的 1/4，并推翻前篇三处判断。但压缩只是把问题换了位置：单层的绝对量小到极点之后，杠杆从「每层压多少」转向「几层共用一份」，而一个 token 的状态不再是连续张量，变成了一组异构池，其中还混着不是 KV 的压缩器状态。系列入口：**[KV 压缩推到极限：从架构改造到分层缓存](kv_cache/07_kv_compression/README.md)**（体积账 → 报告精读 → 分层缓存 → LastKV 四篇深挖；核对口径各不相同：源码验证、报告章节与 `config.json` 对照、`文件:行号` 逐条复验、论文文本层与开源代码双源核验）。
 >
 > **新负载**：Agent 流量正在取代 Chat 成为主要负载——KV 生命周期错配、调度语义失真、会话粘性、容量公式失效四个连锁问题，两引擎源码级现状，以及基础设施侧的回应：Evolving Infra 论文精读（branch count 目录、在线 PD split、对称引擎 6.2 秒换相）与四连锁映射、PD 适配方案对照地图、SGLang role-switch 源码核对；集群路由层另有 [SGLang Gateway 与 vLLM Router 源码对照](agent_serving/05_gateway-routing.md)（阈值门控趋同、前缀树两代、会话状态三放法、PD 双发）。系列入口：**[Agent 推理服务](agent_serving/README.md)**（vLLM `43d691ec6b` / SGLang `f7101b0ae6` 源码验证）。
 >
@@ -31,6 +31,8 @@
 > **算力约束下的前沿**：MiniMax M4（2.74T 总参/66B 激活）为 HBM 受限的国产芯片反向定制——68 层注意力全用 MSA2 稀疏注意力（128 query 头共享 1 KV 头，块 16 选 128），MFlashKV 把 decode 路径 KV Cache 的一级存储搬到 SSD（两层提前选块 + 4 KiB 页对齐 + GPU 驱动异步 I/O），950DT 上 100 tps/用户跑到 1,589 tps/卡（厂商口径，GB300 对比数据来自 SemiAnalysis）。精读入口：**[MiniMax M4 技术报告精读](minimax_m4/minimax-m4-report.md)**（78 页 PDF 逐节核对，官方发布文与新智元实测的 13 条口径差异对照、适用边界；[目录门户](minimax_m4/README.md)，权重未开源、PDF 已归档）。路线对照篇：**[MiniMax M4 的 KV Cache 搬进 SSD：MSA2 + MFlashKV 与五篇系统侧论文的路线对照](minimax_m4/mflashkv-vs-tiering.md)**（四个咬合点、第六条路线「计划暴露」、vLLM/SGLang 支持快照与移植路径推断）。开源解析：**[MFlashKV 开源解析：把 GPU 驱动的 SSD I/O 引擎拆开看](minimax_m4/mflashkv-open-source.md)**（2026-12-06 开源，I/O 引擎单层 MIT；公告表述逐句核对、论文三观察四对策、CUDA/昇腾代码走读；MSA2 索引器与规划器未开源，复现吞吐需补模型侧并续训）。论文解读篇：**[MFlashKV 论文解读](minimax_m4/mflashkv-paper.md)**（论文文本层全文通读、逐数核对：companion paper 定位与 NVIDIA/昇腾两套硬件生态分界、三观察四对策、评估全表复核、模型质量代价与论文自报边界）。部署栈拆解：**[算力受限下的万亿 MoE：M4 的五个系统对策](minimax_m4/m4-deployment-stack.md)**（§3.3 五个对策逐节拆解：950DT 规格差与 1,589 tps/卡、超节点三项内核优化、AFD 工作点与 EP16 论证、功耗墙外部性、Fast MegaEngine 持久内核链；硬件归属表与五条存疑口径说明）。
 >
 > **OS 即推理系统**：一条更激进的路线出现——ModelOS 不要 Linux，用 Rust 写了一个直接跑在裸机上的推理操作系统，把进程、页表、文件、socket 九组抽象逐个换成 Image/对象组/Step，从 ring 0 直写 GPU 页表与门铃，GPU kernel 原样取自 cuBLAS/SGLang 生产二进制。单块 RTX 5090 上批吞吐 2.4× llama.cpp、冷启动 11× SGLang（仓库自测口径，receipts 逐条对账），并为 agent 自我改进设计了可撤销修改与运行中换镜像。精读入口：**[没有进程、没有文件系统：把推理系统写成一个操作系统](modelos-bare-metal-os.md)**（HEAD `d3712af` 全量核对，语义+控制权论证、Exokernel→MPK→ModelOS 谱系与「以 GPU 为中心」两条路线判断；论文目标场景仓库自查仍落后基线，口径差异六处单列）。
+>
+> **最后一层共享**：压缩轴从「每层压多少」换到「存几层」——LastKV 让每个历史 token 只保留最后一层的 KV，其余所有层直接读它，缓存量从 `L·T` 走向 `T+(L−1)·C`，3B 模型 128K 上下文实测 36 GiB 降到 3.75 GiB（随机初始化口径，只测运行开销）；收益大头在深层反馈回流而非压缩本身（去掉反馈 RULER 17.52→9.43，低于 Transformer 的 16.52），代价是训练每步慢 8%–13%。精读入口：**[只留最后一层的 KV Cache：LastKV 把长上下文缓存压向 1/L（ICLR 2027 深读）](kv_cache/07_kv_compression/08-lastkv.md)**（论文文本层与作者博客双源核对、知乎六条锐评逐条核验、开源数据管线两条复现 bug 读码确认、rebuttal 的 vLLM 并发数据为媒体转述口径；仓库基线 `cbc0bf6`）。
 
 ---
 
