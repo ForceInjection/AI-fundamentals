@@ -18,18 +18,6 @@
 
 ---
 
-## 2026 年度足迹
-
-727 篇新增文章 · 796 次提交 · 六条主题线，逐月生长：
-
-<p align="center">
-  <img src="./99_misc/2026-footprint/img/footprint-2026.gif" width="880" alt="AI-fundamentals 2026 足迹：六条主题线逐月生长，5 月昇腾 CANN 量化 75 篇、10-11 月课程与精读季、12 月 OSDI '26 与深拆月">
-</p>
-
-交互版（播放/暂停、点月份看明细）见 [footprint-2026.html](99_misc/2026-footprint/footprint-2026.html)，数据口径与重新生成方法见 [项目 README](99_misc/2026-footprint/README.md)。
-
----
-
 ## 1. 硬件架构与互连技术
 
 涵盖单机基础计算芯片（GPU、TPU）设计原理，PCIe、NVLink 高速互连总线协议，GPUDirect 跨节点直通技术，GPU/NIC/NVMe/DPU/CXL 的 DMA engine 路径，以及 NVIDIA GB300 NVL72 等异构融合超级芯片的系统级架构与延迟金字塔模型。详细内容请访问：**[硬件架构与互连技术](01_hardware_architecture/README.md)**。
@@ -161,8 +149,8 @@ GPU 状态监控与运维体系，InfiniBand (IB) 网络架构与健康检查，
 - [GPU 访问系统内存：MMU、IOMMU、MMIO、mmap、ioremap 五种机制对照](./02_gpu_programming/02_cuda/19_gpu_system_memory_access.md)：GPU 页表、IOMMU、BAR、CUDA VMM 与 zero-copy / managed memory 的机制对照
 - [GPU 显存互访：同进程 P2P、跨进程 IPC 与 VMM Fabric](./02_gpu_programming/02_cuda/20_gpu_peer_memory_access.md)：跨 GPU 访问的地址机制、性能边界，以及 FlashAttention 与 SGLang KV Cache 的选择
 - [GPU 访问 SSD 的四种方式：CPU staging、GPUDirect Storage、BaM 与 MFlashKV](./02_gpu_programming/02_cuda/22_gpu_storage_access.md)：以谁发起读、数据经过谁、谁决定读什么三问对照四条路径，给出选型建议与适用边界
-- [CPU 直接访问 GPU 显存：GDRCopy、BAR1 与写合并映射](./02_gpu_programming/02_cuda/28_cpu_direct_gpu_memory_access.md)：GDRCopy 把 cudaMalloc 显存经 BAR1 映射进 CPU 用户态，Pin 一次反复用；Ampere GPU 实测写 14.9 GB/s、读慢 23 倍、轮询往返 2.4 μs
-- [GPU 访问网卡：GPUDirect RDMA、nvidia-peermem 与 ibverbs 注册链路](./02_gpu_programming/02_cuda/29_gpu_nic_access.md)：显存注册给 RDMA 网卡的四层链路（ibv_reg_mr → ib_core → peermem → nvidia_p2p）；Ampere GPU + CX-6 实测三层部署门槛（inbox ib_core 无 peer-memory 符号）——MLNX_OFED 存在的理由
+- [CPU 直接访问 GPU 显存：GDRCopy、BAR1 与写合并映射](./02_gpu_programming/02_cuda/28_cpu_direct_gpu_memory_access.md)：GDRCopy 经 BAR1 把显存映射进 CPU 用户态的做法与 Ampere 实测
+- [GPU 访问网卡：GPUDirect RDMA、nvidia-peermem 与 ibverbs 注册链路](./02_gpu_programming/02_cuda/29_gpu_nic_access.md)：显存注册给 RDMA 网卡的四层链路拆解与部署门槛实测
 - [Multi-GPU CUDA 编程：从 P2P 到 NCCL](./02_gpu_programming/02_cuda/15_multi_gpu_programming.md)：Peer Access、P2P 带宽、跨 GPU 同步与 NCCL 集合通信
 - [手搓 Attention：从三行循环到看懂 FlashAttention](./02_gpu_programming/02_cuda/21_write_attention_from_scratch.md)：小白入门向，四版递进实跑验证，含 6 张手绘图
 - [手搓 FlashAttention Forward：从 numpy 到 CUDA 的实测差距](./02_gpu_programming/02_cuda/23_flash_attention_forward_cuda.md)：把 online softmax 翻译成四个 CUDA kernel 版本，H100 实测 0.36→5.54 TFLOPS，与生产实现 20 倍差距的三层拆解
@@ -178,7 +166,7 @@ GPU 状态监控与运维体系，InfiniBand (IB) 网络架构与健康检查，
 
 **Kernel 编译器与 Megakernel**：
 
-- [launch、occupancy、overlap：什么时候手写 kernel，什么时候交给编译器](./02_gpu_programming/05_compiler/01_kernel-compiler-megakernel.md)：TVM（schedule 分离）、Mirage（三层联合超优）、MPK（整模型 megakernel）三级递进，配三 regime 决策轴与 launch-bound 微基准
+- [launch、occupancy、overlap：什么时候手写 kernel，什么时候交给编译器](./02_gpu_programming/05_compiler/01_kernel-compiler-megakernel.md)：TVM、Mirage、MPK 三级递进，配手写 kernel 与编译器的决策轴
 - [PipeLink 调研：把 megakernel 拆成包，再用链接器合回来](./02_gpu_programming/05_compiler/02_pipelink.md)：PKU-DAIR 的 GPU kernel 链接器，stage 各自打包成 .plink 再合成 fused kernel，四个 showcase 实测接缝 ≤0.2%
 - [大模型生成 GPU kernel 现状：常规算子能上线，极致性能仍靠人](./02_gpu_programming/05_compiler/03_ai-kernel-generation.md)：四类方案谱系（基准竞技场 / agentic / RL / 进化搜索）+ NVIDIA 官方动作 +「跨项目数字不可直读」口径分析
 - [torch.compile 深拆：一行装饰器到 Triton kernel 的完整链路](./02_gpu_programming/05_compiler/04_torch_compile_inductor.md)：Dynamo 捕图 + Inductor codegen 两段式源码拆解（torch 2.12.0），三档 mode 的真实选项表与 GPU 实测
@@ -301,7 +289,7 @@ LLM 核心理论与架构基石，深入解析 Tokenizer 分词机制、Embeddin
 - [Transformer 架构详解](06_llm_theory_and_fundamentals/llm_basic_concepts/transformer/transformer_architecture.md) - 从 RNN 串行瓶颈到自注意力机制，拆解 Attention、FFN、位置编码、LayerNorm 等核心组件，目标是读完能看懂 `modeling_llama.py`。
 - [手搓 RoPE：一百行 numpy 讲透旋转位置编码](06_llm_theory_and_fundamentals/llm_basic_concepts/positional_encoding/hand_roll_rope.md) - 一百行 numpy 实测 RoPE 全部主张：配对约定差 3.385、相对不变性 3e-13、随机向量无衰减、三种外推策略频率谱，配 5 张手绘图。
 - [当记忆成为模型状态：MemT-1.0 的架构、训练与边界](06_llm_theory_and_fundamentals/llm_basic_concepts/memory_native/memt_1_0_memory_native.md) - 记忆原生基础模型：local/hyper memory、GDN-2、34B token 训练与 11 项记忆基准，含源码核对与许可/部署边界。
-- [EdgeRock-4B 拆解：把 KV Cache 变成固定容量记忆](06_llm_theory_and_fundamentals/llm_basic_concepts/memory_native/edgerock-4b-constant-memory.md) - 用 1024 token 局部窗口与 1024 条 RMA 锚点替换 8 层全注意力，历史固定 97.76 MiB/序列；拆 RMA 机制、训练路径、AIME/吞吐数据与口径边界。
+- [EdgeRock-4B 拆解：把 KV Cache 变成固定容量记忆](06_llm_theory_and_fundamentals/llm_basic_concepts/memory_native/edgerock-4b-constant-memory.md) - 用局部窗口与 RMA 锚点替换全注意力的架构拆解，附数据口径边界
 - [Andrej Karpathy：Deep Dive into LLMs like ChatGPT（B 站视频）](https://www.bilibili.com/video/BV16cNEeXEer) - 深度学习领域权威专家的 LLM 技术解析。
 - [大模型基础组件 - Tokenizer](https://zhuanlan.zhihu.com/p/651430181) - 文本分词与编码的核心技术。
 - [LLM Token 技术指南](06_llm_theory_and_fundamentals/llm_basic_concepts/token/README.md) - Token 机制的深度解析与实践应用。
@@ -428,34 +416,34 @@ SFT 之后把推理能力推上去要靠 RL，而 RL 的 rollout 由推理引擎
 - [手搓 MLA：从 MHA 到 weight absorption](09_inference_system/kv_cache/01_concepts/01_basic/07_hand_roll_mla.md) - 四种注意力变体递进 + 真实权重验证吸收等价（fp32 逐位一致），KV 压缩三口径辨析。
 - [手搓系列导航](hand_roll_series.md) - 手搓系列 5 篇的阅读顺序与实测产出汇总。
 - [Mooncake 架构概览：以 KV Cache 为中心的高效 LLM 推理系统设计](09_inference_system/kv_cache/02_systems/04_mooncake/01_mooncake_architecture.md) - 新一代推理系统的架构创新与性能优化策略
-- [当 KV Cache 装不进内存：FAST'26 五篇论文给出的五个不同答案](09_inference_system/kv_cache/03_fast26/01_fast26-kv-storage-five-scenarios.md) - FAST'26「AI and LLMs」九篇论文中五篇精读的五象限汇总：端侧/智能体/对话/数据中心/冷启动各自的核心矛盾、招式与数字，共同支点是可复现的 I/O 特征；附 4 篇单篇论文精读报告
+- [当 KV Cache 装不进内存：FAST'26 五篇论文给出的五个不同答案](09_inference_system/kv_cache/03_fast26/01_fast26-kv-storage-five-scenarios.md) - 五篇论文按端侧/智能体/对话/数据中心/冷启动五象限汇总，附单篇精读报告
 - [GPU 访问 SSD 研究地图：BaM 之后的机制线与应用线](09_inference_system/gpu_ssd_io/02_gpu-ssd-research-map.md) - 机制线（AGILE/CAM/CoPilotIO/GORIO/uGDS）与应用线（Janus/Tutti/MFlashKV）两条谱系、对照总表与研究空白
 - [BaM 深拆：GPU 主动发起 NVMe 访问的完整链路](09_inference_system/gpu_ssd_io/01_bam-deep-dive.md) - GPUDirect Async KI Storage 源码级拆解：队列对驻留显存、st.mmio 门铃、ticket 轮换缓存、二次读一致性屏障，与 MFlashKV 引擎同族对照
 - [BaM 的算力账，CoPilotIO 来还：GPU 主动 I/O 的下一步](09_inference_system/gpu_ssd_io/03_copilotio-deep-dive.md) - OSDI '26 深拆：三类轮询停顿量化、SQ/CQ 分离与 barrier 挂起、自适应切绑不迁移，附公开仓库 5ac629b 的五点一手复验
 - [没有进程、没有文件系统：把推理系统写成一个操作系统](09_inference_system/modelos-bare-metal-os.md) - ModelOS 裸机推理 OS 调研：九组抽象替换逐组对到源码，语义+控制权的 policy 论证与 Exokernel→MPK→ModelOS 谱系定位；亮点数字逐条对账 receipts，「以 GPU 为中心」两条路线判断
-- [当 KV 装不进显存：五篇论文的五种内存账，与一个「统一命名空间 + 成本旋钮」的设想](09_inference_system/kv_cache/04_memory_tiering/01_memory-tiering-overview.md) - DirectKV / NEO / eLLM / Strata / FlatCake 五篇论文内存层级路线的横切总纲：去搬运 / 挪计算 / 并账本 / 重排调度 / 写时定位不迁移，附按条件选路的对号表与「数字怎么读」口径清单
-- [当 KV Cache 跨过信任边界：三篇论文给出的三种泄露面，与一个「共享层级 + 默认加密」的设想](09_inference_system/kv_cache/05_kv_security/01_kv-security-overview.md) - 读行为 / 读数据 / 读时延三种取证位置：PromptPeek / Shadow in the Cache / Auditing Prompt Caching，附按角色选路的对号表，以及取证距离与防御动作同轴的成本账
+- [当 KV 装不进显存：五篇论文的五种内存账，与一个「统一命名空间 + 成本旋钮」的设想](09_inference_system/kv_cache/04_memory_tiering/01_memory-tiering-overview.md) - 五篇内存层级论文的横切总纲：路线对号表与数字口径清单
+- [当 KV Cache 跨过信任边界：三篇论文给出的三种泄露面，与一个「共享层级 + 默认加密」的设想](09_inference_system/kv_cache/05_kv_security/01_kv-security-overview.md) - 三篇安全论文的三种取证位置分析，附按角色选路的对号表
 - [当复用跨出同前缀与同模型：四条路线与四种对齐开销](09_inference_system/kv_cache/06_kv_reuse/01_kv-reuse-overview.md) - KVLink（文档级预计算 + link token）、DroidSpeak（跨微调变体共享 + 关键层重算）与 CacheBlend（免训练非前缀复用）四条路线与「数字怎么读」口径清单
-- [四条路线，一条落地：vLLM 与 SGLang 的 KV 复用支持现状](09_inference_system/kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) - 三仓 HEAD 源码核对：路线 1 原生默认开且跨实例纵深（vLLM 18 connector / SGLang HiCache L3），路线 2 仅 LMCache 接线且与前缀缓存互斥（TODO 未解），路线 3/4 零实现，LoRA 被两家同构隔离
+- [四条路线，一条落地：vLLM 与 SGLang 的 KV 复用支持现状](09_inference_system/kv_cache/06_kv_reuse/04_framework-kv-reuse-support.md) - 三仓 HEAD 源码核对四条复用路线在两大引擎的落地现状
 - [当压缩表示被继续使用：三篇论文给出的三种二次决策](09_inference_system/kv_cache/07_kv_compression/01_kv-compression-overview.md) - Self-Indexing KVCache / SALS / EchoKV 把压缩产物继续用作检索索引、token 选择场与重建素材
 - [TTFT 多了 15 毫秒之后：一套实证过的 KV Cache 性能分析方法论](09_inference_system/kv_cache/08_methodology/01_kv-cache-perf-methodology.md) - 真机排查总结的六件工具与六类问题：时钟链闭合、排除链判死、仪器纪律、native 对齐，配操作清单与脱敏后的实测数字
-- [从 TTFT 到 goodput：官方基准工具的口径与六个陷阱](09_inference_system/kv_cache/08_methodology/02_inference-benchmark-methodology.md) - vLLM serve.py 与 SGLang benchmark/serving.py 的指标口径对照、agentic-rollout 会话仿真器与 turn 级指标，六个源码级测错点：非流式 TTFT、百分位缺列、ignore_eos 默认相反、缓存污染、token 双轨、排队混入 TTFT
+- [从 TTFT 到 goodput：官方基准工具的口径与六个陷阱](09_inference_system/kv_cache/08_methodology/02_inference-benchmark-methodology.md) - vLLM 与 SGLang 官方基准工具的口径对照与六个源码级测错点
 - [当 Agent 流量成为推理系统的主要负载](09_inference_system/agent_serving/01_agent-workload-serving.md) - KV 生命周期错配、调度语义失真、会话粘性与容量公式失效：Agent 负载下的四连锁问题与两引擎源码级现状
-- [Phase 切换从 681 秒到 6.2 秒：Evolving Infra 论文精读](09_inference_system/agent_serving/02_evolving-infra.md) - 第一个 agent-adaptive serving 框架：对称引擎原地换相、共享 L2 池 RDMA 直读、KV 目录按活跃分支计数驱逐，对 Dynamo 吞吐 1.10–2.73×、E2E 延迟降最高 4.12×，附七条口径声明
+- [Phase 切换从 681 秒到 6.2 秒：Evolving Infra 论文精读](09_inference_system/agent_serving/02_evolving-infra.md) - 首个 agent-adaptive serving 框架精读：原地换相与 KV 目录驱逐，附七条口径声明
 - [基础设施的回应：当 serving 开始读懂 harness](09_inference_system/agent_serving/03_infra-response.md) - 四连锁与三件套逐项映射、SGLang role-switch 源码核对（opt-in/须排空/翻转清缓存）、九种 PD 适配方案的对照地图
 - [约束解码的性能账单：vLLM 与 SGLang 的结构化输出实现拆解](09_inference_system/agent_serving/04_constrained-decoding-engines.md) - 结构化输出的编译账/每步账/交互账：双引擎实现逐项对照与 jump-forward 差异
 - [线性注意力与推理系统](09_inference_system/linear_attention/README.md) - delta-rule 一脉（KDA/Gated DeltaNet）落地后的系统挑战：prefill 串行化、状态检查点缓存、状态语义深水区——总览 + 机制/调度/状态语义四篇
-- [HBF 是 HBM 的替代吗？单位存储便宜了，Token 成本却可能更高](09_inference_system/kv_cache/04_memory_tiering/hbf-vs-hbm.md) - Hot Chips 2026 的 (β, α) 坐标系与 $/token 公式：单位容量便宜 8–16 倍、单位容量带宽只有 HBM 的 1/25，折算成带宽单价反而贵 1.7 倍，HBF 只在一个很窄的低带宽区间里划算
+- [HBF 是 HBM 的替代吗？单位存储便宜了，Token 成本却可能更高](09_inference_system/kv_cache/04_memory_tiering/hbf-vs-hbm.md) - Hot Chips 2026 的 HBF 坐标系与成本公式：折算带宽单价反而更贵的账
 - [Engram：条件记忆与主机内存参数](09_inference_system/engram/README.md) - DeepSeek 条件记忆（N-gram Embedding）首篇源码深读：官方 422 行 demo + SGLang 巨页手术，LPDDR 换 HBM 的优势与代价逐项算账
-- [DeepSeek 把家底搬上了昇腾：六个组件、三种双端模式与一份 950 微架构报告](09_inference_system/deepseek_ascend/deepseek-ascend-open-source.md) - 逐仓拆解 TileLang/DeepGEMM/DeepEP/TileKernels/FlashMLA/DeepSelect 的昇腾版：三种双端模式、950 微架构要点与诚实缺口清单
-- [一座 384 卡的 TokenFactory：CloudMatrix384 论文精读](09_inference_system/cloudmatrix_infer/cloudmatrix384-tokenfactory.md) - 华为超节点 + SiliconFlow 推理栈：384 张 910 连成一台机器（UB 跨节点带宽损失 <3%）、PDC 三池分离、EP320 每 die 一个专家、EMS 内存池，prefill 6,688 / decode 1,943 tokens/s/NPU 附五条口径声明
-- [KV 压缩推到极限：从架构改造到分层缓存](09_inference_system/kv_cache/07_kv_compression/README.md) - V4 与 K3 架构重写后的 KV 体积账（1M 上下文 250GB 量级 → 个位数 GB）、V4.1-Flash 技术报告精读（CED / CSA2 / FP4 KV）、HiCache 七池八池的系统后果，以及 LastKV「只留最后一层」的递归共享（36→3.75 GiB 口径拆解），四篇互为时间线
+- [DeepSeek 把家底搬上了昇腾：六个组件、三种双端模式与一份 950 微架构报告](09_inference_system/deepseek_ascend/deepseek-ascend-open-source.md) - 六个昇腾开源组件逐仓拆解：双端模式、950 微架构与缺口清单
+- [一座 384 卡的 TokenFactory：CloudMatrix384 论文精读](09_inference_system/cloudmatrix_infer/cloudmatrix384-tokenfactory.md) - 华为 384 卡超节点推理论文精读：三池分离与 EP320，数字附五条口径声明
+- [KV 压缩推到极限：从架构改造到分层缓存](09_inference_system/kv_cache/07_kv_compression/README.md) - 四篇互为时间线的系列：V4/K3 体积账、V4.1-Flash 精读、七池八池与 LastKV 递归共享
 - [Prefill 与 Decode：两阶段的推理机制](09_inference_system/prefill_decode/README.md)（[交互可视化](09_inference_system/prefill_decode/prefill_decode_visual.html) · [校验脚本](09_inference_system/prefill_decode/prefill_decode_validate.py)） - 逐步标注每步矩阵形状与计算量，从 compute-bound vs memory-bound 推导 GQA、量化、PagedAttention、Offloading、PD 分离的必然性
   - [Continuous Batching 深度解析](09_inference_system/prefill_decode/continuous_batching.md) - 静态批处理的三重浪费、vLLM V1 的 token-level 统一调度与 SGLang prefill-first 主动驱逐
 - [大模型推理并行策略](09_inference_system/parallelism/parallelism_strategies.md)（[交互可视化](10_ai_related_course/vllm_course/06-parallelism-ep/assets/parallelism-explorer.html)） - DP、TP、PP、EP、SP 五种策略的统一拆解与混合部署案例
   - [专家并行（EP）深度解析](09_inference_system/parallelism/expert_parallelism_deep_dive.md) - EP 独立深度文章：DP/TP/PP 为什么解决不了 MoE、All-to-All 通信模式、EP+DP 耦合、DeepEP 低延迟后端、EPLB 负载均衡、选型决策
-- [从推理调度到 CXL 一致性：SOSP 2026 十三篇系统论文精读](09_inference_system/sosp2026/sosp2026-systems-review.md) - OS 顶会 13 篇综述（AI 相关 9 篇 + CXL 介质层 4 篇）：Janus 多 LLM 调度、Bedrock 全球多区域服务、LLM-42 确定性推理、ACDC 离线推理刻画、StreamEP 无屏障 MoE 解码、CrystalLLM 训练仿真、Ave agentic 内核优化、YoloFS Agent 原生文件系统、Skill VM、Borges CXL 共享日志、Disk-Based LSMs 索引、StarfishOS 单系统映像、XTRA 分布式事务，四条主线 + 适用边界，分篇笔记与 PDF 同目录归档
-- [从 KV 分层到 GPU 副驾驶：OSDI 2026 推理侧 AI Infra 论文精读](09_inference_system/osdi2026/osdi2026-systems-review.md) - 推理侧 12 篇全部精读：Strata 分层缓存、ECHO 无损预取、DirectKV 零拷贝卸载、LMetric 乘法调度、Prism 显存气球、CoPilotIO GPU 副驾驶 I/O、MPK mega-kernel 编译、Twill 可证明最优调度、Local MoE 消费级混合、BatchGen 序列协程批量、Helmsman 全闪 ANNS、FlowANN GPU 向量检索，负载假设 → 四条线 → 跨线观察复核
+- [从推理调度到 CXL 一致性：SOSP 2026 十三篇系统论文精读](09_inference_system/sosp2026/sosp2026-systems-review.md) - OS 顶会 13 篇综述：推理服务、GPU 系统、Agent×OS、CXL 四条主线，分篇笔记同目录归档
+- [从 KV 分层到 GPU 副驾驶：OSDI 2026 推理侧 AI Infra 论文精读](09_inference_system/osdi2026/osdi2026-systems-review.md) - 推理侧 12 篇全部精读：KV 缓存、GPU I/O、编译调度与 MoE 检索四条线，附跨线观察复核
 
 ### 9.2 核心框架与平台
 
@@ -546,7 +534,7 @@ SGLang 以 RadixAttention 前缀缓存和高效调度器著称，涵盖 KV Cache
 - [vLLM 推理系统优化与分析](09_inference_system/vllm/README.md) - vLLM 底层机制和系统架构的深度解构
 - [vLLM 注意力机制演进与支持全景](09_inference_system/vllm/module_analysis/06_attention_mha_mla_nsa.md) ([配套 PPT](09_inference_system/vllm/module_analysis/06_attention_mha_mla_nsa.pptx)) - 从 MHA 到 MLA 与 NSA 的架构解析及 vLLM 支持现状
 - [vLLM 内置 KV Cache Offloading 模块解析](09_inference_system/vllm/module_analysis/01_native_kv_offloading.md) - 原生 KV Cache CPU Offloading 功能原理与实现
-- [vLLM KVConnector 生态源码深拆：PD 传输、存储池与分层卸载](09_inference_system/vllm/module_analysis/02_kv_connector_ecosystem.md) - 树内 18 个连接器按 KV 去向三分（PD 传输/存储池/组合）：Nixl 双向传输 480s TTL、mooncake 两种形态之辨、HF3FS 连接器、OffloadingConnector 分层引擎与无 TTL 淘汰，附 FSOffloadingSpec 文档与源码版本差声明
+- [vLLM KVConnector 生态源码深拆：PD 传输、存储池与分层卸载](09_inference_system/vllm/module_analysis/02_kv_connector_ecosystem.md) - 树内 18 个连接器按 KV 去向三分的源码深拆，附版本差声明
 - [vLLM Hybrid KV Cache Manager](09_inference_system/vllm/module_analysis/03_hybrid_kv_cache_manager_deep_dive.md) - vLLM 针对混合注意力架构的显存优化机制
 - [权重加载慢在哪：vLLM 加载路径全链拆解](09_inference_system/vllm/module_analysis/05_weight_loading_deep_dive.md) - 默认路径逐帧慢放（mmap 流式 + 裸拷贝 + TP 读放大）、load_format 备选出口、两条 GDS 插件线与零拷贝重启
 - [vLLM CUDA Graphs 深度解析](09_inference_system/vllm/module_analysis/04_cuda_graph_deep_dive.md) - 深入探讨 vLLM 解码阶段 CUDA Graphs 的核心机制与实践
@@ -633,8 +621,8 @@ SGLang 以 RadixAttention 前缀缓存和高效调度器著称，涵盖 KV Cache
 - [输出差了一点点？用 logprobs 分清「噪声」还是「bug」](09_inference_system/deployment/logprobs-precision-diagnosis.md) - logprobs 精度判别与推理排错实战
 - [DeepSeek-V3 H20 推理优化：基于 vLLM 源码的深度分析](09_inference_system/deployment/deepseek_v3_h20_vllm_deep_dive.md) - PD 分离、EPLB、DP 适配、MTP 加速、FP8 量化的源码级分析
 - [Qwen2-VL-7B 华为昇腾部署](09_inference_system/deployment/qwen2_vl_7b_huawei.md) - 国产硬件平台的部署优化
-- [B300 上的模型部署与 KV Cache：官方手册最佳实践](09_inference_system/deployment/b300-deployment-and-kv-cache.md) - vLLM/SGLang 官方手册的推荐配置与调优判据：SM103 三道门槛、Kimi-K3/DeepSeek-V4 启动配方、-O0~-O3 与 2+N 物理核公式、KV 量化官方精度表、HiCache 配置选型、NVFP4 KV 禁用理由；含 §三 K3 从 16 卡到 64 卡的权重/KV/通信三笔账
-- [大模型启动，七成时间花在加载权重上：FAST'26 论文用可编程页缓存把延迟砍了 79%](09_inference_system/deployment/fast26-programmable-page-cache.md) - FAST'26 华为论文精读：三个测量驱动的观察（SSD 带宽只用 17%、NUMA 亲和够不着、一次性读撞上 LRU），PPC 用 stacking 只读 FS 加用户态策略运行时满足透明/非侵入/无硬件依赖三约束，MAIO 以 I/O 模板驱动三机制拿下模型加载延迟 −79%、弹性吞吐 +36%；含 openEuler ModelFS 落地路径与 3 张手绘图
+- [B300 上的模型部署与 KV Cache：官方手册最佳实践](09_inference_system/deployment/b300-deployment-and-kv-cache.md) - vLLM/SGLang 官方手册在 B300 上的推荐配置与调优判据，含 K3 扩卡三笔账
+- [大模型启动，七成时间花在加载权重上：FAST'26 论文用可编程页缓存把延迟砍了 79%](09_inference_system/deployment/fast26-programmable-page-cache.md) - FAST'26 华为论文精读：可编程页缓存把模型加载延迟砍 79%，附落地路径
 
 ### 9.8 DeepSeek 专题
 
@@ -643,7 +631,7 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 - [vLLM WideEP 架构](09_inference_system/vllm/hardware_optimization/deepseek_blackwell_wide_ep.md) - vLLM 宽端点 (Wide Endpoint) 架构解析
 - [Scaling DeepSeek on Blackwell](09_inference_system/vllm/hardware_optimization/scaling_deepseek_blackwell.pptx) - DeepSeek 在 Blackwell 平台上的扩展性优化
 - [从 MLA 到 CSA + HCA：DeepSeek 注意力架构的进化之路](09_inference_system/vllm/module_analysis/08_deepseek_attention_evolution_mla_to_csa_hca.md) - 结合 vLLM 推理引擎源码，深度解析 DeepSeek 注意力机制演进
-- [155 万亿 tokens/天背后的引擎：DeepInfer 源码拆解](09_inference_system/deepinfer/deepinfer-source-deep-dive.md) - DeepSeek V4.1-Flash 生产推理引擎的源码级拆解：ZOS 异步流水线、DSpark 变长验证、YOCO/SWA 截断与 Wide-EP；引擎核心在仓库里，3FS KV 存储、Entrypoint 前缀匹配、请求级 LB 不在
+- [155 万亿 tokens/天背后的引擎：DeepInfer 源码拆解](09_inference_system/deepinfer/deepinfer-source-deep-dive.md) - DeepSeek V4.1-Flash 生产引擎源码拆解：核心机制在仓、三块边界在仓外
 - [118 元一卡一小时：DeepInfer 昇腾生产代码拆解（二）](09_inference_system/deepinfer/deepinfer-source-deep-dive-v2.md) - 六周演进（社区 SM120 移植、昇腾代码落地）与关键机制重写（含行号对照），分平台账本：950DT $17.6 vs SM100 $47.5
 
 ---
@@ -684,7 +672,7 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 **认知与基础理论**：
 
 - [世界模型简介](08_agentic_system/concepts/world-model-introduction.md) - 解析智能体理解世界的内部引擎
-- [递归自我改进：从 60 年的思想实验到 Gemini 4 的研发战略](08_agentic_system/concepts/recursive-self-improvement.md) - RSI 的三级工程台阶（AlphaEvolve 反哺训练基础设施、DGM 自改、2026 年实验室研发战略）、METR 时间线、三条边界、开源复现 OpenEvolve 与带适用边界的总评，数字经一手来源核对
+- [递归自我改进：从 60 年的思想实验到 Gemini 4 的研发战略](08_agentic_system/concepts/recursive-self-improvement.md) - RSI 的三级工程台阶与开源复现，数字经一手来源核对
 
 ### 10.2 核心工程组件与基础设施
 
@@ -720,7 +708,7 @@ DeepSeek 模型极致性能优化实战，深度解析 vLLM 宽端点 (Wide Endp
 - [基础设施技术栈](08_agentic_system/agent_infra/01_ai-agent-infra-stack.md) - 全面梳理工具层、数据层与编排层
 - [基础设施的崛起](08_agentic_system/agent_infra/02_the-rise-of-ai-agent-infrastructure.md) - 生态演进趋势与未来投资方向
 - [OpenHarness 深入浅出：解密开源智能体基础设施](08_agentic_system/agent_infra/03_openharness-deep-dive.md) ([配套 PPT](08_agentic_system/agent_infra/03_openharness-deep-dive.pptx)) - HKUDS 开源智能体基础设施源码解读：以 Harness 能力等式（Tools + Knowledge + Observation + Action + Permissions）构建，含并发工具引擎与细粒度权限管控
-- [4 个工具、42 家供应商、11 万 star：Pi 的极简 harness，与 DeepSeek Harness、OpenHarness 的路线对比](08_agentic_system/agent_infra/04_pi-agent-deep-dive.md) - 极简 harness 源码深读：默认 4 工具、系统提示 677 token、可替换协议与 42 家供应商；含与 DeepSeek Harness、OpenHarness 的三路线对比
+- [4 个工具、42 家供应商、11 万 star：Pi 的极简 harness，与 DeepSeek Harness、OpenHarness 的路线对比](08_agentic_system/agent_infra/04_pi-agent-deep-dive.md) - 极简 harness 源码深读，附三条技术路线对比
 - [Agent Sandbox 的演进与设计范式](08_agentic_system/agent_infra/08_agent-sandbox-design.md) ([配套 PPT](08_agentic_system/agent_infra/08_agent-sandbox-design.pptx)) - 探讨 Agent Sandbox 的核心设计理念，对比 OpenShell、Sandlock 等沙箱方案，揭示从「硬件级隔离」向「策略优先」演进的技术趋势。
 - [深度解析 Kagent：以构建 Kubernetes 运维智能体为例](08_agentic_system/agent_infra/09_deep-dive-kagent-k8s-ops-agent.md) ([配套 PPT](08_agentic_system/agent_infra/09_deep-dive-kagent-k8s-ops-agent.pptx)) - 深度解析 Kagent 的核心架构与工作机制，并以「构建阿里云 ACK 运维智能体」为实战案例，展示大模型与运维工具的编排。
 - [OpenClaw Operator 架构深度解析](08_agentic_system/agent_infra/10_openclaw-operator-deep-dive.md) - 云原生时代 AI Agent 运行时环境编排机制
@@ -887,16 +875,16 @@ nano-vllm 实战课程（8 课）的进阶篇：按主题对照推理机制从�
 
 AI 进入**开发流程**与**应用架构**之外，还有一条线：进入**客户的业务流程**。这一步发生在组织边界之外，靠的不只是工具链，还有人的派驻、语义层的沉淀和交付模式的设计。
 
-- [模型不稀缺了，稀缺的是把模型塞进业务的人](11_ai_native_everything/fde/forward-deployed-engineer.md) - 从 80/95/99 规律出发讲清 FDE：是什么、不是什么（不是售前、不是驻场外包、不是咨询顾问、不是产品工程师）；三道成本门槛如何被 AI 拉低；本体层、Skill 与连接器如何构成规模化的地基。含腾讯研究院报告与范冰开源手册两份材料的用法指引
+- [模型不稀缺了，稀缺的是把模型塞进业务的人](11_ai_native_everything/fde/forward-deployed-engineer.md) - 从 80/95/99 规律讲清 FDE 是什么、不是什么，与规模化的地基
 - [《FDE：AI落地实战指南》导读](11_ai_native_everything/fde/fde-ai-landing-guide.md) - 樊中恺（百度主任架构师、文心应用技术负责人）著，人民邮电出版社 2026 年 10 月出版。七篇三十章的骨架，五种死法、访谈提问法与"工作化石"三处要点，以及第 22 章按周复盘的案例写法
 - [FDE 落地最大的难点：有结果责任，没有组织权力](11_ai_native_everything/fde/fde-result-responsibility-without-authority.md) - 把五种死法、24 个案例与 80/95/99 归结为责任、权力、激励三个错位；提出责任、权限、能力、知识四次移交，以及合同、效果基线与产品化闸门的落地做法
-- [别让写代码的 Agent 评审自己：AI 代码评审的三道闸门](11_ai_native_everything/vibe_coding/docs/ai-code-review-three-gates.md) - 生成成本归零后评审成为新瓶颈：METR 实验自评 +20% 实测 −19% 的感知差、LLM 评审的否定盲区、假统计传播三个信号失真；给出机械门（确定性脚本）、流程门（六步自评审）、多 Agent 门（Builder–Critic 信息边界）三道闸门，融合 OpenCodeReview 三阶段架构与公开研究数据，含 6 张手绘图
+- [别让写代码的 Agent 评审自己：AI 代码评审的三道闸门](11_ai_native_everything/vibe_coding/docs/ai-code-review-three-gates.md) - AI 代码评审的信号失真分析与机械门/流程门/多 Agent 门三道闸门，含手绘图
 
 ---
 
 ## 14. 视频生成模型
 
-- [视频生成模型综述：范式演化、流匹配底座与推理成本缺口](12_video_generation/01-video-generation-survey-map.md) - 基于 TMLR《Survey of Video Diffusion Models》（93 页）与《Controllable Video Generation: A Survey》（41 页）的地图式整理：范式演化（GAN/自回归→扩散→流匹配 DiT）、视频化三个新问题（时序一致/时空潜空间/数据算力）、VAE 演化线五阶段、可控性七类信号；第六节给出综述缺口（视频 DiT 推理成本）作为后续方向，综述 PDF 在 papers/surveys/ 归档（仅本地）
+- [视频生成模型综述：范式演化、流匹配底座与推理成本缺口](12_video_generation/01-video-generation-survey-map.md) - 两篇综述的地图式整理：范式演化、VAE 五阶段与可控性分类，附推理成本缺口分析
 
 ---
 
