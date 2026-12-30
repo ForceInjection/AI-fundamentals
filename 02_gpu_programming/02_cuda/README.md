@@ -1,6 +1,6 @@
 # CUDA 编程 (CUDA Programming)
 
-这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。29 篇文章外加 20 个可运行 benchmark 与示例程序，大部分配有 Ampere GPU 实测验证。
+这个目录覆盖了从零开始系统学习 CUDA 编程的完整路径：执行模型 → 核心架构 → 异步流 → 编程范式 → 内存管理 → 性能调优 → 调试。30 篇文章外加 20 个可运行 benchmark 与示例程序，大部分配有 Ampere GPU 实测验证。
 
 ## 推荐阅读顺序
 
@@ -12,7 +12,7 @@
 
 **阶段三 · 方法论、调试与手搓实战**（7 篇）：[Roofline 调优方法论](17_roofline_optimization.md) → [CUDA 调试实战](18_cuda_debugging.md) → [Cooperative Reduction](24_cooperative_reduction.md)（10 篇续篇）→ [GEMM 优化阶梯](25_gemm_optimization_ladder.md)（核心大实战）→ [手搓 Attention](21_write_attention_from_scratch.md) → [FA Forward](23_flash_attention_forward_cuda.md) → [FA Backward](26_flash_attention_backward.md)（手搓三部曲）
 
-**阶段四 · 提交、访问边界与生态**（其余 12 篇按需）：[Launch 开销](08_kernel_launch_latency.md) → [CUDA Graphs](09_cuda_graphs.md)（提交开销两篇连续）→ [Multi-GPU](15_multi_gpu_programming.md) → [Triton 入门](27_triton_intro_vs_cuda.md)（建议在 25 之后读）→ [SIMT vs Tile-Based](04_simt_vs_tile_based.md) → [NUMA API](05_cuda_numa_api.md) → [原子与 PCIe 查询](06_device_attributes.md)
+**阶段四 · 提交、访问边界与生态**（其余 13 篇按需）：[Launch 开销](08_kernel_launch_latency.md) → [CUDA Graphs](09_cuda_graphs.md)（提交开销两篇连续）→ [Multi-GPU](15_multi_gpu_programming.md) → [Triton 入门](27_triton_intro_vs_cuda.md)（建议在 25 之后读）→ [SIMT vs Tile-Based](04_simt_vs_tile_based.md) → [NUMA API](05_cuda_numa_api.md) → [原子与 PCIe 查询](06_device_attributes.md) → [MPS 多进程共享](30_mps_multi_process_sharing.md)
 
 **访问系列**（5 篇，GPU 作发起方的三部曲加两个反向视角）：[GPU 访问系统内存](19_gpu_system_memory_access.md) → [GPU 间访问](20_gpu_peer_memory_access.md) → [GPU 访问 SSD](22_gpu_storage_access.md) → [CPU 直接访问 GPU 显存](28_cpu_direct_gpu_memory_access.md)（方向反转：CPU 作发起方）→ [GPU 访问网卡](29_gpu_nic_access.md)（RDMA 网卡方向）
 
@@ -207,6 +207,12 @@ _GPU Architecture and Programming — An Introduction_：
 - peermem 源码层（580.178.04 实机文件逐行）：默认只注册一个 `nv_mem` persistent client（legacy 参数才有双 client）、invalidate 路径与 CUDA 12.2 修复的并发 race、MIG/vGPU 不支持 persistent 映射。
 - 实测是部署门槛的活案例（Ampere GPU + CX-6 + inbox 内核）：`ib_core.ko` 不导出 peer-memory 符号（`nm -D` 计数 0）→ `modprobe nvidia_peermem` 失败于 Unknown symbol → `ibv_get_device_list` 为空，三层证据与官方「需 MLNX_OFED/DOCA-OFED」的要求对上；数据面数字采用官方 2014 K40+FDR 口径（GDR 延迟 <2 μs、交叉点 400-500 KB）。
 - completion 与轮询的张力：官方 §3.7 判 GPU 并发读 RDMA 写入内存为 data race、RELAXED_ORDERING 下轮询最后一字节不保证——与 28 篇有官方背书的 2.4 μs 轮询形成对照。
+
+## 30. [MPS 深拆：多进程共享 GPU 的官方答案——从时间片串行到并发共享](30_mps_multi_process_sharing.md)
+
+- 实证主线：无 MPS 时 4 进程运行同一低占用负载，每进程 GPU 时间从 3.8 s 膨胀到 16.5 s；启用 MPS 回到 3.85 s。context 间时间片串行是多进程共享 GPU 的首要瓶颈，且在利用率表上具有欺骗性。
+- 三件套架构与 Volta 三改进（直连提交、独立地址空间、退出关键路径）；active thread percentage 实测封顶语义（SM 属性 108→54、单客户端足迹 416→220 MiB、低占用负载零损失）；故障域按 GPU 子集 containment，退出陷阱与 `terminate_client` 安全通道。
+- 实测负结果：静态 SM 分区在所测驱动上不可用，文档口径与实机能力以 `--help` 为界；共享机器上用自定义 pipe 目录启动独立 MPS 实例，不干扰他人任务。
 
 ## 参考资料
 
