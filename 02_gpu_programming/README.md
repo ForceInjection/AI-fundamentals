@@ -122,19 +122,19 @@ GPU 性能分析不宜只看一个指标，实践上一般从三个视角交叉�
 - **优化范例**：CUDA-Learn-Notes 收集了 200+ 个 Tensor Core / CUDA Core 的极致优化内核，适合“照着拆解”。
 - **活跃社区**：GPU Mode、CUDA Reading Group 等，能看到最新的工程讨论。
 
-### 6.1 快速入门
+### 7.1 快速入门
 
 - [并行计算、费林分类法和 CUDA 基本概念](https://mp.weixin.qq.com/s/NL_Bz8JB-LdAtrQake7EdA)
 - [CUDA 编程模型入门](https://mp.weixin.qq.com/s/IUYzzgt6DUYhfaDnbxoZuQ)
 - [CUDA 并发编程之 Stream 介绍](./02_cuda/03_cuda_streams.md)
 
-### 6.2 进阶实战
+### 7.2 进阶实战
 
 进阶阶段的重心通常放在 Tensor Core MMA、CuTe 布局、寄存器复用，以及 Warp-Specialized 流水这类深度优化技巧上，适合已经熟悉 CUDA 基础、想再抓一点性能的开发者。
 
 - [CUDA-Learn-Notes](https://github.com/xlite-dev/CUDA-Learn-Notes) - 涵盖 200+ 个 Tensor Core/CUDA Core 极致优化内核示例 (HGEMM, FA2 via MMA and CuTe)。
 
-### 6.3 参考资料大全
+### 7.3 参考资料大全
 
 以 NVIDIA 官方 Programming Guide 为权威基准，再配上经典中文教材、开源范例仓库和学术/社区讲座，如下几类资源可以按需组合，形成自己的参考矩阵。
 
