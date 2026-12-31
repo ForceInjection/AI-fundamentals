@@ -1,0 +1,317 @@
+# kv_cache_course 题库 · 第 7 讲试点
+# schema: quiz-bank/v1
+#
+# 字段说明：
+#   id          "<讲次>-q<序号>"，课内唯一
+#   type        concept（基础）| source（源码）| caliber（口径）| calc（计算）
+#               ——沿用 homework.md 的三层分类，calc 自 calc 类拆出
+#   knowledge_points   kebab-case 概念标签（约定与 ../glossary.md 术语对齐，
+#                      首批标签为草拟，待与术语表逐条核对）
+#   difficulty  1–5：1 复述 / 2 单点查证 / 3 多步计算或跨点 / 4 跨口径综合 / 5 开放
+#   stem        题干（Markdown）
+#   answer      参考答案（Markdown，数字一律以本讲 README 为准）
+#   rubric      评分要点，逐条可判；含常见错误扣分点
+#   source      事实出处（本讲 README 章节或仓库源码 file:line）
+#   origin      母题溯源（homework.md 对应题号；无母题为 new）
+#
+# 出题工具的职责边界：只做组装、同型变式与按 rubric 反馈；不得改写答案事实。
+# 本文件进版本管理与 CI（结构检查），修改走正常评审。
+
+schema: quiz-bank/v1
+bank: kv-cache-course
+lecture: "07"
+lecture_title: KV Cache 在 DeepSeek-V4.1-Flash 里怎么压缩
+source_of_truth:
+  - README.md
+  - homework.md
+  - ../glossary.md
+items:
+  - id: "07-q01"
+    type: concept
+    knowledge_points: [global-kv, indexer-k, kv-compression]
+    difficulty: 3
+    origin: homework.md 基础题 1
+    source: README.md「890 B/token 的算式」
+    stem: |
+      从 DeepSeek-V4.1-Flash 的架构复算 890 B/token：说明 2.5 entry/token
+      来自哪四个 Full 层、各自的压缩率，并给出 main KV 288 B 与 indexer K
+      68 B 的逐项组成。
+    answer: |
+      四个 Full 层是 2、8、14、20。encoder 的三个 Full 层（2/8/14）各把
+      2 个 token 压成 1 个 entry（CSA2 压缩率 m=2），贡献 1.5 entry/token；
+      decoder 的 Full 层（20）按 1 个 token 1 个 entry，贡献 1 entry/token；
+      合计 2.5 entry/token。
+      main KV（NVFP4）每 entry = 512 个 e2m1 值 ÷ 2 = 256 B + 32 个 E4M3
+      scale = 288 B；indexer K（MXFP4）每 entry = 128 个 e2m1 值 ÷ 2 = 64 B
+      + 4 个 UE8M0 scale = 68 B。
+      global KV = 2.5 × (288 + 68) = 890 B/token。
+    rubric:
+      - 指出四个 Full 层位置（2/8/14/20）
+      - 区分 encoder 压缩率 m=2 与 decoder m=1，得 2.5 entry/token
+      - main KV 拆出 256 B 值 + 32 B scale = 288 B
+      - indexer K 拆出 64 B 值 + 4 B scale = 68 B
+      - 正确乘加得 890 B/token
+      - 常见错误扣分：把 indexer K 再加一遍得 1,060 B/token 的错误口径
+
+  - id: "07-q02"
+    type: concept
+    knowledge_points: [kv-compression, deployment-path, mxfp4]
+    difficulty: 4
+    origin: new（README「配置口径」节，homework 未覆盖）
+    source: README.md「配置口径：890 不是 vLLM 的默认值」
+    stem: |
+      「每 token 890 B」在什么条件下才成立？vLLM 默认路径（FP8 KV）下
+      每 token 是多少？拿 890 去算 FP8 部署、拿 1,650 去套 FP4 部署，
+      分别会错多少？
+    answer: |
+      890 只在三者同时成立时成立：NVFP4 main KV、MXFP4 indexer、
+      SM100 MegaAttention（vLLM 中显式 nvfp4_ds_mla 需 V4.1 KV record，
+      FlashMLA 只在 SM100 上解码 FP4）。
+      两条替代路径：NVFP4 main + FP8 indexer = 2.5 × (288 + 132) =
+      1,050 B/token；FP8 main + FP8 indexer = 2.5 × (528 + 132) =
+      1,650 B/token——后者是 vLLM 不启用 FP4 KV 时的默认路径。
+      拿 890 算 FP8 部署会把容量低估 46%；拿 1,650 套 FP4 部署会高估 85%。
+      容量规划第一步是确认部署路径，不是套 890。
+    rubric:
+      - 列出三个成立条件（NVFP4 main / MXFP4 indexer / SM100 MegaAttention）
+      - 给出 1,050 与 1,650 两条替代路径的算式
+      - 指出 1,650 是 vLLM 默认路径
+      - 说出两个方向的误差（低估 46% / 高估 85%）
+      - 结论落在「先确认路径再做容量表」
+
+  - id: "07-q03"
+    type: calc
+    knowledge_points: [global-kv, indexer-k, swa-kv]
+    difficulty: 3
+    origin: homework.md 基础题 2
+    source: README.md「SWA 与总 KV」
+    stem: |
+      上下文从 8K 增加到 128K：main KV 增长多少？indexer K 增长多少？
+      SWA KV 增长多少？三个答案分别给公式和数值，并说明哪一个不随
+      长度增长。
+    answer: |
+      main KV 与 indexer K 随长度线性增长：二者合计 890 B/token，
+      从 8K 到 128K 增长 120K × 890 ≈ 106.8 MB（main 分量 2.5 × 288 =
+      720 B/token → 86.4 MB，indexer 分量 2.5 × 68 = 170 B/token →
+      20.4 MB；可只给合计）。
+      SWA KV 不随长度增长：每请求恒为 40 层 × 128 位置 × 528 B =
+      2,703,360 B ≈ 2.7 MB，只覆盖滑动窗口。
+    rubric:
+      - 指出 main 与 indexer 均线性（890 B/token 合计或分列）
+      - 数值：128K × 890 ≈ 113.9 MB 总量或增量 106.8 MB（公式对即可）
+      - SWA 给出 40 × 128 × 528 ≈ 2.7 MB
+      - 明确「SWA 不随上下文增长」
+
+  - id: "07-q04"
+    type: calc
+    knowledge_points: [swa-kv, kv-compression]
+    difficulty: 3
+    origin: new（README「SWA 与总 KV」节 seq<128 特例）
+    source: README.md「SWA 与总 KV」
+    stem: |
+      序列长度 seq < 128 时，每 token 的总 KV 是多少？为什么这时
+      890 B/token 只占约 4%？这说明了「890 = 一个 token 的全部缓存」
+      这类说法有什么问题？
+    answer: |
+      seq < 128 时 SWA 只覆盖 seq 个位置：
+      总 KV(seq) = seq × (890 + 40 × 528) = seq × 22,010 B。
+      其中 SWA 分量 40 × 528 = 21,120 B/token，占 96%；global 的 890 B
+      只占约 4%。
+      说明 890 只是「global KV 在 seq ≥ 128 后的线性分量」，不是单 token
+      的全部缓存成本；短序列场景必须换用包含 SWA 分量的公式。
+    rubric:
+      - 给出 22,010 B/token 的算式（890 + 40 × 528）
+      - 说明 seq ≥ 128 与 seq < 128 两个公式的适用边界
+      - 指出短序列下 SWA 占大头（约 96%）
+      - 结论：890 不能当「一个 token 的全部缓存」
+
+  - id: "07-q05"
+    type: concept
+    knowledge_points: [prefix-caching, bounded-replay, swa-kv]
+    difficulty: 4
+    origin: homework.md 基础题 3（前半）
+    source: README.md「Prefix caching 与 replay」；`vllm/v1/kv_cache_interface.py:929`
+    stem: |
+      「prefix cache 只保留 global KV、SWA KV 不参与」是无条件事实吗？
+      给出它成立的全部条件，并说明任一条件不满足时 vLLM 的行为与
+      容量表应如何修正。
+    answer: |
+      不是。默认 swa_bounded_replay=True，且同时满足三个条件时才成立：
+      ①使用 V2 model runner（use_v2_model_runner=True）；
+      ②prefill context parallel size = 1；③不在 ROCm 上。
+      任一条件不满足，vLLM 关掉 bounded replay 并打 warning，SWA cache
+      反过来参与 prefix caching；源码对应关系是
+      SlidingWindowMLASpec.prefix_cacheable = not bounded_replay
+      （vllm/v1/kv_cache_interface.py:929）。
+      此时容量表要把 SWA 也算进 prefix cache。
+    rubric:
+      - 明确说「条件结论，不是无条件事实」
+      - 列全三条件（V2 runner / prefill CP=1 / 非 ROCm）
+      - 给出 prefix_cacheable = not bounded_replay 的对应关系
+      - 说明不满足时 SWA 进 prefix cache、容量表需修正
+
+  - id: "07-q06"
+    type: concept
+    knowledge_points: [bounded-replay, swa-kv]
+    difficulty: 3
+    origin: homework.md 基础题 3（后半）+ README replay 公式
+    source: README.md「Prefix caching 与 replay」
+    stem: |
+      缓存命中后如何重建 SWA KV？写出 replay_start 的公式与 replay 段内
+      位置 i 的可见域；说明 decoder 侧（层 21–39）在 prefill 时只处理
+      哪些 token、为什么；replay 重建的 SWA KV 与完整 prefill 是什么关系？
+    answer: |
+      replay_start = H − min(128, H)：H ≥ 128 时重放 [H−128, H)，
+      H < 128 时重放 [0, H)。
+      从 s 开始的 replay 段里，位置 i 的 query 只能看到
+      [max(s, i−W+1), i]，W = 128。
+      decoder 层 21–39 的 global KV 由 layer 20（最后一个压缩 KV 源）从
+      encoder 输出投影而来，所以 prefill 时它们只处理每个请求最后
+      128 个 prompt token。
+      replay 是近似重建：报告写明重放得到的 SWA KV 与完整 prefill 不是
+      数学等价，不同命中点之间不保证逐位相同；训练阶段会模拟同样的
+      replay 来补偿。
+    rubric:
+      - replay_start = H − min(128, H)，两种区间写全
+      - 可见域 [max(s, i−W+1), i]，W=128
+      - 层 21–39 只算最后 128 个 prompt token，原因指向 layer 20 投影
+      - 指出近似性（非数学等价）与训练补偿
+
+  - id: "07-q07"
+    type: concept
+    knowledge_points: [csa2, hierarchical-indexer, kv-compression]
+    difficulty: 3
+    origin: new（README「三个结构，一张图一句话」节）
+    source: README.md「三个结构，一张图一句话」
+    stem: |
+      V4.1 的 38 个 CSA2 层如何分解？「2.5 entry/token」为什么只来自
+      其中 4 层？层级 indexer 的候选池是怎么构建的，深层 indexer 的
+      成本为什么从线性变成常数？
+    answer: |
+      38 个 CSA2 层 = 4 Full（2/8/14/20）+ 4 Reindex（24/28/32/36）
+      + 30 Reuse。只有 4 个 Full 层自己计算 main KV 与 indexer K，
+      Reindex 层复用 KV、只用自己的 indexer Q 重打分，Reuse 层连
+      Top-K 索引都复用——2.5 entry/token 只从这 4 个 Full 层来。
+      层级 indexer：layer 20（Full）扫全量上下文，按 2048 块 × 8 位置
+      = 16,384 个位置建块级候选池，选 Top-512；layer 24/28/32/36
+      只在 16,384 个候选内打分输出本层 Top-512。
+      因此深层 indexer 的打分范围是固定的 16,384 候选，不随上下文
+      长度增长——成本从线性变成常数。
+    rubric:
+      - 38 = 4 Full + 4 Reindex + 30 Reuse，且层号正确
+      - 指出只有 Full 层产 main KV / indexer K
+      - 候选池 2048 块 × 8 位置 = 16,384，首层扫全量
+      - 深层只打分候选池，成本常数化
+
+  - id: "07-q08"
+    type: source
+    knowledge_points: [bounded-replay, vllm-config]
+    difficulty: 2
+    origin: homework.md 源码题 1
+    source: "`vllm/config/cache.py:242`；`vllm/engine/arg_utils.py:1337`"
+    stem: |
+      swa_bounded_replay 是字段还是函数？默认值是什么？对应的 CLI
+      flag 在哪？
+    answer: |
+      它是配置字段：CacheConfig.swa_bounded_replay
+      （vllm/config/cache.py:242），默认 True；CLI 是
+      --swa-bounded-replay（vllm/engine/arg_utils.py:1337）。
+      它不是函数名，也不是某个 replay 函数的开关——调度器读到该字段后
+      在 _mark_prefix_replay 里把命中尾部标成待重放。
+    rubric:
+      - 答「字段」并给出 cache.py:242 与默认 True
+      - 给出 CLI flag 及 arg_utils.py:1337
+      - 明确「不是函数 / 不是 replay 函数的开关」
+
+  - id: "07-q09"
+    type: source
+    knowledge_points: [bounded-replay, vllm-scheduler]
+    difficulty: 3
+    origin: homework.md 源码题 2
+    source: "`vllm/v1/core/sched/scheduler.py:3018`（调用点 `:1081`、`:3070`）"
+    stem: |
+      _mark_prefix_replay 定义在哪个文件哪一行？它在哪些路径被调用？
+      它对请求做了什么？
+    answer: |
+      定义在 vllm/v1/core/sched/scheduler.py:3018。
+      两个调用点：:1081（新请求准入）和 :3070（异步 KV 加载完成）。
+      它把命中前缀的尾部标成待重放（设置 request.replay_start），
+      使 decode 只重放最近一段而不是完整重建 SWA。
+    rubric:
+      - 文件与行号 :3018 正确
+      - 两个调用点 :1081 / :3070 及其触发时机
+      - 说明设置 request.replay_start（标待重放）
+
+  - id: "07-q10"
+    type: source
+    knowledge_points: [swa-kv, vllm-kv-interface]
+    difficulty: 3
+    origin: homework.md 源码题 3、4
+    source: "`vllm/v1/attention/backends/mla/sparse_swa.py:72`；`vllm/v1/kv_cache_interface.py:929`"
+    stem: |
+      DeepseekV4SWACache 的 block_size 是多少？它和 token 级 KV 的
+      分配粒度是否一致？SlidingWindowMLASpec.prefix_cacheable 返回
+      什么？bounded_replay 为 True 和 False 时，SWA 是否进 prefix
+      cache？
+    answer: |
+      DeepseekV4SWACache 在 sparse_swa.py:72，block_size = 32。
+      token 级 KV 也是 32-token 页粒度分配，两者一致（页对齐会有
+      少量对齐损耗）。
+      SlidingWindowMLASpec.prefix_cacheable（kv_cache_interface.py:929）
+      返回 not bounded_replay：bounded_replay=True 时 prefix_cacheable
+      为 False，SWA 不进 prefix cache；bounded_replay=False 时
+      prefix_cacheable 为 True，SWA 参与 prefix caching。
+    rubric:
+      - block_size = 32，位置 sparse_swa.py:72
+      - 与 token 级 KV 分配粒度一致（32-token 页）
+      - prefix_cacheable 返回 not bounded_replay，文件行号正确
+      - 两分支下 SWA 是否进 prefix cache 判断正确
+
+  - id: "07-q11"
+    type: caliber
+    knowledge_points: [caliber-discipline, global-kv, kv-compression]
+    difficulty: 4
+    origin: homework.md 口径题（表）
+    source: homework.md 口径题；README「890 B/token 的算式」
+    stem: |
+      列一张 V4-Pro / V4-Flash / V4.1-Flash 的对照表，至少包含五列：
+      模型层数、global KV 精度、每 token 字节、统计范围、数据来源。
+      每项注明口径（是否含 SWA、是否含 indexer、是否只算 global）。
+    answer: |
+      要点（按讲义口径）：
+      - 模型层数：V4-Pro 61 层，V4.1-Flash 40 层；V4-Flash 按公开
+        config 查（不得照抄另两行）。
+      - global KV 精度：V4-Pro bf16、V4-Flash FP8、V4.1-Flash NVFP4
+        main（indexer MXFP4），逐行注明。
+      - 每 token 字节：890 只适用 V4.1-Flash（global-only）；另两行
+        用各自口径，不得混填。
+      - 统计范围：逐行注明是否含 SWA、是否含 indexer。
+      - 数据来源：报告、vLLM 博客或 config，逐项注明出处。
+    rubric:
+      - 三行模型三套口径，不串行
+      - 层数 61 / 查 config / 40 正确
+      - 每行统计范围与精度一一注明
+      - 每项有数据来源
+      - 常见错误扣分：把 890 填进 V4-Pro 或 V4-Flash 行
+
+  - id: "07-q12"
+    type: caliber
+    knowledge_points: [caliber-discipline, kv-compression]
+    difficulty: 4
+    origin: homework.md 口径题（追问）
+    source: homework.md 口径题提示
+    stem: |
+      V4-Pro 的 9.62 GiB/1M 序列估算，能不能除以 890 B/token 得到
+      「V4.1 比 V4-Pro 省多少倍」？为什么？要做跨代比较，正确的方法
+      是什么？
+    answer: |
+      不能。9.62 GiB/1M 是 V4-Pro、61 层、bf16 的估算，统计范围含
+      main KV、c4a 索引器和 SWA 窗口；890 是 V4.1-Flash、40 层、
+      NVFP4 main、global-only。模型、精度、统计范围三项都不同，
+      相除没有意义。
+      跨代比较用报告直接给出的 1/4 和 1/8（同口径下的压缩比）。
+    rubric:
+      - 指出三项不同（模型 / 精度 / 统计范围）
+      - 说明统计范围差异是主因（含 SWA 与 indexer vs global-only）
+      - 给出正确方法：用报告的 1/4 与 1/8
+      - 常见错误扣分：硬除出一个「倍数」并当结论

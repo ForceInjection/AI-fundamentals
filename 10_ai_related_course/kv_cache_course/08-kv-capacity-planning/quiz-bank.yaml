@@ -1,0 +1,330 @@
+# kv_cache_course 题库 · 第 8 讲（收尾讲：容量规划与引擎选型）
+# schema: quiz-bank/v1 —— 字段说明见 ../07-deepseek-v41-kv-cache/quiz-bank.yaml 头部
+#
+# 本讲无 file:line 源码引用（讲义层），source 字段指向 README 章节、
+# homework 题号或 code/ 启动日志样例。
+# 本讲与第 7 讲共用 DeepSeek 口径（890 B/token、SWA 2.7 MB/request），
+# 相关条目已交叉标注，改口径两讲联动。
+
+schema: quiz-bank/v1
+bank: kv-cache-course
+lecture: "08"
+lecture_title: KV Cache 怎么算容量、怎么选引擎
+source_of_truth:
+  - README.md
+  - homework.md
+  - hands-on-exercise.md
+  - ../glossary.md
+items:
+  - id: "08-q01"
+    type: concept
+    knowledge_points: [capacity-planning, token-pool, request-state-pool]
+    difficulty: 4
+    origin: README「从三本账到两层账本」
+    source: README.md「从三本账到两层账本」
+    stem: |
+      「token KV、KDA state、indexer 是三个独立的池，分别定容」这个
+      说法错在哪里？给出正确的账本模型：每个池计量什么、单位是什么、
+      随什么增长，page/slot 与 DRAM 副本各自扮演什么角色。
+    answer: |
+      真正要同时求解的是两层账本，共享同一份 HBM 预算：
+      token 池——per-token KV + indexer，单位 B/token，随序列长度
+      线性增长；request state 池——每请求固定状态，单位 MB/slot
+      （或 MB/request），随并发请求数增长。
+      page/slot 只是 token 池的分配粒度，不是第三个池；把三本账并列
+      会算出一个不存在的加法。
+      DRAM 副本是 host cache，影响命中率与驱逐，不参与「可用并发」
+      上限。
+    rubric:
+      - 两层账本各自说出计量对象、单位、增长方式
+      - 指出共享同一份 HBM 预算（不是分别定容再相加）
+      - page/slot 定位为分配粒度而非独立池
+      - DRAM 副本不封顶可用并发
+
+  - id: "08-q02"
+    type: calc
+    knowledge_points: [capacity-planning, token-pool, request-state-pool]
+    difficulty: 3
+    origin: README 算例 A
+    source: README.md「两个算例」算例 A（GLM-5.3-Flash + SGLang）
+    stem: |
+      GLM-5.3-Flash + SGLang（scaled FP8，单 rank，attn_tp = 1）：
+      token 池 7,260 B/token，KDA 池 5 slots × 147.6 MB。算 8K、32K、
+      128K 三档下两个池的量，并指出各档先爆的账本。
+    answer: |
+      KDA 池恒为 5 × 147.6 MB ≈ 738.1 MB（不随上下文变）。
+      8K：token = 8,192 × 7,260 ≈ 59.5 MB → KDA 先爆（约为 token 的
+      12 倍）；
+      32K：token ≈ 237.9 MB → KDA 先爆（约 3.1 倍）；
+      128K：token = 131,072 × 7,260 ≈ 951.6 MB → token 先爆（约为
+      KDA 的 1.3 倍）。
+      瓶颈在 32K 到 128K 之间从 KDA 切换到 token。
+    rubric:
+      - KDA 恒定 738.1 MB（5 × 147.6 MB）
+      - 三档 token 池数值正确（59.5 / 237.9 / 951.6 MB）
+      - 先爆判断：KDA / KDA / token
+      - 指出切换发生在 32K–128K 区间
+
+  - id: "08-q03"
+    type: calc
+    knowledge_points: [capacity-planning, global-kv, swa-kv]
+    difficulty: 2
+    origin: README 算例 B
+    source: README.md「两个算例」算例 B（DeepSeek-V4.1-Flash + vLLM）
+    stem: |
+      DeepSeek-V4.1-Flash + vLLM：global KV 890 B/token，SWA 2.7 MB/
+      request。算 8K、32K、128K 三档的总 KV 与 SWA 占比。
+    answer: |
+      8K：global = 8,192 × 890 ≈ 7.29 MB，合计 9.99 MB，SWA 占 27.0%；
+      32K：global ≈ 29.16 MB，合计 31.87 MB，SWA 占 8.5%；
+      128K：global ≈ 116.65 MB，合计 119.36 MB，SWA 占 2.3%。
+      SWA 恒为 2.7 MB/request，长上下文下几乎可以忽略。
+    rubric:
+      - 三档 global 数值正确（7.29 / 29.16 / 116.65 MB）
+      - SWA 恒 2.7 MB
+      - 占比 27.0% → 8.5% → 2.3% 递减
+
+  - id: "08-q04"
+    type: concept
+    knowledge_points: [capacity-planning, request-state-pool]
+    difficulty: 4
+    origin: README 算例后的结论段
+    source: README.md「两个算例」结论段
+    stem: |
+      同样是「两层账本」，为什么 GLM 的先爆账本会随上下文长度切换
+      （KDA → token），而 DeepSeek 的 SWA 在长上下文下几乎可以忽略？
+      拿 GLM 的 KDA 账去套 DeepSeek 会发生什么？
+    answer: |
+      KDA state 是每请求固定量（5 slots × 147.6 MB ≈ 738 MB/request），
+      不随上下文增长；token 池随长度线性增长。所以短上下文时 KDA
+      主导，长上下文后 token 反超——瓶颈发生切换。
+      DeepSeek 的 request state（SWA 2.7 MB/request）本来就小且恒定，
+      长上下文下 global token 池主导，不存在切换。
+      KDA 账与 SWA 账是两种不同性质的 state：拿 GLM 的 738 MB/request
+      套 DeepSeek，会把 request state 高估两个数量级以上，得出错误的
+      「先爆 state」结论；反过来套也不成立。
+    rubric:
+      - KDA 随并发不随长度；token 随长度线性
+      - 切换的原因是两条增长曲线相交
+      - DeepSeek SWA 恒定且小，无切换
+      - 指出跨模型搬账本会得出错误的先爆结论
+
+  - id: "08-q05"
+    type: concept
+    knowledge_points: [capacity-planning, engine-parameters]
+    difficulty: 3
+    origin: README「参数怎么映射」
+    source: README.md「参数怎么映射」
+    stem: |
+      在 SGLang 与 vLLM 中，分别写出与下列五个概念对应的参数（CLI
+      或配置）：①并发请求上限；②token 池容量；③每步 token 预算；
+      ④request state 池；⑤分配粒度。vLLM 的 request state 池有什么
+      特殊性？
+    answer: |
+      ①并发请求上限：SGLang --max-running-requests；
+      vLLM --max-num-seqs。
+      ②token 池容量：SGLang --max-total-tokens（上限，超过 profiled
+      值会被压回）；vLLM --gpu-memory-utilization 或
+      --kv-cache-memory-bytes 推导。
+      ③每步 token 预算：SGLang --max-prefill-tokens /
+      --chunked-prefill-size；vLLM --max-num-batched-tokens。
+      ④request state 池：SGLang --max-mamba-cache-size +
+      --mamba-full-memory-ratio；vLLM 无对应 CLI，由 --max-num-seqs
+      与显存自动定容。
+      ⑤分配粒度：SGLang --page-size（GLM 物理页 64）；
+      vLLM --block-size（默认 16）。（nano-vllm：Config.max_num_seqs /
+      block 池 / max_num_batched_tokens / 无 / kvcache_block_size 默认
+      256。）
+    rubric:
+      - 五行 SGLang 参数正确
+      - 五行 vLLM 参数正确（④答「无 CLI、自动定容」即给分）
+      - 分配粒度默认值正确（vLLM 16、GLM 物理页 64）
+
+  - id: "08-q06"
+    type: calc
+    knowledge_points: [capacity-planning, engine-parameters, request-state-pool]
+    difficulty: 4
+    origin: README「max_running_requests 不是想设多少就设多少」
+    source: README.md「参数怎么映射」下方公式段
+    stem: |
+      SGLang 里 max_running_requests 受哪两个上限约束？写出公式。
+      ratio 的基础值是多少？GLM 默认为什么按 5 slots/request 算可用
+      请求数？mamba_full_memory_ratio（默认 0.9）调大后两个池分别
+      怎么变？
+    answer: |
+      max_running_requests ≤ token_capacity // 2
+      max_running_requests ≤ max_mamba_cache_size // ratio
+      ratio 基础值是 3；GLM 默认走 extra_buffer + overlap 的
+      5 slots/request 策略，所以可用请求数按 5 除。
+      max_mamba_cache_size 是 state slot 数，不是请求数。
+      mamba_full_memory_ratio（默认 0.9）是 token 池与 state 池的
+      双预算旋钮：调大它，mamba（state）池变大，token 池变小。
+    rubric:
+      - 两条上限公式正确（// 2 与 // ratio）
+      - ratio 基础值 3，GLM 默认按 5 slots/request
+      - 指出 max_mamba_cache_size 是 slot 数不是请求数
+      - 0.9 旋钮的方向说对（此消彼长）
+
+  - id: "08-q07"
+    type: concept
+    knowledge_points: [capacity-planning, hicache, swa-kv]
+    difficulty: 4
+    origin: README「DRAM 按对象算」+ homework 第 3 题
+    source: README.md「DRAM 按对象算」；homework.md「3. DRAM 账」
+    stem: |
+      DRAM 侧为什么不能按「HBM 全量乘个系数」估算？按对象列出
+      GLM-5.3-Flash 哪些能进 HiCache、哪些不能（各说明原因），以及
+      DeepSeek 的 DRAM 为什么要分成两个池、各自按什么估。
+    answer: |
+      DRAM 不是 HBM 的等比例镜像，缓存资格按对象逐个判断：
+      GLM-5.3-Flash——11 层 KV 能进 HiCache（PoolName.KV），34 层
+      KDA state 能进（PoolName.MAMBA）；indexer 不能（CUDA hybrid
+      路径无独立 host_value），compress tail 不能（不在 RadixTree 上）。
+      所以 GLM 的 DRAM 按 KV + KDA 两类对象估。
+      DeepSeek-V4.1-Flash 分两个池：SWA KV 走独立 host 池（每机 10%
+      主机内存，分钟级 TTL，按 TTL 周转估）；global KV 走持久层
+      （SSD + 主机内存，至少 72 小时，按前缀复用率估）。
+      「HBM 乘系数」两边都不对：GLM 的可缓存对象只有部分层，DeepSeek
+      的两类对象容量逻辑完全不同。
+    rubric:
+      - GLM 两类能进（KV / KDA）与两类不能进（indexer / compress tail）
+        及原因
+      - GLM DRAM 按 KV + KDA 两类对象估
+      - DeepSeek 双池与各自估算依据（TTL 周转 / 前缀复用率）
+      - 明确反对「HBM 全量乘系数」
+      - 加分项：prefix checkpoint 按 1 个 state slot 估而非 5 slots
+        （5 slots 是调度预留，见 homework 第 3 题说明）
+
+  - id: "08-q08"
+    type: concept
+    knowledge_points: [capacity-planning, engine-selection]
+    difficulty: 4
+    origin: README「选型判断」
+    source: README.md「选型判断」
+    stem: |
+      「prefill 占比超过 40% 就应该上 PD 分离」这类阈值化选型规则
+      有什么问题？分别写出 PD 分离、offload、prefix cache 三者的
+      正确判断依据。
+    answer: |
+      问题：不存在通用阈值。PD 分离、offload、prefix cache 都不是
+      默认选项，判断依据是测量值，不是固定阈值；选型理由里必须出现
+      你测到的数，否则只能写成空话。
+      正确判断依据：
+      PD——看 prefill 与 decode 的时长比，以及 KV 传输带宽和延迟；
+      decode 足够长、传输能打包进流水线时才划算。
+      offload——看 host 带宽、换出/换入频率、命中率和 SLO；换出频繁、
+      命中率低时 offload 只增加尾延迟。
+      prefix cache——看前缀复用率和 host 容量；唯一前缀占多数时，
+      缓存本身的开销不划算。
+    rubric:
+      - 明确否定通用阈值（「40% 就上 PD」为反例）
+      - 三条判断依据各含测量对象
+      - 指出「选型理由必须出现测到的数」
+      - 每条给出不划算的反向条件
+
+  - id: "08-q09"
+    type: calc
+    knowledge_points: [capacity-planning, token-pool, request-state-pool]
+    difficulty: 4
+    origin: homework.md「两个场景」+ 参考算例
+    source: homework.md 固定假设与参考算例
+    stem: |
+      GLM-5.3-Flash 结课作业场景：全局并发 64，请求分布 10% × 128K、
+      40% × 32K、50% × 8K；KDA 按 5 slots × 147.6 MB/request。算
+      「平均驻留」与「峰值（64 × 128K）」两场景的 token 池与 KDA 池
+      （全局），指出各自先爆的账本；回答：推荐配置按哪个场景定？
+      另一个场景用来做什么？
+    answer: |
+      平均 token 数 = 0.1 × 131,072 + 0.4 × 32,768 + 0.5 × 8,192 =
+      30,310.4 token/请求。
+      平均驻留：token 池 = 64 × 30,310.4 × 7,260 B ≈ 14.1 GB；
+      KDA 池 = 64 × 738 MB ≈ 47.2 GB → 先爆 KDA。
+      峰值：token 池 = 64 × 131,072 × 7,260 B ≈ 60.9 GB；
+      KDA 池 ≈ 47.2 GB → 先爆 token。
+      推荐配置按峰值场景定（容量必须扛住最坏情况）；平均驻留场景
+      用来做成本与利用率核算。
+      DP8 每 rank 分摊：平均 token ≈ 1.76 GB/rank、KDA ≈ 5.9 GB/rank；
+      峰值 token ≈ 7.6 GB/rank。
+    rubric:
+      - 平均 token 数 30,310.4/请求
+      - 平均驻留：14.1 GB vs 47.2 GB，先爆 KDA
+      - 峰值：60.9 GB vs 47.2 GB，先爆 token
+      - 配置按峰值定、平均场景做成本核算
+      - 加分项：DP8 每 rank 分摊数正确
+
+  - id: "08-q10"
+    type: calc
+    knowledge_points: [capacity-planning, page-alignment]
+    difficulty: 3
+    origin: homework.md 第 2 题
+    source: homework.md「2. page 开销」
+    stem: |
+      按 ceil(len/page) × page − len 计算 len = 1,000 在 page = 16、
+      64、256 下的碎片量。这个特例说明大 page 和小 page 各省什么？
+    answer: |
+      page = 16：ceil(62.5) = 63 → 63 × 16 − 1,000 = 8 B；
+      page = 64：ceil(15.625) = 16 → 16 × 64 − 1,000 = 24 B；
+      page = 256：ceil(3.90625) = 4 → 4 × 256 − 1,000 = 24 B。
+      本例中 64 与 256 碎片相同（尾部都落到 1,024），16 反而最小——
+      单点结果随 len 与 page 的相对位置波动，看平均才有意义。
+      一般结论：小 page 省碎片（页尾浪费随 page 变大而上升上限），
+      大 page 省元数据与指针开销（页数少、管理结构小）。
+      平均碎片开销应按负载的长度分布计算（ceil(len/page) × page − len
+      对分布求期望），不能拿单点外推。
+    rubric:
+      - 三个碎片量算对（8 / 24 / 24）
+      - 指出单点结果会波动、应按长度分布求期望
+      - 一般结论正确：小 page 省碎片、大 page 省元数据
+      - 忽略 page 对齐直接用 len × bytes_per_token 是常见错误
+
+  - id: "08-q11"
+    type: caliber
+    knowledge_points: [caliber-discipline, capacity-planning]
+    difficulty: 4
+    origin: homework.md「常见错误」
+    source: homework.md「常见错误」
+    stem: |
+      下列三类错误各错在哪，正确做法是什么？
+      ①把 KDA state 折算成每 token 字节，与 7,260 B/token 相加；
+      ②用平均驻留场景的结论去配置峰值并发；
+      ③把峰值的 KV/state 合计（约 108 GB）当成 DRAM 需求。
+    answer: |
+      ①KDA 是 request state（每请求固定 MB），不是 per-token 量，
+      两者计量单位与增长方式都不同，不能折算相加——正确做法是
+      两层账本分开算、共享 HBM 预算比较谁先爆。
+      ②容量必须按峰值定（最坏情况扛不住就是 OOM），平均驻留只用于
+      成本与利用率核算。
+      ③DRAM 不是 HBM 的镜像：DRAM 账要按对象算（GLM 是 11 层 KV 按
+      60% 复用率 + 34 层 KDA 按 prefix checkpoint 数；indexer 与
+      compress tail 不进 HiCache），108 GB 是 HBM 口径的峰值合计，
+      两者对象与口径都不同。
+    rubric:
+      - ①指出计量单位与增长方式不同，正确做法是两层分开算
+      - ②指出容量按峰值定、平均只做成本核算
+      - ③指出 DRAM 按对象算且与 HBM 口径不同
+      - 三条都落到「口径不一致」这一根因
+
+  - id: "08-q12"
+    type: source
+    knowledge_points: [capacity-planning, engine-parameters]
+    difficulty: 2
+    origin: hands-on-exercise.md 步骤 4 + homework 第 4 题
+    source: hands-on-exercise.md「4. 对日志」；`code/sample_sglang_startup.log`、`code/sample_vllm_startup.log`
+    stem: |
+      对照启动日志做容量核对时，SGLang 与 vLLM 各自要找哪些字段？
+      每个字段约束什么？为什么推演样例（code/ 下的样例日志）不能
+      当作验证依据？
+    answer: |
+      SGLang 日志找：max_total_num_tokens（token 池容量）、
+      max_mamba_cache_size（state slot 数）、max_running_requests
+      （并发上限）。
+      vLLM 日志找：GPU KV cache size（token 池容量）。
+      各自约束：前两者是池容量，最后是并发上限——与两层账本一一
+      对应。
+      推演样例按 64 × 128K 假设生成，只用于检查字段格式；决策备忘里
+      的启动日志必须注明是真实测量还是推演样例，推演不能当验证依据。
+    rubric:
+      - SGLang 三个字段名正确且说清各约束什么
+      - vLLM 字段（GPU KV cache size）正确
+      - 字段与两层账本一一对应
+      - 推演样例 vs 真实测量的边界说清
